@@ -14,6 +14,7 @@ TOP_FILES = (
     ".agents/plugins/marketplace.json",
     "plugins/cordate-workbench/bin/start",
     "README.md",
+    "LICENSE",
     "AGENTS.md",
     "IMPLEMENTATION_CONTRACT.md",
     "pyproject.toml",

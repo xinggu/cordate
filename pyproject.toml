@@ -8,6 +8,8 @@ version = "0.21.0"
 description = "Cordate: Configurable Orchestration for Research with Distributed Agents and Task-state Environments"
 readme = "README.md"
 requires-python = ">=3.11"
+license = { text = "Apache-2.0" }
+classifiers = ["License :: OSI Approved :: Apache Software License"]
 dependencies = ["PyYAML>=6.0.2,<7", "cryptography>=43,<51"]
 
 [project.optional-dependencies]
