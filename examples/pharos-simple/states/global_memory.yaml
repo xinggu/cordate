@@ -1,0 +1,55 @@
+kind: list
+show_in_web: false
+domain_fields:
+  claim:
+    type: string
+    description: 发现、策略、反例或负结果。
+    required: true
+  evidence:
+    type: string
+    description: 支持判断的论证、观察或失败原因。
+    required: true
+  kind:
+    type: string
+    description: 研究材料类型；所有记录均为共享认知，不自动成为事实。
+    required: true
+    enum:
+    - conclusion
+    - example
+    - counterexample
+    - proof_attempt
+    - plan
+    - dead_end
+    - direction
+    - obstacle
+    - verification
+    - literature_survey
+    - macro_audit
+  definitions:
+    type: object
+    description: 本条材料的定义和记号。
+  refs:
+    type: array
+    description: 相关共享材料引用。
+    items: record_ref
+initial_status: unverified
+status_values:
+- unverified
+- supported
+- challenged
+- refuted
+- withdrawn
+status_requirements:
+  unverified:
+    reason: true
+  supported:
+    reason: true
+    evidence_refs: true
+  challenged:
+    reason: true
+    evidence_refs: true
+  refuted:
+    reason: true
+    evidence_refs: true
+  withdrawn:
+    reason: true

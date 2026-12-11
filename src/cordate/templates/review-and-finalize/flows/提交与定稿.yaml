@@ -1,0 +1,23 @@
+steps:
+  - id: 提交全文
+    prompt: prompts/提交全文.md
+    permissions:
+      read: {待复核稿: {records: own_authored}}
+      write: {待复核稿: {actions: [append]}}
+  - id: 等待复核
+    prompt: prompts/等待复核.md
+    permissions:
+      read: {待复核稿: {records: own_authored}}
+      write: {待复核稿: {actions: [append]}}
+    wait_for:
+      trigger: 送审
+      required: true
+      join: [资料复核员, 表达复核员]
+      finish_on: [accepted]
+      repeat_on: [revise]
+  - id: 保存定稿
+    input_from_step: 等待复核
+    prompt: prompts/保存定稿.md
+    permissions:
+      read: {待复核稿: {records: own_authored}}
+      write: {定稿: {actions: [append]}}

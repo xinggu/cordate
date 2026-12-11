@@ -1,0 +1,49 @@
+name: 产品经理
+tools:
+- state.describe
+- state.get
+- state.query
+- state.append
+- state.board
+- state.set_status
+- shared.read
+- shared.write
+- searxng_search
+- custom.read_asset
+required_assets:
+- project.yaml
+instruction_assets:
+- assets/methods/product.md
+task_completion:
+  status_in:
+  - done
+  - blocked
+permissions:
+  read:
+    tasks:
+      records: bound_record
+    shared_files: {}
+    discussion: {}
+    deliverables: {}
+    checks: {}
+    delivery: {}
+  write:
+    discussion:
+      actions:
+      - reply_assigned
+      - edit_own
+    shared_files:
+      actions:
+      - append
+      - replace
+    tasks:
+      actions:
+      - set_status
+      records: bound_record
+    deliverables:
+      actions:
+      - append
+reference_assets:
+- assets/upstream/metagpt/prompts/product_manager.py
+- assets/upstream/metagpt/actions/write_prd_an.py
+- assets/upstream/metagpt/actions/write_prd.py

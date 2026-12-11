@@ -1,0 +1,84 @@
+kind: graph
+graph_links:
+  predecessors: incoming
+domain_fields:
+  statement:
+    type: string
+    description: 自包含命题；edge记录说明此前提支持该结论的关系。
+    required: true
+    minLength: 1
+  proof:
+    type: string
+    description: 完整书面证明或依赖关系的具体论证。
+    required: true
+    minLength: 1
+  predecessors:
+    type: array
+    description: 实际使用的直接前提；正式新增/替换时由核心核对引用为 active/verified。后继失效通过复查任务处理，不能仅看当前标签。
+    items: record_ref
+    reference_where:
+      material: facts
+      record_state: active
+      status: verified
+  definitions:
+    type: object
+    description: 本事实新引入的符号与完整定义（上游 glossary_introduces）；审核通过后由 verifier 登记到共享 glossary。临时变量仍可在证明正文中定义。
+  intuition:
+    type: string
+    description: 可选直观解释，不代替证明。
+  glossary_refs:
+    type: array
+    description: 此版本命题/证明使用的项目定义记录；局部 definitions 继续保留。
+    items: record_ref
+    reference_where:
+      material: glossary
+      record_state: active
+      status: accepted
+  source_refs:
+    type: array
+    description: 命题实际依据的来源版本；书目补正追加 sources.corrects，不替换本事实。
+    items: record_ref
+    reference_where:
+      material: sources
+record_types:
+- node
+- edge
+initial_status: verified
+status_values:
+- verified
+- needs_review
+- pending
+- rejected
+- needs_revision
+status_transitions:
+- from:
+  - verified
+  to: needs_review
+- from:
+  - pending
+  to: verified
+- from:
+  - pending
+  to: rejected
+- from:
+  - pending
+  to: needs_revision
+status_requirements:
+  needs_review:
+    reason: true
+    evidence_refs: true
+  verified:
+    reason: true
+    evidence_refs: true
+  rejected:
+    reason: true
+    evidence_refs: true
+  needs_revision:
+    reason: true
+    evidence_refs: true
+proposal:
+  pending: pending
+  returned:
+  - rejected
+  - needs_revision
+offline_append: true

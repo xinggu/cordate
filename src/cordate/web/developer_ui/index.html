@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>开发者提示词管理 · Cordate</title><link rel="icon" href="/static/cordate-icon.png">
+<link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="panel.css"><script type="module" src="panel.js"></script></head>
+<body><header class="top"><a href="/"><img src="/static/cordate-icon.png" width="32" height="32" alt="">Cordate</a><span>开发者工作台</span><button type="button" id="logout" hidden>退出登录</button></header>
+<main><div class="heading"><h1>提示词管理</h1><button id="reload" type="button">重新载入</button></div>
+<div class="sources"><label>方案或提示词来源<select id="source"></select></label>
+<details id="projects" hidden><summary>打开课题提示词</summary><div id="project-list"></div></details></div>
+<div id="scheme-controls" hidden><label id="view-field">查看方式<select id="view-mode"><option value="roles">按角色查看组装效果</option><option value="files">编辑来源文件</option></select></label>
+<label id="role-field">角色<select id="preview-role"></select></label></div>
+<div class="layout"><aside><label>搜索提示词<input id="search" type="search" placeholder="名称、角色、步骤或正文"></label>
+<p id="count"></p><div id="entries" aria-label="提示词列表"></div></aside>
+<article><div id="empty">请选择提示词。</div><section id="detail" hidden>
+<div class="metarow"><span id="kind"></span><span id="mode"></span></div>
+<h2 id="title"></h2><p id="path"></p><p id="uses"></p>
+<section id="classified" hidden aria-label="按原始分类查看提示词"><nav id="categories" aria-label="提示词分类"></nav>
+<p id="part-origin"></p><div id="part-text"></div><button type="button" id="edit-part" hidden>编辑角色原文</button>
+<div id="attachments"></div></section>
+<label for="text" id="text-label">完整正文</label><textarea id="text" wrap="soft" spellcheck="false"></textarea>
+<button type="button" id="raw-toggle" hidden>查看完整请求 JSON</button>
+<details id="wire-messages" hidden><summary>按消息顺序阅读正文</summary><div id="wire-contents"></div></details>
+<p id="impact"></p><details id="sample-wrap" hidden><summary>用 Pharos 事实审核样例预览</summary><pre id="sample"></pre></details><details id="original-wrap" hidden><summary>查看默认原文</summary><pre id="original"></pre></details>
+<div class="actions"><button id="related-wire" type="button" hidden>查看本角色的实测请求</button><button id="related-execution" type="button" hidden>查看本角色的当前执行</button><button id="download" type="button" hidden>下载完整 JSON</button><button id="save" type="button" class="primary">保存修改</button><button id="restore" type="button" hidden>恢复默认原文</button>
+<button id="publish" type="button" hidden>发布到共同方案</button></div>
+</section><p id="feedback" role="status" aria-live="polite"></p></article></div>
+</main></body></html>

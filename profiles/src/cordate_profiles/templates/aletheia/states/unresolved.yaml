@@ -1,0 +1,23 @@
+name: 尝试耗尽仍未解决
+kind: list
+domain_fields:
+  gap:
+    type: string
+    required: true
+    minLength: 1
+    description: 最后仍未补齐的论证和已查明的限制。
+  problem_ref:
+    type: record_ref
+    required: true
+    reference_where: {material: problems, record_state: active}
+    description: 所答原题。
+  candidate_ref:
+    type: record_ref
+    required: true
+    reference_where: {material: candidates, record_state: active}
+    description: 被核查的最终版本。
+  review_ref:
+    type: record_ref
+    required: true
+    reference_where: {material: reviews, record_state: active}
+    description: 该版本的独立核查报告。

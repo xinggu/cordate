@@ -1,0 +1,22 @@
+{
+  "name": "cordate-workbench",
+  "version": "0.7.0",
+  "description": "用题目创建科研课题，从对话打开 Cordate 科研工作台，管理科研项目与方案目录、打开本机文件夹，配置联网名片、执行环境与模型价目。",
+  "mcpServers": "./codex.mcp.json",
+  "interface": {
+    "displayName": "Cordate 科研工作台",
+    "shortDescription": "打开工作台、管理研究项目与本机环境",
+    "category": "Productivity",
+    "composerIcon": "./assets/cordate-icon.png",
+    "logo": "./assets/cordate-icon.png",
+    "defaultPrompt": [
+      "打开科研工作台",
+      "查看当前运行项目和最近成果",
+      "用给出的题目创建科研课题",
+      "管理科研项目和智能体配置目录",
+      "更新 API 模型与价格",
+      "按文档配置 Pi 和 Goal"
+    ]
+  },
+  "skills": "./skills/"
+}

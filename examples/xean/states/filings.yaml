@@ -1,0 +1,11 @@
+name: 数学笔记索引补充
+kind: list
+domain_fields:
+  summary:
+    type: string
+    required: true
+    description: 忠实的条件、结果、限制和缺口索引；不能增加原文未建立的结论。
+  note_ref:
+    type: record_ref
+    required: true
+    description: 缺少摘要的原笔记。

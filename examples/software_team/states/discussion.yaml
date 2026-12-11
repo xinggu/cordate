@@ -1,0 +1,11 @@
+name: 团队讨论
+kind: message_board
+domain_fields:
+  body:
+    type: string
+    description: 发言、问题或回复正文
+    required: true
+  refs:
+    type: array
+    description: 相关任务、文件与证据
+    items: record_ref

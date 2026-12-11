@@ -1,0 +1,47 @@
+limits:
+  flow:
+    token_limit: 80000
+    execution_time_limit: 7200
+steps:
+- id: select
+  prompt: prompts/select.md
+  limits:
+    round:
+      token_limit: 12000
+      execution_time_limit: 600
+  output:
+    fields:
+    - target_ref
+    - material_refs
+    - selected_input
+  task_ref_output: target_ref
+  tools:
+  - workspace.list
+  - workspace.read
+  - workspace.write
+  - state.describe
+  - state.get
+  - state.query
+  - custom.read_asset
+  required_tools:
+  - state.query
+  permissions:
+    read:
+      conjectures: {}
+      facts: {}
+      discussion: {}
+      tasks: {}
+      user_messages: {}
+      working_notes: {}
+      proposals:
+        records: own_authored
+      review_feedback: {}
+- id: think
+  prompt: prompts/think.md
+  input_from_step: select
+  state_input: selected_material_only
+  output_material: discussion
+  limits:
+    round:
+      token_limit: 60000
+      execution_time_limit: 3600

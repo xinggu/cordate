@@ -1,0 +1,22 @@
+kind: list
+domain_fields:
+  outcome:
+    type: string
+    required: true
+    description: completed 只表示配置议程已全部完成。
+    enum:
+    - completed
+  meaning:
+    type: string
+    required: true
+    description: 必须说明讨论完成不等于结论已被验证。
+    minLength: 1
+  summary_refs:
+    type: array
+    required: true
+    description: 最终各研究议程的有效总结索引。
+    items: record_ref
+    minItems: 1
+    reference_where:
+      material: summaries
+      record_state: active

@@ -1,0 +1,30 @@
+kind: list
+show_in_web: false
+domain_fields:
+  question:
+    type: string
+    required: true
+    description: 本次实验回答的明确数学问题。
+    minLength: 1
+  results:
+    type: object
+    required: true
+    description: 实际工具返回的结构化输出，不能伪造。
+  limitations:
+    type: string
+    required: true
+    description: 检查范围、假设及不能推出的结论；有限样本不等于全域证明。
+    minLength: 1
+  method:
+    type: string
+    required: true
+    description: 实际使用的工具、运算和方法。
+    minLength: 1
+  inputs:
+    type: object
+    required: true
+    description: 实际调用的完整输入参数。
+  related_refs:
+    type: array
+    items: record_ref
+    description: 相关事实、研究记录或候选，不直接使其通过审核。

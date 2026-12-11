@@ -1,0 +1,55 @@
+name: 短片制作
+project:
+  completion:
+    goal: goal
+    material: delivery
+    where:
+      status: accepted
+      record_state: active
+    writer_roles:
+    - lead
+executors:
+  codex:
+    kind: codex
+    options:
+      protocol: app_server
+deployment:
+  node_id: team-node
+  defaults:
+    executor: codex
+    model: gpt-6.2-sol
+  instance_groups:
+    lead:
+      character: lead
+      count: 1
+    writer:
+      character: writer
+      max_concurrent: 1
+    artist:
+      character: artist
+      max_concurrent: 3
+    editor:
+      character: editor
+      max_concurrent: 1
+triggers:
+  writer:
+    material: tasks
+    where:
+      status: pending
+      domain.stage: writer
+    roles:
+      writer: 1
+  artist:
+    material: tasks
+    where:
+      status: pending
+      domain.stage: artist
+    roles:
+      artist: 1
+  editor:
+    material: tasks
+    where:
+      status: pending
+      domain.stage: editor
+    roles:
+      editor: 1

@@ -1,0 +1,78 @@
+name: 团队负责人
+tools:
+- state.describe
+- state.get
+- state.query
+- state.append
+- state.board
+- state.set_status
+- shared.read
+- shared.write
+- custom.read_asset
+required_assets:
+- project.yaml
+instruction_assets:
+- assets/methods/lead.md
+placement: master_only
+permissions:
+  read:
+    goal: {}
+    answers: {}
+    tasks: {}
+    shared_files: {}
+    discussion: {}
+    deliverables: {}
+    checks: {}
+    delivery: {}
+    user_messages: {}
+  write:
+    goal:
+      actions:
+      - set_status
+      transitions:
+      - from:
+        - 架构设计
+        - 模块开发
+        - 交付验收
+        to: 需求与分流
+      - from:
+        - 需求与分流
+        - 模块开发
+        - 交付验收
+        to: 架构设计
+      - from:
+        - 需求与分流
+        - 架构设计
+        - 交付验收
+        to: 模块开发
+      - from:
+        - 需求与分流
+        - 架构设计
+        - 模块开发
+        to: 交付验收
+      - from:
+        - 交付验收
+        to: complete
+    answers:
+      actions: [append]
+    discussion:
+      actions:
+      - start_topic
+      - reply
+      - edit_own
+      - manage_topics
+    shared_files:
+      actions:
+      - append
+      - replace
+    tasks:
+      actions:
+      - append
+    delivery:
+      actions:
+      - append
+      - set_status
+reference_assets:
+- assets/upstream/metagpt/prompts/di/team_leader.py
+- assets/upstream/metagpt/software_company.py
+- assets/upstream/metagpt/prompts/di/role_zero.py

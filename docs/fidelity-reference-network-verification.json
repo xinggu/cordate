@@ -1,0 +1,10 @@
+{
+  "two_node_status_allowlist": true,
+  "tentative_reference_committed": true,
+  "valid_reference_committed": true,
+  "withdrawn_reference_rejected": true,
+  "rejection_code": "candidate_rejected",
+  "same_confirmed_head": true,
+  "scientific_inference": false,
+  "transport": "test in-memory; actual SQLite and confirmation protocol"
+}

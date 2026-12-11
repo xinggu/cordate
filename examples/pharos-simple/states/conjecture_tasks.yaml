@@ -1,0 +1,47 @@
+name: 猜想研究任务
+kind: list
+domain_fields:
+  stage:
+    type: string
+    required: true
+    minLength: 1
+    description: 承接此任务的研究岗位。
+    enum:
+    - propose
+    - check
+    - refute
+    - prove
+    - subordinate
+    - review
+  question:
+    type: string
+    required: true
+    minLength: 1
+    description: 研究问题、假设、需要交回的结果和验收条件。
+  topic:
+    type: record_ref
+    reference_where:
+      material: conjectures
+      record_state: active
+      record_type: message
+      status: [活跃, 已否定, 已证明]
+    description: 要研究的猜想首帖；数值探索提出新命题时可以留空。
+  inputs:
+    type: array
+    items: record_ref
+    description: 委派者交付的相关结论、计算或待复核的证据。
+initial_status: pending
+status_values:
+- pending
+- done
+- blocked
+status_requirements:
+  done:
+    reason: true
+    evidence_refs: true
+    evidence_where:
+      material: conjectures
+      record_type: message
+      record_state: active
+  blocked:
+    reason: true

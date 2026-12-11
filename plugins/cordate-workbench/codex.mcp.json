@@ -1,0 +1,6 @@
+{
+  "mcpServers": {
+    "cordate-workbench": {"command": "/bin/sh", "args": ["./bin/start"], "cwd": ".", "startup_timeout_sec": 25,
+      "env": {"CORDATE_PLUGIN_CLIENT": "codex"}}
+  }
+}

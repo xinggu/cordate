@@ -1,0 +1,434 @@
+{
+  "repository": "https://github.com/google-deepmind/superhuman",
+  "commit": "9b620a92886b3a7655b30ddcfe36e725e9596509",
+  "license": "CC-BY-4.0 for non-software materials; Apache-2.0 for software",
+  "upstream_files": [
+    {
+      "path": "aletheia/README.md",
+      "saved_as": "assets/upstream/README.md",
+      "sha256": "593259f06139dd43cbc31846ac3fc61f37673be91a47b40b224493fd7759d328",
+      "bytes": 4416
+    },
+    {
+      "path": "LICENSE",
+      "saved_as": "assets/upstream/LICENSE",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "bytes": 11358
+    }
+  ],
+  "prompt_excerpts": [
+    {
+      "path": "aletheia/ACGKMP/ACGKMP.tex",
+      "source_sha256": "6df46c6acc3e580f4f727de80ddb1e0a92f8aa93a22f7d748cee5dab14f917ea",
+      "label": "User Prompt",
+      "start_byte": 2192,
+      "end_byte": 2641,
+      "saved_as": "assets/upstream/prompts/ACGKMP-1.md",
+      "sha256": "de66b1e5c44b5ae997dd934bd0acd51f15fc553ba64b741192cd2cbd17a9830a"
+    },
+    {
+      "path": "aletheia/BKKKZ26/BKKKZ26.tex",
+      "source_sha256": "03d1ba074810af86936204c3169653a99520fdbb0fc1af9d8f14bfb7c3ce8d93",
+      "label": "User Prompt",
+      "start_byte": 2448,
+      "end_byte": 2601,
+      "saved_as": "assets/upstream/prompts/BKKKZ26-1.md",
+      "sha256": "208a34f484e8c5887886ea8f150916c983d0010ab11b959c91f43e0aea403a93"
+    },
+    {
+      "path": "aletheia/BKKKZ26/BKKKZ26.tex",
+      "source_sha256": "03d1ba074810af86936204c3169653a99520fdbb0fc1af9d8f14bfb7c3ce8d93",
+      "label": "User Prompt",
+      "start_byte": 14712,
+      "end_byte": 17569,
+      "saved_as": "assets/upstream/prompts/BKKKZ26-2.md",
+      "sha256": "6078c941094ab4c1dc045d5806b5803fc8a9d806f9fae0921cb38c79a8378a15"
+    },
+    {
+      "path": "aletheia/Erdos/Erdos.tex",
+      "source_sha256": "1ab1ed40afcfd37442686a317937f35e5cce75bdaf0d5c179dfbb929d48b07a7",
+      "label": "Erd\\H{o}s-75",
+      "start_byte": 1849,
+      "end_byte": 2060,
+      "saved_as": "assets/upstream/prompts/Erdos-1.md",
+      "sha256": "bbdfe9f36d32f2b0ab7adc57dc43e74797641305f70978bd00cbd9d1b70161ae"
+    },
+    {
+      "path": "aletheia/Erdos/Erdos.tex",
+      "source_sha256": "1ab1ed40afcfd37442686a317937f35e5cce75bdaf0d5c179dfbb929d48b07a7",
+      "label": "User prompt (Erd\\H{o}s-333)",
+      "start_byte": 11936,
+      "end_byte": 12118,
+      "saved_as": "assets/upstream/prompts/Erdos-2.md",
+      "sha256": "7a80f84f6067fab0b68c97aec724c5d474b6596f6dc67a961f14885cefb429b4"
+    },
+    {
+      "path": "aletheia/Erdos/Erdos.tex",
+      "source_sha256": "1ab1ed40afcfd37442686a317937f35e5cce75bdaf0d5c179dfbb929d48b07a7",
+      "label": "User prompt (Erd\\H{o}s-397)",
+      "start_byte": 16282,
+      "end_byte": 16408,
+      "saved_as": "assets/upstream/prompts/Erdos-3.md",
+      "sha256": "13ef27abfb7b03d06a862ea9c45cd4ef8f28c56cdcd4abff6610c7175efacd5b"
+    },
+    {
+      "path": "aletheia/Erdos/Erdos.tex",
+      "source_sha256": "1ab1ed40afcfd37442686a317937f35e5cce75bdaf0d5c179dfbb929d48b07a7",
+      "label": "Erd\\H{o}s-591",
+      "start_byte": 20896,
+      "end_byte": 21078,
+      "saved_as": "assets/upstream/prompts/Erdos-4.md",
+      "sha256": "c0ef40b0bf663236c708e6f476dadb79a898124f4f5ca4c22ef0d9cc733e2320"
+    },
+    {
+      "path": "aletheia/Erdos/Erdos.tex",
+      "source_sha256": "1ab1ed40afcfd37442686a317937f35e5cce75bdaf0d5c179dfbb929d48b07a7",
+      "label": "User prompt (Erd\\H{o}s-652)",
+      "start_byte": 25291,
+      "end_byte": 25639,
+      "saved_as": "assets/upstream/prompts/Erdos-5.md",
+      "sha256": "cd51dd7aee262cbbcb8f4536a9349277cc1c69af12e44fe19f3eb36c2b4fbbc5"
+    },
+    {
+      "path": "aletheia/Erdos/Erdos.tex",
+      "source_sha256": "1ab1ed40afcfd37442686a317937f35e5cce75bdaf0d5c179dfbb929d48b07a7",
+      "label": "User prompt (Erd\\H{o}s-654)",
+      "start_byte": 29943,
+      "end_byte": 30103,
+      "saved_as": "assets/upstream/prompts/Erdos-6.md",
+      "sha256": "73a3b8ba5cb504fe90ae92774c518d6cac5ea0c8da6f5a34883fa35070ccd44b"
+    },
+    {
+      "path": "aletheia/Erdos/Erdos.tex",
+      "source_sha256": "1ab1ed40afcfd37442686a317937f35e5cce75bdaf0d5c179dfbb929d48b07a7",
+      "label": "User prompt (Erd\\H{o}s-659)",
+      "start_byte": 38525,
+      "end_byte": 38727,
+      "saved_as": "assets/upstream/prompts/Erdos-7.md",
+      "sha256": "a57575d02ac2114f00dcc0e81114a2466e24b855931a2185d11efce0ad188740"
+    },
+    {
+      "path": "aletheia/Erdos/Erdos.tex",
+      "source_sha256": "1ab1ed40afcfd37442686a317937f35e5cce75bdaf0d5c179dfbb929d48b07a7",
+      "label": "User Prompt (Erd\\H{o}s-705)",
+      "start_byte": 44144,
+      "end_byte": 44485,
+      "saved_as": "assets/upstream/prompts/Erdos-8.md",
+      "sha256": "e4c9d6238df8f84166c3581ff2542af81d8bea42050a9e0d19d0aae5aa3bfd2b"
+    },
+    {
+      "path": "aletheia/Erdos/Erdos.tex",
+      "source_sha256": "1ab1ed40afcfd37442686a317937f35e5cce75bdaf0d5c179dfbb929d48b07a7",
+      "label": "User Prompt (Erd\\H{o}s-935)",
+      "start_byte": 48803,
+      "end_byte": 49264,
+      "saved_as": "assets/upstream/prompts/Erdos-9.md",
+      "sha256": "0ceb10a7a93e064c86457b90ff07d6b707679f2dc28dad31dbab1be2488c89a9"
+    },
+    {
+      "path": "aletheia/Erdos/Erdos.tex",
+      "source_sha256": "1ab1ed40afcfd37442686a317937f35e5cce75bdaf0d5c179dfbb929d48b07a7",
+      "label": "User Prompt (Erd\\H{o}s-992)",
+      "start_byte": 59904,
+      "end_byte": 60224,
+      "saved_as": "assets/upstream/prompts/Erdos-10.md",
+      "sha256": "b385ea56e961fa43e3d01cd724286d4aeebbb29e93c16efb662aba46e8635ce0"
+    },
+    {
+      "path": "aletheia/Erdos/Erdos.tex",
+      "source_sha256": "1ab1ed40afcfd37442686a317937f35e5cce75bdaf0d5c179dfbb929d48b07a7",
+      "label": "User Prompt (Erd\\H{o}s-1040)",
+      "start_byte": 64258,
+      "end_byte": 64621,
+      "saved_as": "assets/upstream/prompts/Erdos-11.md",
+      "sha256": "156789715d48a99822fb21d1fff9740b397382a65a2c767941229d36472f7c8f"
+    },
+    {
+      "path": "aletheia/Erdos/Erdos.tex",
+      "source_sha256": "1ab1ed40afcfd37442686a317937f35e5cce75bdaf0d5c179dfbb929d48b07a7",
+      "label": "User Prompt (Erd\\H{o}s-1051)",
+      "start_byte": 71381,
+      "end_byte": 71534,
+      "saved_as": "assets/upstream/prompts/BKKKZ26-1.md",
+      "sha256": "208a34f484e8c5887886ea8f150916c983d0010ab11b959c91f43e0aea403a93"
+    },
+    {
+      "path": "aletheia/Erdos/Erdos.tex",
+      "source_sha256": "1ab1ed40afcfd37442686a317937f35e5cce75bdaf0d5c179dfbb929d48b07a7",
+      "label": "User Prompt (Erd\\H{o}s-1089)",
+      "start_byte": 83659,
+      "end_byte": 83886,
+      "saved_as": "assets/upstream/prompts/Erdos-13.md",
+      "sha256": "898350fd6305c7fcbc5a59b8102e3a7f7d93c06d1fe49f7ef89a670e295d4f08"
+    },
+    {
+      "path": "aletheia/Erdos/Erdos.tex",
+      "source_sha256": "1ab1ed40afcfd37442686a317937f35e5cce75bdaf0d5c179dfbb929d48b07a7",
+      "label": "User Prompt (Erd\\H{o}s-1105)",
+      "start_byte": 89417,
+      "end_byte": 90047,
+      "saved_as": "assets/upstream/prompts/Erdos-14.md",
+      "sha256": "b605b90d82ca513534ac81a5979aaafbf778be2b5730a4f98abaea374e96a7dc"
+    },
+    {
+      "path": "aletheia/F26/F26.tex",
+      "source_sha256": "654230b6fba8b26bd3cea568236181d698e07ccdfcb31c535b8879097905f95d",
+      "label": "User Prompt",
+      "start_byte": 2506,
+      "end_byte": 4517,
+      "saved_as": "assets/upstream/prompts/F26-1.md",
+      "sha256": "6571edef32b336724e8d6680bfc4b787cc8eb45dc75289ec2702c4ca6534c4f1",
+      "preamble_definitions": [
+        "\\newcommand{\\BB}{\\mathbb{B}}",
+        "\\newcommand{\\VV}{\\mathbb{V}}",
+        "\\newcommand{\\Q}{\\mathbb{Q}}",
+        "\\newcommand{\\Gr}{\\mathrm{Gr}}",
+        "\\newcommand{\\aug}{\\mathrm{aug}}"
+      ]
+    },
+    {
+      "path": "aletheia/F26/F26.tex",
+      "source_sha256": "654230b6fba8b26bd3cea568236181d698e07ccdfcb31c535b8879097905f95d",
+      "label": "User Prompt",
+      "start_byte": 10585,
+      "end_byte": 11192,
+      "saved_as": "assets/upstream/prompts/F26-2.md",
+      "sha256": "78734c013106c375bafd27c2575b48bb9ae5ef1657cad25180b0cc2b74721728",
+      "preamble_definitions": [
+        "\\newcommand{\\VV}{\\mathbb{V}}",
+        "\\newcommand{\\Gr}{\\mathrm{Gr}}",
+        "\\newcommand{\\aug}{\\mathrm{aug}}"
+      ]
+    },
+    {
+      "path": "aletheia/F26/F26.tex",
+      "source_sha256": "654230b6fba8b26bd3cea568236181d698e07ccdfcb31c535b8879097905f95d",
+      "label": "User Prompt",
+      "start_byte": 20467,
+      "end_byte": 21069,
+      "saved_as": "assets/upstream/prompts/F26-3.md",
+      "sha256": "f5ae61bafcf61351b9d249c2d7201603d5394a868f6033ded734d9b248dc8314",
+      "preamble_definitions": [
+        "\\newcommand{\\VV}{\\mathbb{V}}",
+        "\\newcommand{\\Gr}{\\mathrm{Gr}}",
+        "\\newcommand{\\aug}{\\mathrm{aug}}",
+        "\\newcommand{\\Pf}{\\mathrm{Pf}}",
+        "\\DeclareMathOperator{\\PSO}{PSO}"
+      ]
+    },
+    {
+      "path": "aletheia/FYZ26/FYZ26.tex",
+      "source_sha256": "184b517beb734afb43114192625da8629bd47b9cad930b24383dc3f45ff8565a",
+      "label": "User Prompt",
+      "start_byte": 2192,
+      "end_byte": 3684,
+      "saved_as": "assets/upstream/prompts/FYZ26-1.md",
+      "sha256": "de6cb0c44474e72f471f7a8004725db05222d13f7ee456b6ffa57b348d797d8d",
+      "preamble_definitions": [
+        "\\newcommand{\\Q}{\\mathbb{Q}}",
+        "\\newcommand{\\VV}{\\mathbb{V}}",
+        "\\newcommand{\\co}{\\colon}",
+        "\\DeclareMathOperator{\\Gr}{Gr}",
+        "\\DeclareMathOperator{\\aug}{aug}"
+      ]
+    },
+    {
+      "path": "aletheia/FirstProof/FP10_A.tex",
+      "source_sha256": "a1fc031078e26dd9971da6233d8c4b50c755faa9e2db7d39f71e2700164cdbd2",
+      "label": "Fullproof \\# 10",
+      "start_byte": 2354,
+      "end_byte": 5090,
+      "saved_as": "assets/upstream/prompts/FP10_A-1.md",
+      "sha256": "39cde119732a8d126f1856a0e0d1fa676bc6adefd2a7d835b07d1155924f38f3",
+      "preamble_definitions": [
+        "\\DeclareMathOperator{\\vecop}{vec}"
+      ]
+    },
+    {
+      "path": "aletheia/FirstProof/FP10_B.tex",
+      "source_sha256": "8066519359a25c7e3704bdb2e87366828fbd72588086db23fa5161bab8bed784",
+      "label": "Fullproof \\# 10",
+      "start_byte": 2355,
+      "end_byte": 5091,
+      "saved_as": "assets/upstream/prompts/FP10_A-1.md",
+      "sha256": "39cde119732a8d126f1856a0e0d1fa676bc6adefd2a7d835b07d1155924f38f3",
+      "preamble_definitions": [
+        "\\DeclareMathOperator{\\vecop}{vec}"
+      ]
+    },
+    {
+      "path": "aletheia/FirstProof/FP2_A.tex",
+      "source_sha256": "4432ff2124695c111953ae20b3e68ab8078b1e017338da75639007824e7eb357",
+      "label": "FirstProof \\# 2",
+      "start_byte": 2074,
+      "end_byte": 3362,
+      "saved_as": "assets/upstream/prompts/FP2_A-1.md",
+      "sha256": "8e2d0ac1de7969eb1b3bcbd9a5bf8c6e96299cbd80433543fd0c57918cce19b4"
+    },
+    {
+      "path": "aletheia/FirstProof/FP2_Af.tex",
+      "source_sha256": "cf0814ee337b085b60f709bcd6f8483742469c47aad681bff607851cb8dd5d7b",
+      "label": "FirstProof \\# 2",
+      "start_byte": 2040,
+      "end_byte": 3328,
+      "saved_as": "assets/upstream/prompts/FP2_A-1.md",
+      "sha256": "8e2d0ac1de7969eb1b3bcbd9a5bf8c6e96299cbd80433543fd0c57918cce19b4"
+    },
+    {
+      "path": "aletheia/FirstProof/FP2_B.tex",
+      "source_sha256": "24df023226a6b4fbd2141d305bfe58f44b8b9dbf2af81a1e25bf6886fd09b512",
+      "label": "FirstProof \\# 2",
+      "start_byte": 2074,
+      "end_byte": 3362,
+      "saved_as": "assets/upstream/prompts/FP2_A-1.md",
+      "sha256": "8e2d0ac1de7969eb1b3bcbd9a5bf8c6e96299cbd80433543fd0c57918cce19b4"
+    },
+    {
+      "path": "aletheia/FirstProof/FP5_A.tex",
+      "source_sha256": "525ab6867c9fd2e1b79b5f5450c8387b1ba3a477123bc0e344d9839470616b0b",
+      "label": "FirstProof \\# 5",
+      "start_byte": 2352,
+      "end_byte": 2686,
+      "saved_as": "assets/upstream/prompts/FP5_A-1.md",
+      "sha256": "99df85bf8c2adc146019514ee7279708d0c3375ef287966167dc38a81a6874b8",
+      "preamble_definitions": [
+        "\\newcommand{\\aO}{{\\catsymbfont{O}}}"
+      ]
+    },
+    {
+      "path": "aletheia/FirstProof/FP5_B.tex",
+      "source_sha256": "1246564cd68dfc126bb57cbda56a20b65ec64bdfba0a2020b0b11a453c3efb55",
+      "label": "FirstProof \\# 5",
+      "start_byte": 2352,
+      "end_byte": 2686,
+      "saved_as": "assets/upstream/prompts/FP5_A-1.md",
+      "sha256": "99df85bf8c2adc146019514ee7279708d0c3375ef287966167dc38a81a6874b8",
+      "preamble_definitions": [
+        "\\newcommand{\\aO}{{\\catsymbfont{O}}}"
+      ]
+    },
+    {
+      "path": "aletheia/FirstProof/FP7_A.tex",
+      "source_sha256": "6391ce7457d4e49f59308cbdcfe9b98066866c30ed7777b4d53d770dd3bbe1d7",
+      "label": "FirstProof \\# 7",
+      "start_byte": 2040,
+      "end_byte": 2324,
+      "saved_as": "assets/upstream/prompts/FP7_A-1.md",
+      "sha256": "5c91962f0e0122f50870a42f4a54b7219731c8d72af78d0b77be0786ab230892"
+    },
+    {
+      "path": "aletheia/FirstProof/FP7_B.tex",
+      "source_sha256": "682621b4ab1fbb62bd5da9db59f83b312c4884ed07ad5a1badbbec3c509bfc1a",
+      "label": "FirstProof \\# 7",
+      "start_byte": 2040,
+      "end_byte": 2324,
+      "saved_as": "assets/upstream/prompts/FP7_A-1.md",
+      "sha256": "5c91962f0e0122f50870a42f4a54b7219731c8d72af78d0b77be0786ab230892"
+    },
+    {
+      "path": "aletheia/FirstProof/FP8_A.tex",
+      "source_sha256": "8bcd75511469cb033398b05dca552ee7a1fc955141bcd55880b49d3cd944ea76",
+      "label": "FirstProof \\# 8",
+      "start_byte": 2354,
+      "end_byte": 2885,
+      "saved_as": "assets/upstream/prompts/FP8_A-1.md",
+      "sha256": "9978ae12ed66fce9d5b8e748ab5e303556e8830a928df8c254a0f9632a44b411",
+      "preamble_definitions": [
+        "\\newcommand{\\bR}{\\mathbb{R}}"
+      ]
+    },
+    {
+      "path": "aletheia/FirstProof/FP8_B.tex",
+      "source_sha256": "635bf0de9f15e4f525d97586684a8ccb40fd30cbd3e1c22e746b6a91f92b1341",
+      "label": "FirstProof \\# 8",
+      "start_byte": 2354,
+      "end_byte": 2885,
+      "saved_as": "assets/upstream/prompts/FP8_A-1.md",
+      "sha256": "9978ae12ed66fce9d5b8e748ab5e303556e8830a928df8c254a0f9632a44b411",
+      "preamble_definitions": [
+        "\\newcommand{\\bR}{\\mathbb{R}}"
+      ]
+    },
+    {
+      "path": "aletheia/FirstProof/FP9_A.tex",
+      "source_sha256": "7d91e0b62fa5975ce298629be06a0194b1e6b87c45cf3d985546a159d1e28a46",
+      "label": "FirstProof \\# 9",
+      "start_byte": 2040,
+      "end_byte": 3680,
+      "saved_as": "assets/upstream/prompts/FP9_A-1.md",
+      "sha256": "b64507782e446cf0e1bedf312e219d2b873a71c0f0c27e533ec9e7ff90998c34"
+    },
+    {
+      "path": "aletheia/FirstProof/FP9_Af.tex",
+      "source_sha256": "2d98f12b58633f662e9b23847be7fad1510561baeb680e3779242d4f06a0a9bd",
+      "label": "FirstProof \\# 9",
+      "start_byte": 2074,
+      "end_byte": 3714,
+      "saved_as": "assets/upstream/prompts/FP9_A-1.md",
+      "sha256": "b64507782e446cf0e1bedf312e219d2b873a71c0f0c27e533ec9e7ff90998c34"
+    },
+    {
+      "path": "aletheia/FirstProof/FP9_B.tex",
+      "source_sha256": "65aacaf5f7ebcf6b3a5ce05e824c6570c18125297af40872e12609648b938e45",
+      "label": "FirstProof \\# 9",
+      "start_byte": 2074,
+      "end_byte": 3714,
+      "saved_as": "assets/upstream/prompts/FP9_A-1.md",
+      "sha256": "b64507782e446cf0e1bedf312e219d2b873a71c0f0c27e533ec9e7ff90998c34"
+    },
+    {
+      "path": "aletheia/HodgeBundle/HodgeBundle.tex",
+      "source_sha256": "546b4d6be0a8bebe5062f080fee09e4781900d3219a9b04cd4775e88dd5ee56b",
+      "label": "User Prompt",
+      "start_byte": 2506,
+      "end_byte": 2959,
+      "saved_as": "assets/upstream/prompts/HodgeBundle-1.md",
+      "sha256": "7f334e8a50aec9b49b5d313dad81a02772c03c1d09fc00e869bf4b67651abcc6"
+    },
+    {
+      "path": "aletheia/Kirby/Kirby5-16.tex",
+      "source_sha256": "961a777a28c3e743f057ffc0cf8bb8fe08a7eb9a5a527642a8a5a6c21f77fca6",
+      "label": "User Prompt",
+      "start_byte": 2505,
+      "end_byte": 3194,
+      "saved_as": "assets/upstream/prompts/Kirby5-16-1.md",
+      "sha256": "3a61ebe53ba9fd32a0394d53fa62248916860a079a019cd7c1c4f6a0614d417f"
+    },
+    {
+      "path": "aletheia/Kirby/Kirby5-16.tex",
+      "source_sha256": "961a777a28c3e743f057ffc0cf8bb8fe08a7eb9a5a527642a8a5a6c21f77fca6",
+      "label": "User Prompt",
+      "start_byte": 13127,
+      "end_byte": 13810,
+      "saved_as": "assets/upstream/prompts/Kirby5-16-2.md",
+      "sha256": "6e8783c7821b55367f8c160514e27b9bc8a09ed545ef0553f9f4dfe05f523227"
+    },
+    {
+      "path": "aletheia/Kirby/Kirby5-16.tex",
+      "source_sha256": "961a777a28c3e743f057ffc0cf8bb8fe08a7eb9a5a527642a8a5a6c21f77fca6",
+      "label": "User Prompt",
+      "start_byte": 20741,
+      "end_byte": 21433,
+      "saved_as": "assets/upstream/prompts/Kirby5-16-3.md",
+      "sha256": "14da00d89c99f27837b6887d3c3b8a102e74297b817fb2043e8d45e09faa9172"
+    },
+    {
+      "path": "aletheia/LeeSeo26/LeeSeo26.tex",
+      "source_sha256": "8f0435887d98e16149da921a5bcb7324500dbbb5d41cd70fd52f60f1ef09e33d",
+      "label": "User Prompt",
+      "start_byte": 2314,
+      "end_byte": 2573,
+      "saved_as": "assets/upstream/prompts/LeeSeo26-1.md",
+      "sha256": "616a3bfd3ab4a9026163f4f7a9b1f8a504fefa177ba74fc8d7b9072f208c1999"
+    },
+    {
+      "path": "aletheia/LeeSeo26/LeeSeo26.tex",
+      "source_sha256": "8f0435887d98e16149da921a5bcb7324500dbbb5d41cd70fd52f60f1ef09e33d",
+      "label": "User Prompt",
+      "start_byte": 7177,
+      "end_byte": 7607,
+      "saved_as": "assets/upstream/prompts/LeeSeo26-2.md",
+      "sha256": "ab48f651f2f1a1cc9341c21b908b7c47f7845c8b26fa042402b03a2e43448b6d"
+    }
+  ]
+}

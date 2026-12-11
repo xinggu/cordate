@@ -1,0 +1,31 @@
+name: 已采纳数学结果图
+kind: graph
+graph_links:
+  support_refs: incoming
+domain_fields:
+  text:
+    type: string
+    required: true
+    description: 保持原候选笔记完整的数学陈述与论证，不因审查报告而补写原证明。
+  note_ref:
+    type: record_ref
+    required: true
+    description: 本结果对应的不可变 notes 节点。
+  support_refs:
+    type: array
+    required: true
+    description: 本结果依赖的已核验共享记录。
+    items: record_ref
+    reference_where:
+      material: notes
+      record_type: node
+      record_state: active
+      status: verified
+  completion_candidate:
+    type: boolean
+    required: true
+    description: true 表示申请完成原任务，须在同一提案尝试通过四类检查及依赖重构；false 为前提结果。
+  proposal_ref:
+    type: record_ref
+    required: true
+    description: 形成此事实的候选记录；审核者核对候选与结果对应，核心只检查引用有效性。

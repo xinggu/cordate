@@ -1,0 +1,41 @@
+kind: list
+domain_fields:
+  title:
+    type: string
+    description: 实际标题；服务未提供时保留空字符串，不编造。
+    required: true
+  excerpt:
+    type: string
+    description: 实际取得的单篇文献片段；不把片段当成全文。
+    required: true
+    minLength: 1
+  url:
+    type: string
+    description: 真实文献地址或稳定标识。
+    required: true
+    minLength: 1
+  pmcid:
+    type: string
+    description: 服务实际返回的 PMC 标识；其他材料可省略。
+  excerpt_kind:
+    type: string
+    description: 实际读取的片段类别。
+    required: true
+    enum:
+    - abstract
+    - full_text_excerpt
+    - provided_excerpt
+    - search_snippet
+  locator:
+    type: string
+    description: 原文中的章节、段落、页码或位置。
+  version:
+    type: string
+    description: 实际文献或数据版本，未知时省略。
+  retrieved_at:
+    type: string
+    description: 真实取得内容的时间；未采集则省略。
+  task_ref:
+    type: record_ref
+    description: 取得这条证据时绑定的发言任务。
+    required: true

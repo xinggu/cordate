@@ -1,0 +1,17 @@
+# Shared configuration directories for source checkouts. Paths are relative to
+# this file; absolute paths work too. Use installed package resources when running from wheels.
+[directories]
+research = "../../examples/research"
+review-and-finalize = "templates/review-and-finalize"
+danus = "../../examples/danus"
+paper-simplification = "../../examples/paper-simplification"
+pharos = "../../examples/pharos"
+pharos-simple = "../../examples/pharos-simple"
+xean = "../../examples/xean"
+virtual_lab = "../../examples/virtual_lab"
+storm = "../../examples/storm"
+sciagents = "../../examples/sciagents"
+aletheia = "../../examples/aletheia"
+software_team = "../../examples/software_team"
+film_crew = "../../examples/film_crew"
+public_opinion = "../../examples/public_opinion"

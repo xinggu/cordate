@@ -1,0 +1,33 @@
+{
+  "template": "pharos",
+  "name": "Pharos",
+  "patterns": [
+    "数学|数论|代数几何|线性代数|抽象代数|泛函分析|调和分析|微分几何|微分方程|算子理论|图论|组合计数|概率论|拓扑学|几何学|黎曼|拉普拉斯|流形|测地线|特征值|特征函数|不等式|猜想|定理|引理|素数|多项式|同余方程|整数解|数列|级数收敛|逐点收敛|点态收敛|闭曲面|薛定谔方程",
+    "(?:证明|求证|求解|计算|求出).{0,48}(?:恒等式|方程|积分|极限|导数|曲率|矩阵|正整数|三角形|函数|收敛)",
+    "\\b(?:math(?:s|ematics|ematical)?|theorems?|conjectures?|lemmas?|inequalit(?:y|ies)|eigenvalues?|eigenfunctions?|manifolds?|polynomials?|riemannian|laplacian|combinatorics|number theory|graph theory|probability theory|linear algebra|algebraic geometry|differential equations?|functional analysis|harmonic analysis|pointwise convergence|sobolev|p[oó]lya|closed surfaces?|prime numbers?)\\b",
+    "\\\\(?:mathbb|mathcal|frac|sum|int|lim)\\b"
+  ],
+  "teams": [
+    {
+      "template": "software_team",
+      "name": "大型程序开发",
+      "patterns": [
+        "大型程序|软件开发|开发.{0,12}(软件|应用程序|管理系统)|software development|build a software"
+      ]
+    },
+    {
+      "template": "film_crew",
+      "name": "短片制作",
+      "patterns": [
+        "短片|制作.{0,10}(影片|视频)|分镜脚本|short film|film production"
+      ]
+    },
+    {
+      "template": "public_opinion",
+      "name": "舆情分析",
+      "patterns": [
+        "舆情|民意分析|public opinion|media sentiment"
+      ]
+    }
+  ]
+}

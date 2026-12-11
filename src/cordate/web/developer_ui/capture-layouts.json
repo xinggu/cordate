@@ -1,0 +1,576 @@
+{
+  "pharos-claude-new.json": {
+    "sha256": "ec4d453bab3db72f81b1a528c685e8c22fa495d27ae08c8257dfbf92f771bfce",
+    "pointer": [
+      "system",
+      2,
+      "text"
+    ],
+    "layout": [
+      {
+        "title": "材料目录",
+        "source": null,
+        "start": 160,
+        "end": 684
+      },
+      {
+        "title": "state 材料权限",
+        "source": null,
+        "start": 686,
+        "end": 4766
+      },
+      {
+        "title": "角色提示词",
+        "source": "prompts/native_verifier.md",
+        "start": 4768,
+        "end": 16802
+      },
+      {
+        "title": "指令协议",
+        "source": "assets/adapter/native-state.md",
+        "start": 16804,
+        "end": 22450
+      }
+    ],
+    "scheme": "pharos",
+    "scheme_name": "Pharos",
+    "role": "verifier",
+    "group": "verification",
+    "adapter": "Claude Code",
+    "setup": "Claude Code 2.1.332 · 本地 Messages 路由",
+    "action": "new"
+  },
+  "pharos-claude-resume.json": {
+    "sha256": "061ba1588af2181c247a02afc5eedef23403cb65c4e5127af40a357d60090744",
+    "pointer": [
+      "system",
+      2,
+      "text"
+    ],
+    "layout": [
+      {
+        "title": "材料目录",
+        "source": null,
+        "start": 160,
+        "end": 684
+      },
+      {
+        "title": "state 材料权限",
+        "source": null,
+        "start": 686,
+        "end": 4766
+      },
+      {
+        "title": "角色提示词",
+        "source": "prompts/native_verifier.md",
+        "start": 4768,
+        "end": 16802
+      },
+      {
+        "title": "指令协议",
+        "source": "assets/adapter/native-state.md",
+        "start": 16804,
+        "end": 22450
+      }
+    ],
+    "scheme": "pharos",
+    "scheme_name": "Pharos",
+    "role": "verifier",
+    "group": "verification",
+    "adapter": "Claude Code",
+    "setup": "Claude Code 2.1.332 · 本地 Messages 路由",
+    "action": "resume"
+  },
+  "pharos-codex-new.json": {
+    "sha256": "277e323cf179b8ee23a04de26706c0ad3e3458ad99e806e85252b70d386ba685",
+    "pointer": [
+      "input",
+      0,
+      "content",
+      2,
+      "text"
+    ],
+    "layout": [
+      {
+        "title": "材料目录",
+        "source": null,
+        "start": 20,
+        "end": 544
+      },
+      {
+        "title": "state 材料权限",
+        "source": null,
+        "start": 546,
+        "end": 4626
+      },
+      {
+        "title": "角色提示词",
+        "source": "prompts/native_verifier.md",
+        "start": 4628,
+        "end": 16662
+      },
+      {
+        "title": "指令协议",
+        "source": "assets/adapter/native-state.md",
+        "start": 16664,
+        "end": 22310
+      }
+    ],
+    "scheme": "pharos",
+    "scheme_name": "Pharos",
+    "role": "verifier",
+    "group": "verification",
+    "adapter": "Codex App Server",
+    "setup": "Codex CLI 0.159.3 · 本地 Responses 路由",
+    "action": "new"
+  },
+  "pharos-codex-resume.json": {
+    "sha256": "e7e2cf50f1df35d4fc0182d72fd91085ba6272819d9c7ae6b4d1ba4ada00ac9e",
+    "pointer": [
+      "input",
+      0,
+      "content",
+      2,
+      "text"
+    ],
+    "layout": [
+      {
+        "title": "材料目录",
+        "source": null,
+        "start": 20,
+        "end": 544
+      },
+      {
+        "title": "state 材料权限",
+        "source": null,
+        "start": 546,
+        "end": 4626
+      },
+      {
+        "title": "角色提示词",
+        "source": "prompts/native_verifier.md",
+        "start": 4628,
+        "end": 16662
+      },
+      {
+        "title": "指令协议",
+        "source": "assets/adapter/native-state.md",
+        "start": 16664,
+        "end": 22310
+      }
+    ],
+    "scheme": "pharos",
+    "scheme_name": "Pharos",
+    "role": "verifier",
+    "group": "verification",
+    "adapter": "Codex App Server",
+    "setup": "Codex CLI 0.159.3 · 本地 Responses 路由",
+    "action": "resume"
+  },
+  "pharos-deepseek-new.json": {
+    "sha256": "7145117f4c874f84c8a9774456d830f601e4a007ba4a420d49c272fd77f0df6b",
+    "pointer": [
+      "system"
+    ],
+    "layout": [
+      {
+        "title": "材料目录",
+        "source": null,
+        "start": 71,
+        "end": 595
+      },
+      {
+        "title": "state 材料权限",
+        "source": null,
+        "start": 597,
+        "end": 4677
+      },
+      {
+        "title": "角色提示词",
+        "source": "prompts/native_verifier.md",
+        "start": 4679,
+        "end": 16713
+      },
+      {
+        "title": "指令协议",
+        "source": "assets/adapter/native-state.md",
+        "start": 16715,
+        "end": 22361
+      }
+    ],
+    "scheme": "pharos",
+    "scheme_name": "Pharos",
+    "role": "verifier",
+    "group": "verification",
+    "adapter": "DeepSeek Harness",
+    "setup": "DeepSeek Harness SDK 0.2.1rc2 · 本地 Messages 路由",
+    "action": "new"
+  },
+  "pharos-deepseek-resume.json": {
+    "sha256": "9259ff083be7d2d6535a75eccfe0b5dd0f39136379b8225ec797e56bf3a7c94d",
+    "pointer": [
+      "system"
+    ],
+    "layout": [
+      {
+        "title": "材料目录",
+        "source": null,
+        "start": 71,
+        "end": 595
+      },
+      {
+        "title": "state 材料权限",
+        "source": null,
+        "start": 597,
+        "end": 4677
+      },
+      {
+        "title": "角色提示词",
+        "source": "prompts/native_verifier.md",
+        "start": 4679,
+        "end": 16713
+      },
+      {
+        "title": "指令协议",
+        "source": "assets/adapter/native-state.md",
+        "start": 16715,
+        "end": 22361
+      }
+    ],
+    "scheme": "pharos",
+    "scheme_name": "Pharos",
+    "role": "verifier",
+    "group": "verification",
+    "adapter": "DeepSeek Harness",
+    "setup": "DeepSeek Harness SDK 0.2.1rc2 · 本地 Messages 路由",
+    "action": "resume"
+  },
+  "pharos-pi-new.json": {
+    "sha256": "ea675b61d0b3801c82f581ab30025c28c577919ab31864d091d0ff9c0b835b11",
+    "pointer": [
+      "messages",
+      0,
+      "content"
+    ],
+    "layout": [
+      {
+        "title": "材料目录",
+        "source": null,
+        "start": 0,
+        "end": 524
+      },
+      {
+        "title": "state 材料权限",
+        "source": null,
+        "start": 526,
+        "end": 4606
+      },
+      {
+        "title": "角色提示词",
+        "source": "prompts/native_verifier.md",
+        "start": 4608,
+        "end": 16642
+      },
+      {
+        "title": "指令协议",
+        "source": "assets/adapter/native-state.md",
+        "start": 16644,
+        "end": 22290
+      }
+    ],
+    "scheme": "pharos",
+    "scheme_name": "Pharos",
+    "role": "verifier",
+    "group": "verification",
+    "adapter": "Pi",
+    "setup": "Pi SDK 1.5.2 · OpenAI 兼容 Chat Completions",
+    "action": "new"
+  },
+  "pharos-pi-resume.json": {
+    "sha256": "bd4948201c8f5304dc5a38a8ad79a1346a0a579077ab3302dc386015d821c758",
+    "pointer": [
+      "messages",
+      0,
+      "content"
+    ],
+    "layout": [
+      {
+        "title": "材料目录",
+        "source": null,
+        "start": 0,
+        "end": 524
+      },
+      {
+        "title": "state 材料权限",
+        "source": null,
+        "start": 526,
+        "end": 4606
+      },
+      {
+        "title": "角色提示词",
+        "source": "prompts/native_verifier.md",
+        "start": 4608,
+        "end": 16642
+      },
+      {
+        "title": "指令协议",
+        "source": "assets/adapter/native-state.md",
+        "start": 16644,
+        "end": 22290
+      }
+    ],
+    "scheme": "pharos",
+    "scheme_name": "Pharos",
+    "role": "verifier",
+    "group": "verification",
+    "adapter": "Pi",
+    "setup": "Pi SDK 1.5.2 · OpenAI 兼容 Chat Completions",
+    "action": "resume"
+  },
+  "software_team-developer-pi-new.json": {
+    "scheme": "software_team",
+    "scheme_name": "大型程序开发",
+    "role": "developer",
+    "group": "developer",
+    "adapter": "Pi",
+    "setup": "Pi SDK 1.5.2 · OpenAI 兼容 Chat Completions",
+    "action": "new",
+    "sha256": "dc1033db318bb88fbc262ff6f8b43bc6c396a7fed8a34e860c850dcb6686e2a9",
+    "pointer": [
+      "messages",
+      0,
+      "content"
+    ],
+    "layout": [
+      {
+        "title": "材料目录",
+        "source": null,
+        "start": 0,
+        "end": 601
+      },
+      {
+        "title": "state 材料权限",
+        "source": null,
+        "start": 603,
+        "end": 2723
+      },
+      {
+        "title": "角色提示词",
+        "source": "prompts/developer.md",
+        "start": 2725,
+        "end": 3864
+      },
+      {
+        "title": "指令协议",
+        "source": "assets/methods/developer.md",
+        "start": 3866,
+        "end": 4881
+      }
+    ]
+  },
+  "software_team-developer-pi-resume.json": {
+    "scheme": "software_team",
+    "scheme_name": "大型程序开发",
+    "role": "developer",
+    "group": "developer",
+    "adapter": "Pi",
+    "setup": "Pi SDK 1.5.2 · OpenAI 兼容 Chat Completions",
+    "action": "resume",
+    "sha256": "d0dc48043796365a90576815ad0c471d958f3d97a54abe4bee0f92b26a0a0495",
+    "pointer": [
+      "messages",
+      0,
+      "content"
+    ],
+    "layout": [
+      {
+        "title": "材料目录",
+        "source": null,
+        "start": 0,
+        "end": 601
+      },
+      {
+        "title": "state 材料权限",
+        "source": null,
+        "start": 603,
+        "end": 2723
+      },
+      {
+        "title": "角色提示词",
+        "source": "prompts/developer.md",
+        "start": 2725,
+        "end": 3864
+      },
+      {
+        "title": "指令协议",
+        "source": "assets/methods/developer.md",
+        "start": 3866,
+        "end": 4881
+      }
+    ]
+  },
+  "aletheia-coordinator-pi-new.json": {
+    "scheme": "aletheia",
+    "scheme_name": "Aletheia",
+    "role": "coordinator",
+    "group": "coordinator",
+    "adapter": "Pi",
+    "setup": "Pi SDK 1.5.2 · OpenAI 兼容 Chat Completions",
+    "action": "new",
+    "sha256": "7741a09cb224c4c59f1a0330ff51170f16ecfa3d44585728d24d00eaa111415a",
+    "pointer": [
+      "messages",
+      0,
+      "content"
+    ],
+    "layout": [
+      {
+        "title": "材料目录",
+        "source": null,
+        "start": 0,
+        "end": 469
+      },
+      {
+        "title": "state 材料权限",
+        "source": null,
+        "start": 471,
+        "end": 3713
+      },
+      {
+        "title": "角色提示词",
+        "source": "prompts/coordinator.md",
+        "start": 3715,
+        "end": 7177
+      }
+    ]
+  },
+  "aletheia-coordinator-pi-resume.json": {
+    "scheme": "aletheia",
+    "scheme_name": "Aletheia",
+    "role": "coordinator",
+    "group": "coordinator",
+    "adapter": "Pi",
+    "setup": "Pi SDK 1.5.2 · OpenAI 兼容 Chat Completions",
+    "action": "resume",
+    "sha256": "8368dd34e8b30075e989a37bfe5a9e5ab093b84f4514f4371c5ef88b76c71a85",
+    "pointer": [
+      "messages",
+      0,
+      "content"
+    ],
+    "layout": [
+      {
+        "title": "材料目录",
+        "source": null,
+        "start": 0,
+        "end": 469
+      },
+      {
+        "title": "state 材料权限",
+        "source": null,
+        "start": 471,
+        "end": 3713
+      },
+      {
+        "title": "角色提示词",
+        "source": "prompts/coordinator.md",
+        "start": 3715,
+        "end": 7177
+      }
+    ]
+  },
+  "pharos-worker-pi-new.json": {
+    "scheme": "pharos",
+    "scheme_name": "Pharos",
+    "role": "worker",
+    "group": "workers",
+    "adapter": "Pi",
+    "setup": "Pi SDK 1.5.2 · OpenAI 兼容 Chat Completions",
+    "action": "new",
+    "sha256": "77b77c61940c0a93b6ee6fb6fa45de0f418e2623bb4baf152400c43946960aca",
+    "pointer": [
+      "messages",
+      0,
+      "content"
+    ],
+    "layout": [
+      {
+        "title": "材料目录",
+        "source": null,
+        "start": 0,
+        "end": 1324
+      },
+      {
+        "title": "state 材料权限",
+        "source": null,
+        "start": 1326,
+        "end": 8432
+      },
+      {
+        "title": "角色提示词",
+        "source": "prompts/native_worker.md",
+        "start": 8434,
+        "end": 31454
+      },
+      {
+        "title": "指令协议",
+        "source": "assets/adapter/native-state.md",
+        "start": 31456,
+        "end": 37102
+      },
+      {
+        "title": "指令协议",
+        "source": "assets/adapter/research-methods.md",
+        "start": 37104,
+        "end": 38765
+      }
+    ]
+  },
+  "pharos-worker-pi-resume.json": {
+    "scheme": "pharos",
+    "scheme_name": "Pharos",
+    "role": "worker",
+    "group": "workers",
+    "adapter": "Pi",
+    "setup": "Pi SDK 1.5.2 · OpenAI 兼容 Chat Completions",
+    "action": "resume",
+    "sha256": "df4426eb6086d3c731211237a2af5702f1bc8cdded3a2c47ff582f38416569f2",
+    "pointer": [
+      "messages",
+      0,
+      "content"
+    ],
+    "layout": [
+      {
+        "title": "材料目录",
+        "source": null,
+        "start": 0,
+        "end": 1324
+      },
+      {
+        "title": "state 材料权限",
+        "source": null,
+        "start": 1326,
+        "end": 8432
+      },
+      {
+        "title": "角色提示词",
+        "source": "prompts/native_worker.md",
+        "start": 8434,
+        "end": 31454
+      },
+      {
+        "title": "指令协议",
+        "source": "assets/adapter/native-state.md",
+        "start": 31456,
+        "end": 37102
+      },
+      {
+        "title": "指令协议",
+        "source": "assets/adapter/research-methods.md",
+        "start": 37104,
+        "end": 38765
+      }
+    ]
+  }
+}

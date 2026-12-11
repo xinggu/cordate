@@ -1,0 +1,26 @@
+name: 用户消息
+kind: list
+domain_fields:
+  content:
+    type: string
+    required: true
+    description: 用户发送的消息正文；发送者和时间来自可信 author 与 created_at。
+  delivery_state:
+    type: string
+    required: true
+    description: 保存、投递和处理进度，由受保护运行器入口维护；不是普通科研写字段。
+  target_instance_id:
+    type: string
+    required: true
+    description: 消息定向的实例身份，由消息入口校验并保存。
+  target_node_id:
+    type: string
+    required: true
+    description: 目标实例所在节点，用于准确投递。
+  delivery_mode:
+    type: string
+    required: true
+    description: 即时投递或在下一轮边界投递。
+    enum:
+    - immediate
+    - next_round

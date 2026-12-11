@@ -1,0 +1,23 @@
+name: 猜想图
+kind: graph
+graph_links:
+  evidence_refs: incoming
+status_values:
+- pending
+- confirmed
+- refuted
+initial_status: pending
+domain_fields:
+  statement:
+    type: string
+    required: true
+    description: 猜想的完整陈述，明确量词和适用对象。
+  assumptions:
+    type: array
+    required: true
+    description: 成立所需假设与条件；无附加条件时使用空数组。
+    items: string
+  evidence_refs:
+    type: array
+    description: 支持猜想或用于检验它的已授权共享证据记录引用。
+    items: record_ref

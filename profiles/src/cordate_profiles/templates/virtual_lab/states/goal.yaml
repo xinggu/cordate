@@ -1,0 +1,37 @@
+name: 项目目标阶段
+kind: project_goal
+domain_fields: {}
+initial_status: 议程准备
+status_values:
+- 议程准备
+- 会议与修订
+- 会议验收
+- complete
+phase_roles:
+  议程准备:
+  - coordinator
+  会议与修订:
+  - coordinator
+  - principal_investigator
+  - signal_scientist
+  - statistician
+  - scientific_critic
+  会议验收:
+  - coordinator
+status_transitions:
+- from:
+  - 会议与修订
+  to: 议程准备
+- from:
+  - 议程准备
+  - 会议验收
+  to: 会议与修订
+- from:
+  - 会议与修订
+  to: 会议验收
+- from:
+  - 会议验收
+  to: complete
+status_requirements:
+  complete:
+    evidence_refs: true

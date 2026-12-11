@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cordate-executors"
+version = "0.21.0"
+description = "Optional Codex, Claude, DeepSeek harness and Pi adapters"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["cordate-core==0.21.0", "httpx[socks]>=0.27,<1", "PyYAML>=6.0.2,<7", "cryptography>=43,<51"]
+
+[project.optional-dependencies]
+deepseek = ["deepseek-harness-sdk==0.2.1rc2"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["cordate_executors", "cordate_executors.*"]
+namespaces = false
+
+[tool.setuptools.package-data]
+cordate_executors = ["pi_worker.mjs", "pi_retry.mjs", "pi_output.mjs", "harness_prompt.mjs", "harness_sessions.mjs"]

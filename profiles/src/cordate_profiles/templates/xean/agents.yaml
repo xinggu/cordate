@@ -1,0 +1,96 @@
+name: Xean
+project:
+  completion:
+    goal: goal
+    material: search_runs
+    where:
+      status: finished
+      record_state: active
+    writer_roles:
+    - coordinator
+executors:
+  pi:
+    kind: pi
+    options:
+      reasoning_effort: max
+deployment:
+  node_id: xean-node
+  instance_groups:
+    explorer:
+      character: explorer
+      max_concurrent: 1
+    coordinator:
+      character: coordinator
+      count: 1
+    source:
+      character: source
+      max_concurrent: 1
+    correctness:
+      character: correctness
+      max_concurrent: 1
+    requirements:
+      character: requirements
+      max_concurrent: 1
+    statement:
+      character: statement
+      max_concurrent: 1
+    reconstruction:
+      character: reconstruction
+      max_concurrent: 1
+    proof:
+      character: proof
+      max_concurrent: 1
+  defaults:
+    model: YOUR_MODEL_ID
+model_policies:
+  reviewer_models:
+    allowed_model_ids:
+    - YOUR_MODEL_ID
+triggers:
+  xean_correctness:
+    material: review_tasks
+    where:
+      status: pending
+      domain.kind: correctness
+    roles:
+      correctness: 1
+  xean_proof:
+    material: proof_tasks
+    where:
+      status: pending
+    roles:
+      proof: 1
+  xean_reconstruction:
+    material: review_tasks
+    where:
+      status: pending
+      domain.kind: reconstruction
+    roles:
+      reconstruction: 1
+  xean_requirements:
+    material: review_tasks
+    where:
+      status: pending
+      domain.kind: requirements
+    roles:
+      requirements: 1
+  xean_source:
+    material: review_tasks
+    where:
+      status: pending
+      domain.kind: source
+    roles:
+      source: 1
+  xean_statement:
+    material: review_tasks
+    where:
+      status: pending
+      domain.kind: statement
+    roles:
+      statement: 1
+  xean_exploration:
+    material: exploration_tasks
+    where:
+      status: pending
+    roles:
+      explorer: 1

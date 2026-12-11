@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>开发者登录 · Cordate</title>
+<link rel="icon" href="/static/cordate-icon.png"><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="login.css">
+<script type="module" src="login.js"></script></head>
+<body><header class="top"><a href="/"><img src="/static/cordate-icon.png" width="32" height="32" alt="">Cordate</a><span>开发者工作台</span></header>
+<main class="login"><h1>开发者登录</h1>
+<p id="login-status" role="status" aria-live="polite">正在验证本机身份…</p>
+<button id="local-login" class="primary" type="button" hidden>使用本机身份登录</button>
+<details id="manual-login" hidden><summary>使用开发者凭证登录</summary>
+<form id="login-form" method="post" action="session">
+<label for="credential-file">选择开发者凭证文件</label><input id="credential-file" type="file" accept=".token,text/plain">
+<label for="credential">或粘贴凭证内容</label><input id="credential" type="password" autocomplete="off" spellcheck="false">
+<button class="primary" type="submit">登录</button>
+</form></details></main></body></html>

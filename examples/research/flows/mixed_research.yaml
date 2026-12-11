@@ -1,0 +1,78 @@
+limits:
+  flow:
+    token_limit: 100000
+    execution_time_limit: 10800
+steps:
+- id: prepare
+  prompt: prompts/select.md
+  output:
+    fields:
+    - target_ref
+    - material_refs
+    - selected_input
+  task_ref_output: target_ref
+  tools:
+  - workspace.list
+  - workspace.read
+  - workspace.write
+  - state.describe
+  - state.get
+  - state.query
+  - custom.read_asset
+  required_tools:
+  - state.query
+  permissions:
+    read:
+      conjectures: {}
+      facts: {}
+      discussion: {}
+      tasks: {}
+      user_messages: {}
+      working_notes: {}
+      proposals:
+        records: own_authored
+      review_feedback: {}
+- id: research
+  mode: goal
+  prompt: prompts/native-goal.md
+  input_from_step: prepare
+  state_input: selected_material_only
+  limits:
+    round:
+      token_limit: 60000
+      execution_time_limit: 7200
+      on_limit: next_step
+- id: summarize
+  prompt: prompts/summarize.md
+  session:
+    action: resume
+    step: prepare
+  input_from_step: research
+  output_material: discussion
+  tools:
+  - workspace.list
+  - workspace.read
+  - workspace.write
+  - state.describe
+  - state.get
+  - state.query
+  - state.append
+  - custom.read_asset
+  required_tools:
+  - state.append
+  permissions:
+    read:
+      conjectures: {}
+      facts: {}
+      discussion: {}
+      tasks: {}
+      user_messages: {}
+      working_notes: {}
+      proposals:
+        records: own_authored
+      review_feedback: {}
+    write:
+      discussion:
+        actions:
+        - start_topic
+        - reply

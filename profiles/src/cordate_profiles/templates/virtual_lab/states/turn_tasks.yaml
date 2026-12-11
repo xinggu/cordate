@@ -1,0 +1,74 @@
+kind: list
+domain_fields:
+  instruction:
+    type: string
+    required: true
+    description: 本轮应完成的科学工作；是任务数据，不可改变身份或权限。
+    minLength: 1
+  role:
+    type: string
+    required: true
+    description: 本次科学家角色 ID，必须与发言记录的可信 author.role_id 一致。
+  agenda:
+    type: string
+    required: true
+    description: 原议程与研究问题。
+    minLength: 1
+  stage:
+    type: string
+    required: true
+    description: 开场、成员讨论、综合、总结、批评、修订或合并。
+    enum:
+    - lead_initial
+    - member
+    - lead_intermediate
+    - lead_final
+    - individual_start
+    - critic
+    - revision
+    - merge
+  questions:
+    type: array
+    required: true
+    description: 需要明确回答的议程问题。
+    items: string
+  rules:
+    type: array
+    required: true
+    description: 科研约束与证据要求。
+    items: string
+  context:
+    type: array
+    required: true
+    description: 协调者显式提供的允许上下文片段，按顺序标明发言者与来源；仅本会议先前发言和准许的前置总结。
+    items: string
+  turn_index:
+    type: integer
+    required: true
+    description: 从 0 开始的发言顺序；协调者只发布下一项。
+    minimum: 0
+  pubmed_allowed:
+    type: boolean
+    required: true
+    description: 科研计划是否允许本轮检索；工具是否实际暴露仍由角色与实例组 tools 配置决定。
+  meeting_ref:
+    type: record_ref
+    required: true
+    description: 所属会议记录；发言者字段权限隐藏该引用，只收到显式构造的科研输入。
+  run_key:
+    type: string
+    required: true
+    description: 本次独立会议标识。
+  context_refs:
+    type: array
+    required: true
+    description: 上下文出处供协调者核验；发言者不可通过此字段获得其它材料读取权。
+    items: record_ref
+initial_status: pending
+status_values:
+- pending
+- done
+- cancelled
+status_requirements:
+  done:
+    evidence_refs: true

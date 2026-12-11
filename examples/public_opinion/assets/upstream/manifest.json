@@ -1,0 +1,162 @@
+{
+  "repository": "https://github.com/666ghj/BettaFish",
+  "commit": "b67928ff1ce515dd7672408221fb1e9500d0972d",
+  "files": [
+    {
+      "path": "LICENSE",
+      "saved_as": "assets/upstream/LICENSE",
+      "bytes": 33120,
+      "sha256": "44686cfd8b09cd489ecbd2f740e0a31d7006584b90e7446dd29661f06f0213ec"
+    },
+    {
+      "path": "ForumEngine/llm_host.py",
+      "saved_as": "assets/upstream/ForumEngine/llm_host.py",
+      "bytes": 10388,
+      "sha256": "3264c1d3ea531442613c5be9604456e9ab295db58eae53f705f97fc9be5859a9"
+    },
+    {
+      "path": "QueryEngine/prompts/prompts.py",
+      "saved_as": "assets/upstream/QueryEngine/prompts/prompts.py",
+      "bytes": 15252,
+      "sha256": "a5c65cd5197d935dae2083c2e1e1d1f683f88931f79c707306f8bbca761834f6"
+    },
+    {
+      "path": "MediaEngine/prompts/prompts.py",
+      "saved_as": "assets/upstream/MediaEngine/prompts/prompts.py",
+      "bytes": 15478,
+      "sha256": "82caa2ab590b9fd8a4a160393cc7f1b52ad93b9802fc7bffc3271376a620c7ac"
+    },
+    {
+      "path": "InsightEngine/prompts/prompts.py",
+      "saved_as": "assets/upstream/InsightEngine/prompts/prompts.py",
+      "bytes": 26826,
+      "sha256": "7f9c6d6624082f5344984a18c2bdfec88cc0822b35cf9682307e662efbf92fc8"
+    },
+    {
+      "path": "ForumEngine/monitor.py",
+      "saved_as": "assets/upstream/ForumEngine/monitor.py",
+      "bytes": 37835,
+      "sha256": "02849a53c7f52caaf44d4c1be1f02848543cb6599b7916c5cfd35804fe447689"
+    },
+    {
+      "path": "InsightEngine/agent.py",
+      "saved_as": "assets/upstream/InsightEngine/agent.py",
+      "bytes": 39920,
+      "sha256": "1e624375de9a3a7ddb81fc5fd56cbdf762307cc3393fb3eeee095cbfb8bb34bc"
+    },
+    {
+      "path": "InsightEngine/utils/config.py",
+      "saved_as": "assets/upstream/InsightEngine/utils/config.py",
+      "bytes": 2636,
+      "sha256": "45c1efc1d4d88c8e903b32028988a3b4af764be4ad3928dd1fe7e8a5f4965d63"
+    },
+    {
+      "path": "MediaEngine/agent.py",
+      "saved_as": "assets/upstream/MediaEngine/agent.py",
+      "bytes": 19634,
+      "sha256": "7d42382581fe6bc14de6edde25158a8653830a951ec2f004201451802c3a2d72"
+    },
+    {
+      "path": "MediaEngine/utils/config.py",
+      "saved_as": "assets/upstream/MediaEngine/utils/config.py",
+      "bytes": 6924,
+      "sha256": "7c22a5b5afe86ac5ddffb2a103d22ad2a8a87cf0729cf9dbaf02e9377f9b3a56"
+    },
+    {
+      "path": "QueryEngine/agent.py",
+      "saved_as": "assets/upstream/QueryEngine/agent.py",
+      "bytes": 19053,
+      "sha256": "ea0386b565e94b47f73f380b9c4867002a4ef553e71505d4be47704feae11476"
+    },
+    {
+      "path": "QueryEngine/utils/config.py",
+      "saved_as": "assets/upstream/QueryEngine/utils/config.py",
+      "bytes": 3581,
+      "sha256": "39a37ddb235cf738be07479df1c864356dfec1b7404969b33877db43860d352b"
+    },
+    {
+      "path": "ReportEngine/agent.py",
+      "saved_as": "assets/upstream/ReportEngine/agent.py",
+      "bytes": 64464,
+      "sha256": "cadfdea86b88d8ff7e522bf5a3b1f804b97fa00549cfe2ebcdda6424f8e34773"
+    },
+    {
+      "path": "ReportEngine/ir/schema.py",
+      "saved_as": "assets/upstream/ReportEngine/ir/schema.py",
+      "bytes": 15802,
+      "sha256": "5f7b7eb65db5029bb2e7d0bc128e981092c47228ba54c8dd2ddde5abc270bfd0"
+    },
+    {
+      "path": "ReportEngine/prompts/prompts.py",
+      "saved_as": "assets/upstream/ReportEngine/prompts/prompts.py",
+      "bytes": 27465,
+      "sha256": "bd9d91f05398ecd40c70ed0665932a1a9122ecf6a3dcc485eb9f061191904453"
+    },
+    {
+      "path": "ReportEngine/report_template/企业品牌声誉分析报告模板.md",
+      "saved_as": "assets/upstream/ReportEngine/report_template/企业品牌声誉分析报告模板.md",
+      "bytes": 906,
+      "sha256": "830dfd564f653238658b46054ef029e064304e4b8c70b58d3c155d5d86f5d2dc"
+    },
+    {
+      "path": "ReportEngine/report_template/市场竞争格局舆情分析报告模板.md",
+      "saved_as": "assets/upstream/ReportEngine/report_template/市场竞争格局舆情分析报告模板.md",
+      "bytes": 862,
+      "sha256": "73850476cba08ba387efbb6bbc7bfa2464b20d0e8cbf9871b97396d54ba8737c"
+    },
+    {
+      "path": "ReportEngine/report_template/日常或定期舆情监测报告模板.md",
+      "saved_as": "assets/upstream/ReportEngine/report_template/日常或定期舆情监测报告模板.md",
+      "bytes": 660,
+      "sha256": "608082057f1b5c6a3c5f1cb99930c0c25b5f67b6817fa81b8ae3ed4eb21a2836"
+    },
+    {
+      "path": "ReportEngine/report_template/特定政策或行业动态舆情分析报告模板.md",
+      "saved_as": "assets/upstream/ReportEngine/report_template/特定政策或行业动态舆情分析报告模板.md",
+      "bytes": 857,
+      "sha256": "6f65d3ea6e67e25c11e3f813a0cf3352ab24df7f4b91cb8b27f3c560acbd52d1"
+    },
+    {
+      "path": "ReportEngine/report_template/社会公共热点事件分析报告模板.md",
+      "saved_as": "assets/upstream/ReportEngine/report_template/社会公共热点事件分析报告模板.md",
+      "bytes": 765,
+      "sha256": "7e3ebc2f5c4c92f6a0ee8f536fde248891190ec773b0f443019caa327a4c4c40"
+    },
+    {
+      "path": "ReportEngine/report_template/突发事件与危机公关舆情报告模板.md",
+      "saved_as": "assets/upstream/ReportEngine/report_template/突发事件与危机公关舆情报告模板.md",
+      "bytes": 761,
+      "sha256": "64512f3c91e660f3123b8fe127f193a3b0f8556812bcfff5c83192a3cae17a35"
+    },
+    {
+      "path": "InsightEngine/tools/keyword_optimizer.py",
+      "saved_as": "assets/upstream/InsightEngine/tools/keyword_optimizer.py",
+      "bytes": 12377,
+      "sha256": "082874d10836b589dfe7698fe50cf1067df944e02152d13a74c276e111c99ac7"
+    },
+    {
+      "path": "InsightEngine/tools/search.py",
+      "saved_as": "assets/upstream/InsightEngine/tools/search.py",
+      "bytes": 30261,
+      "sha256": "2111e43c50c0990a4cda4429b02c2f61e51e0492c3ecb650674dbc337d4d2cf3"
+    },
+    {
+      "path": "InsightEngine/tools/sentiment_analyzer.py",
+      "saved_as": "assets/upstream/InsightEngine/tools/sentiment_analyzer.py",
+      "bytes": 24173,
+      "sha256": "c132110ab5e98ab0c65e2f1ad7a40dbf406a3482212c07d013284b1d536c640f"
+    },
+    {
+      "path": "MediaEngine/tools/search.py",
+      "saved_as": "assets/upstream/MediaEngine/tools/search.py",
+      "bytes": 24893,
+      "sha256": "7e88aa504f54ff14ac88c8b385f426e0ad4085bde99dca466c27f440203c1841"
+    },
+    {
+      "path": "QueryEngine/tools/search.py",
+      "saved_as": "assets/upstream/QueryEngine/tools/search.py",
+      "bytes": 10662,
+      "sha256": "957027132cdf4a9b763bf043547c2fc4072e53936efc1847bd7918a89d32537b"
+    }
+  ]
+}

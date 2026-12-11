@@ -1,0 +1,45 @@
+name: 项目目标阶段
+kind: project_goal
+domain_fields: {}
+initial_status: 生成证明
+status_values:
+- 生成证明
+- 独立验证
+- 修订证明
+- 结果归档
+- complete
+phase_roles:
+  生成证明:
+  - coordinator
+  - generator
+  独立验证:
+  - coordinator
+  - verifier
+  修订证明:
+  - coordinator
+  - reviser
+  结果归档:
+  - coordinator
+status_transitions:
+- from:
+  - 独立验证
+  - 结果归档
+  to: 生成证明
+- from:
+  - 生成证明
+  - 修订证明
+  - 结果归档
+  to: 独立验证
+- from:
+  - 独立验证
+  - 结果归档
+  to: 修订证明
+- from:
+  - 独立验证
+  to: 结果归档
+- from:
+  - 结果归档
+  to: complete
+status_requirements:
+  complete:
+    evidence_refs: true

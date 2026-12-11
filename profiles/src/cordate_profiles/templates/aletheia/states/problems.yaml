@@ -1,0 +1,27 @@
+name: 研究题面与尝试上限
+kind: list
+domain_fields:
+  statement:
+    type: string
+    required: true
+    minLength: 1
+    description: 本次研究的完整题面，保留原语言、符号、量词和附加要求。
+  max_attempts:
+    type: integer
+    required: true
+    minimum: 1
+    description: 允许提交验证的候选版本数，初稿、修订和重新生成各占一次。
+initial_status: researching
+status_values:
+- researching
+- finished
+status_requirements:
+  finished:
+    reason: true
+    evidence_refs: true
+    evidence_where:
+      any_of:
+      - material: solutions
+        record_state: active
+      - material: unresolved
+        record_state: active

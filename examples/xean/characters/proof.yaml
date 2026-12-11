@@ -1,0 +1,24 @@
+prompt: prompts/native_proof.md
+instruction_assets:
+- assets/native/state-protocol.md
+tools:
+- state.describe
+- state.get
+- state.query
+- state.append
+- state.set_status
+permissions:
+  proof_tasks:
+    read: true
+    write: true
+  proofs:
+    read: true
+    write: true
+permission_limits: characters/permission-limits.json
+placement: master_only
+project_concurrency_limit: 1
+model_policy: reviewer_models
+task_completion:
+  status_in:
+  - done
+  - cancelled

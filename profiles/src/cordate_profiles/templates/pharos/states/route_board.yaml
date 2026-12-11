@@ -1,0 +1,10 @@
+kind: list
+domain_fields:
+  text:
+    type: string
+    description: 路线、来源、机制、状态、探索历史、前沿和障碍的完整快照。
+    required: true
+  reason:
+    type: string
+    description: 路线调整的研究依据。
+    required: true

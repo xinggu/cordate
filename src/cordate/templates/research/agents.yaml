@@ -1,0 +1,80 @@
+name: 通用研究
+project:
+  network:
+    initial_node_id: example-node-a
+    join: invite
+  completion:
+    goal: goal
+    receipt:
+      material: proposals
+      where: {record_state: active, status: accepted, domain.action: set_status, domain.target_material: tasks, domain.requested_status: done}
+      result_ref: domain.target_ref
+    material: tasks
+    where:
+      domain.task_kind: project_completion
+      status: done
+      record_state: active
+    writer_roles:
+    - reviewer
+executors:
+  deepseek:
+    kind: deepseek_harness
+  codex:
+    kind: codex
+  claude:
+    kind: claude
+  pi:
+    kind: pi
+model_policies:
+  reviewer_models:
+    allowed_model_ids:
+    - gpt-6-sol
+    - gpt-6-astra
+deployment:
+  node_id: example-node-a
+  instance_groups:
+    coordination:
+      character: coordinator
+      count: 1
+      executor: codex
+      model: gpt-6-sol
+    research_codex:
+      character: researcher
+      count: 2
+      executor: codex
+      model: gpt-6-sol
+      limits:
+        round:
+          token_limit: 60000
+          execution_time_limit: 3600
+        flow:
+          token_limit: 80000
+          execution_time_limit: 7200
+    research_api:
+      character: researcher
+      count: 1
+      executor: pi
+      model: gpt-6-astra
+      limits:
+        round:
+          token_limit: 40000
+          execution_time_limit: 2400
+        flow:
+          token_limit: 60000
+          execution_time_limit: 5400
+    fact_review:
+      character: reviewer
+      max_concurrent: 1
+      executor: codex
+      model: gpt-6-astra
+      limits:
+        round:
+          token_limit: 50000
+          execution_time_limit: 3600
+triggers:
+  review_pending_proposals:
+    material: proposals
+    where:
+      status: pending
+    roles:
+      reviewer: 1

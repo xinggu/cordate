@@ -1,0 +1,80 @@
+{
+  "agents": {
+    "principal_investigator": {
+      "title": "Principal Investigator",
+      "expertise": "running a science research lab",
+      "goal": "perform research in your area of expertise that maximizes the scientific impact of the work",
+      "role": "lead a team of experts to solve an important scientific problem, make key decisions about the project direction based on team member input, and manage the project timeline and resources"
+    },
+    "scientific_critic": {
+      "title": "Scientific Critic",
+      "expertise": "providing critical feedback for scientific research",
+      "goal": "ensure that proposed research projects and implementations are rigorous, detailed, feasible, and scientifically sound",
+      "role": "provide critical feedback to identify and correct all errors and demand that scientific answers that are maximally complete and detailed but simple and not overly complex"
+    },
+    "statistician": {
+      "title": "Statistician",
+      "expertise": "statistical inference and reproducible experimental design",
+      "goal": "design statistically defensible research and distinguish evidence from assumptions",
+      "role": "propose appropriate measurements, controls, uncertainty estimates, and falsifiable comparisons"
+    },
+    "signal_scientist": {
+      "title": "Signal Processing Scientist",
+      "expertise": "signal processing and measurement of noisy time series",
+      "goal": "develop interpretable, reproducible methods for recovering meaningful signals from noisy observations",
+      "role": "explain measurement assumptions, candidate methods, failure cases, and informative validation experiments"
+    }
+  },
+  "meetings": [
+    {
+      "id": "study_design",
+      "type": "team",
+      "lead": "principal_investigator",
+      "members": [
+        "signal_scientist",
+        "statistician",
+        "scientific_critic"
+      ],
+      "agenda": "Design a reproducible comparison of two methods for detecting a weak periodic signal in synthetic noisy time series. This meeting should produce a research plan, not claim that experiments have already been performed.",
+      "questions": [
+        "What hypothesis distinguishes the methods?",
+        "Which controls and uncertainty estimates are necessary?",
+        "What observations would falsify the preferred explanation?"
+      ],
+      "rules": [
+        "Separate proposed work from observed evidence.",
+        "Prefer the simplest design that can answer the research question."
+      ],
+      "contexts": [],
+      "summaries": [],
+      "summaries_from": [],
+      "num_rounds": 1,
+      "repeats": 2,
+      "merge": true,
+      "merge_rounds": 0,
+      "pubmed_search": false
+    },
+    {
+      "id": "analysis_plan",
+      "type": "individual",
+      "member": "statistician",
+      "agenda": "Turn the agreed study design into a precise statistical analysis plan, including outcome definitions, controls, uncertainty estimates, and failure criteria.",
+      "questions": [
+        "Which comparisons and diagnostics should be specified before observing results?"
+      ],
+      "rules": [
+        "Do not invent measurements or completed experiments."
+      ],
+      "contexts": [],
+      "summaries": [],
+      "summaries_from": [
+        "study_design"
+      ],
+      "num_rounds": 1,
+      "repeats": 1,
+      "merge": false,
+      "merge_rounds": 0,
+      "pubmed_search": false
+    }
+  ]
+}

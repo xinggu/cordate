@@ -1,0 +1,37 @@
+name: 项目验收
+kind: list
+initial_status: pending
+status_values:
+- pending
+- accepted
+status_requirements:
+  accepted:
+    evidence_refs: true
+domain_fields:
+  summary:
+    type: string
+    description: 交付范围和实际验收结果
+    required: true
+  review:
+    type: record_ref
+    description: 程序引用退出码为零的真实验证记录；单项需求、设计或分析任务引用该类型的文件产物。
+    required: true
+    reference_where:
+      any_of:
+      - material: checks
+        record_state: active
+        domain.exit_code: 0
+      - material: deliverables
+        record_state: active
+        domain.kind: prd
+      - material: deliverables
+        record_state: active
+        domain.kind: design
+      - material: deliverables
+        record_state: active
+        domain.kind: analysis
+      - material: deliverables
+        record_state: active
+        domain.kind: plan
+      - material: answers
+        record_state: active

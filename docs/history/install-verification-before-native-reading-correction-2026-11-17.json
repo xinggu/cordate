@@ -1,0 +1,152 @@
+{
+  "format": "research-agent-install-verification/4",
+  "version": "0.21.0",
+  "installed_versions": {
+    "research-agent-core": "0.21.0",
+    "research-agent-executors": "0.21.0",
+    "research-agent-profiles": "0.21.0"
+  },
+  "loaded_from_installed_wheels": true,
+  "model_requests_sent": 0,
+  "live_provider_inference_tested": false,
+  "wheels": [
+    {
+      "filename": "research_agent_core-0.21.0-py3-none-any.whl",
+      "bytes": 568306,
+      "sha256": "e6e545b4afc375cf951b040211e2d8c92128353e66e2bfb03685246587023155"
+    },
+    {
+      "filename": "research_agent_executors-0.21.0-py3-none-any.whl",
+      "bytes": 42945,
+      "sha256": "ce067b3550c591f6c7027c85b39e0529709e4b86de989887381093d8273b39e6"
+    },
+    {
+      "filename": "research_agent_profiles-0.21.0-py3-none-any.whl",
+      "bytes": 1092031,
+      "sha256": "ba5aacb463ed69c7c49fd31e59e6a80316078bbe44e63567de264ff6699d534b"
+    }
+  ],
+  "profiles": {
+    "danus": {
+      "cli_initialization": true,
+      "native_state_configuration": true,
+      "runtime_extensions_loaded": 0,
+      "configuration_owned_ordinary_tools": [
+        "custom.read_asset",
+        "read_arxiv",
+        "search_arxiv_theorems"
+      ],
+      "installed_scientific_entrypoints_available": false,
+      "original_assets_preserved": true,
+      "unchanged_template_files_checked": 125,
+      "node_closed_cleanly": true,
+      "upstream_files_verified": 90
+    },
+    "xean": {
+      "cli_initialization": true,
+      "native_state_configuration": true,
+      "runtime_extensions_loaded": 0,
+      "configuration_owned_ordinary_tools": [],
+      "installed_scientific_entrypoints_available": false,
+      "original_assets_preserved": true,
+      "unchanged_template_files_checked": 61,
+      "node_closed_cleanly": true,
+      "upstream_files_verified": 18
+    },
+    "pharos": {
+      "cli_initialization": true,
+      "native_state_configuration": true,
+      "runtime_extensions_loaded": 0,
+      "configuration_owned_ordinary_tools": [
+        "custom.polynomial_probe",
+        "custom.read_asset",
+        "read_arxiv",
+        "search_arxiv_theorems"
+      ],
+      "installed_scientific_entrypoints_available": false,
+      "original_assets_preserved": true,
+      "unchanged_template_files_checked": 107,
+      "node_closed_cleanly": true,
+      "upstream_files_verified": 66
+    },
+    "virtual_lab": {
+      "cli_initialization": true,
+      "native_state_configuration": true,
+      "runtime_extensions_loaded": 0,
+      "configuration_owned_ordinary_tools": [
+        "pubmed_search"
+      ],
+      "installed_scientific_entrypoints_available": false,
+      "original_assets_preserved": true,
+      "unchanged_template_files_checked": 41,
+      "node_closed_cleanly": true,
+      "upstream_files_verified": 9
+    },
+    "storm": {
+      "cli_initialization": true,
+      "native_state_configuration": true,
+      "runtime_extensions_loaded": 0,
+      "configuration_owned_ordinary_tools": [
+        "custom.read_asset",
+        "searxng_search",
+        "wikipedia_outline"
+      ],
+      "installed_scientific_entrypoints_available": false,
+      "original_assets_preserved": true,
+      "unchanged_template_files_checked": 74,
+      "node_closed_cleanly": true,
+      "upstream_files_verified": 16
+    },
+    "sciagents": {
+      "cli_initialization": true,
+      "native_state_configuration": true,
+      "runtime_extensions_loaded": 0,
+      "configuration_owned_ordinary_tools": [
+        "custom.read_asset"
+      ],
+      "installed_scientific_entrypoints_available": false,
+      "original_assets_preserved": true,
+      "unchanged_template_files_checked": 52,
+      "node_closed_cleanly": true,
+      "upstream_files_verified": 9
+    },
+    "aletheia": {
+      "cli_initialization": true,
+      "native_state_configuration": true,
+      "runtime_extensions_loaded": 0,
+      "configuration_owned_ordinary_tools": [
+        "read_arxiv",
+        "searxng_search"
+      ],
+      "installed_scientific_entrypoints_available": false,
+      "original_assets_preserved": true,
+      "unchanged_template_files_checked": 60,
+      "node_closed_cleanly": true,
+      "upstream_files_verified": 2
+    }
+  },
+  "demo_completed": true,
+  "demo_uses_configuration_owned_numerical_script": true,
+  "demo_budget": {
+    "execution_time_limit": 300,
+    "reserved_seconds": 0.0,
+    "reserved_tokens": 0,
+    "token_limit": 10000,
+    "used_seconds": 0.17239908198826015,
+    "used_tokens": 0
+  },
+  "dependencies": {
+    "PyYAML": "6.0.3",
+    "cryptography": "50.0.2",
+    "fastapi": "0.162.5",
+    "uvicorn": "0.54.0",
+    "httpx": "0.28.1",
+    "mcp": "1.30.0",
+    "iroh": "1.2.0",
+    "pydantic": "2.14.3",
+    "socksio": "1.0.0",
+    "pypdf": "7.1.0"
+  },
+  "optional_dependencies_absent": [],
+  "completed_at": "2026-11-17T14:05:39.365228+00:00"
+}

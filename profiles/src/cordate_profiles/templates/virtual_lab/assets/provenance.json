@@ -1,0 +1,106 @@
+{
+  "project": "Virtual Lab",
+  "repository": "https://github.com/zou-group/virtual-lab",
+  "commit": "8a3a4fd9ccc0cd297bd523751e03bc9527c91832",
+  "license": "MIT",
+  "retrieved_at": "2026-11-11",
+  "files": [
+    {
+      "upstream_path": "LICENSE",
+      "local_path": "assets/upstream/LICENSE",
+      "sha256": "98ef26c4e033aba896312dea2d2e57541deb64ad9cb7fe7749143ebc97f3d113",
+      "bytes": 1069,
+      "modified": false
+    },
+    {
+      "upstream_path": "README.md",
+      "local_path": "assets/upstream/README.md",
+      "sha256": "b2b5b8a08946c9b11934f98bcd857f8825cba6096073227343a4e8b339c3995e",
+      "bytes": 3220,
+      "modified": false
+    },
+    {
+      "upstream_path": "pyproject.toml",
+      "local_path": "assets/upstream/pyproject.toml",
+      "sha256": "bebb61dd51ca1b5358174863d65b9d4bc0a8595ff42bf1d530c70f039fdbe4d9",
+      "bytes": 1425,
+      "modified": false
+    },
+    {
+      "upstream_path": "src/virtual_lab/agent.py",
+      "local_path": "assets/upstream/src/virtual_lab/agent.py",
+      "sha256": "14d9b64e1677814eb66bdf6e55f5da27e7012461ccf7421de9ff125805d682b2",
+      "bytes": 1953,
+      "modified": false
+    },
+    {
+      "upstream_path": "src/virtual_lab/prompts.py",
+      "local_path": "assets/upstream/src/virtual_lab/prompts.py",
+      "sha256": "7342e951c2b5b302c71402ab1c12b46908d6c9cff3425690dfd9eb24acd7e5fb",
+      "bytes": 14955,
+      "modified": false
+    },
+    {
+      "upstream_path": "src/virtual_lab/run_meeting.py",
+      "local_path": "assets/upstream/src/virtual_lab/run_meeting.py",
+      "sha256": "12ab88a0cf3ee06b424a90f53869b007ce21e06d29f83d9303f5a0bc3598c14c",
+      "bytes": 10860,
+      "modified": false
+    },
+    {
+      "upstream_path": "src/virtual_lab/utils.py",
+      "local_path": "assets/upstream/src/virtual_lab/utils.py",
+      "sha256": "d2eb6c63ab76ceb562bf984f6489b8eebcef4f547bc63320f0927222929b3704",
+      "bytes": 11797,
+      "modified": false
+    },
+    {
+      "upstream_path": "src/virtual_lab/constants.py",
+      "local_path": "assets/upstream/src/virtual_lab/constants.py",
+      "sha256": "180dd7f0ae76bf3855d8a28d7170be6766763b058b9cad23f1e098b24ab84128",
+      "bytes": 2356,
+      "modified": false
+    },
+    {
+      "upstream_path": "src/virtual_lab/__about__.py",
+      "local_path": "assets/upstream/src/virtual_lab/__about__.py",
+      "sha256": "ee7c4c21871d1e18ced76102d7a10b0f8a0a3f1145aa123317cc112ddc9336bc",
+      "bytes": 59,
+      "modified": false
+    }
+  ],
+  "rendered_prompts": [
+    {
+      "path": "prompts/principal_investigator.md",
+      "sha256": "f2eed5977be04da59e14e0c5c0df8b0e8392c701b8328fe38961948dd3d6b4df",
+      "source": "src/virtual_lab/agent.py:Agent.prompt + src/virtual_lab/prompts.py",
+      "original_identity": true
+    },
+    {
+      "path": "prompts/scientific_critic.md",
+      "sha256": "5ce92d8cb261aaa0bc945da92112637449e073dc2bfd1aeca0598d26e0b2ec4d",
+      "source": "src/virtual_lab/agent.py:Agent.prompt + src/virtual_lab/prompts.py",
+      "original_identity": true
+    },
+    {
+      "path": "prompts/statistician.md",
+      "sha256": "17be732eb489abc6f7fb8044c57211979026b7c9337c73b4d2d778f3f8d4e6cd",
+      "source": "src/virtual_lab/agent.py:Agent.prompt with explicitly new example identity",
+      "original_identity": false
+    },
+    {
+      "path": "prompts/signal_scientist.md",
+      "sha256": "717f95c48d45dc5615ae4c3cc2981ac099ba5c2e59cec419e937d4bf72d7b24e",
+      "source": "src/virtual_lab/agent.py:Agent.prompt with explicitly new example identity",
+      "original_identity": false
+    }
+  ],
+  "derived_assets": [
+    {
+      "path": "assets/prompt_fragments.json",
+      "sha256": "d0461a06b5481ff1062b341f9a00462463f3a271ef11fcf5644c29b5a55a102d",
+      "source": "src/virtual_lab/prompts.py: SYNTHESIS_PROMPT, SUMMARY_PROMPT, MERGE_PROMPT, REWRITE_PROMPT, CODING_RULES, summary_structure_prompt",
+      "description": "Unchanged original strings serialized as JSON; reused in actual meeting prompts."
+    }
+  ]
+}

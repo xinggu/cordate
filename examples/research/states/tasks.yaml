@@ -1,0 +1,23 @@
+name: 研究任务列表
+kind: list
+initial_status: pending
+status_values:
+- pending
+- in_progress
+- done
+domain_fields:
+  goal:
+    type: string
+    required: true
+    description: 本条任务或项目完成判断需要满足的目标与标准。
+  task_kind:
+    type: string
+    required: true
+    description: research 表示普通子任务；project_completion 专门记录全项目完成判断。
+    enum:
+    - research
+    - project_completion
+  result_refs:
+    type: array
+    description: 支撑完成判断的共享成果或负结果记录引用；完成提案的证据也记录在 proposals.evidence_refs 中。
+    items: record_ref

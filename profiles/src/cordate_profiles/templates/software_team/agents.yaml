@@ -1,0 +1,75 @@
+name: 大型程序开发
+project:
+  completion:
+    goal: goal
+    material: delivery
+    where:
+      status: accepted
+      record_state: active
+    writer_roles:
+    - lead
+executors:
+  codex:
+    kind: codex
+    options:
+      protocol: app_server
+deployment:
+  node_id: team-node
+  defaults:
+    executor: codex
+    model: gpt-6.2-sol
+  instance_groups:
+    lead:
+      character: lead
+      count: 1
+    architect:
+      character: architect
+      max_concurrent: 1
+    developer:
+      character: developer
+      max_concurrent: 3
+    integrator:
+      character: integrator
+      max_concurrent: 1
+    product:
+      character: product
+      max_concurrent: 1
+    analyst:
+      character: analyst
+      max_concurrent: 1
+triggers:
+  architect:
+    material: tasks
+    where:
+      status: pending
+      domain.stage: architect
+    roles:
+      architect: 1
+  developer:
+    material: tasks
+    where:
+      status: pending
+      domain.stage: developer
+    roles:
+      developer: 1
+  integrator:
+    material: tasks
+    where:
+      status: pending
+      domain.stage: integrator
+    roles:
+      integrator: 1
+  product:
+    material: tasks
+    where:
+      status: pending
+      domain.stage: product
+    roles:
+      product: 1
+  analyst:
+    material: tasks
+    where:
+      status: pending
+      domain.stage: analyst
+    roles:
+      analyst: 1

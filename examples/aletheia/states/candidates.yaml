@@ -1,0 +1,24 @@
+name: 待核查的候选证明
+kind: list
+domain_fields:
+  statement:
+    type: string
+    required: true
+    minLength: 1
+    description: 将任务原题逐字交给独立验证者。
+  solution:
+    type: string
+    required: true
+    minLength: 1
+    description: 自包含的自然语言证明、反例或带有准确缺口的部分进展。包含必要定义、前提及可查证的出处。
+  work_ref:
+    type: record_ref
+    required: true
+    reference_where: {material: work, record_state: active, status: pending}
+    description: 产出本版本的任务。验证者无权读取任务的讨论或修订反馈。
+initial_status: pending
+status_values: [pending, correct, minor_fixes, critically_flawed]
+status_requirements:
+  correct: {reason: true, evidence_refs: true}
+  minor_fixes: {reason: true, evidence_refs: true}
+  critically_flawed: {reason: true, evidence_refs: true}

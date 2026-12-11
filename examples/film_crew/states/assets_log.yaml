@@ -1,0 +1,20 @@
+name: 剧本与镜头
+kind: list
+domain_fields:
+  summary:
+    type: string
+    description: 场次、镜号、画面与连续性要求
+    required: true
+  seconds:
+    type: number
+    description: 镜头或场次的计划时长（秒）
+    minimum: 0
+  files:
+    type: array
+    description: 剧本、角色表、画面或视频的具体版本
+    required: true
+    items: record_ref
+    reference_where:
+      material: shared_files
+      record_state: active
+    minItems: 1

@@ -1,0 +1,19 @@
+name: 信息来源
+kind: list
+domain_fields:
+  summary:
+    type: string
+    description: 可核对的观察与主张
+    required: true
+  locator:
+    type: string
+    description: 原始 URL 或文件路径、页码、时间码、数据行
+    required: true
+  window:
+    type: string
+    description: 发表时间、采集时间或样本窗口
+    required: true
+  limits:
+    type: string
+    description: 证据类型、核验状态及局限
+    required: true

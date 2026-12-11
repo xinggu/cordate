@@ -1,0 +1,134 @@
+{
+  "format": "research-agent-install-verification/4",
+  "version": "0.21.0",
+  "installed_versions": {
+    "research-agent-core": "0.21.0",
+    "research-agent-executors": "0.21.0",
+    "research-agent-profiles": "0.21.0"
+  },
+  "loaded_from_installed_wheels": true,
+  "model_requests_sent": 0,
+  "live_provider_inference_tested": false,
+  "wheels": [
+    {
+      "filename": "research_agent_core-0.21.0-py3-none-any.whl",
+      "bytes": 293446,
+      "sha256": "0a39024e429b532d5d2086d580c55ef30f2eca1ce5a7bc5ae00edc92d59909fb"
+    },
+    {
+      "filename": "research_agent_executors-0.21.0-py3-none-any.whl",
+      "bytes": 38632,
+      "sha256": "1a7c12970ffaa2ba20c92d446965008f20a93e661dc5d5217af4a0e3969a5f4b"
+    },
+    {
+      "filename": "research_agent_profiles-0.21.0-py3-none-any.whl",
+      "bytes": 961729,
+      "sha256": "9bf10fa53f482c97ef5c188b19a0ea34be9b59dd6ea2910f757c24334c961671"
+    }
+  ],
+  "profiles": {
+    "danus": {
+      "cli_initialization": true,
+      "native_state_configuration": true,
+      "runtime_extensions_loaded": 0,
+      "configuration_owned_ordinary_tools": [
+        "custom.read_asset",
+        "search_arxiv_theorems"
+      ],
+      "installed_scientific_entrypoints_available": false,
+      "original_assets_preserved": true,
+      "unchanged_template_files_checked": 118,
+      "node_closed_cleanly": true,
+      "upstream_files_verified": 88
+    },
+    "xean": {
+      "cli_initialization": true,
+      "native_state_configuration": true,
+      "runtime_extensions_loaded": 0,
+      "configuration_owned_ordinary_tools": [],
+      "installed_scientific_entrypoints_available": false,
+      "original_assets_preserved": true,
+      "unchanged_template_files_checked": 59,
+      "node_closed_cleanly": true,
+      "upstream_files_verified": 18
+    },
+    "pharos": {
+      "cli_initialization": true,
+      "native_state_configuration": true,
+      "runtime_extensions_loaded": 0,
+      "configuration_owned_ordinary_tools": [
+        "custom.polynomial_probe",
+        "custom.read_asset",
+        "search_arxiv_theorems"
+      ],
+      "installed_scientific_entrypoints_available": false,
+      "original_assets_preserved": true,
+      "unchanged_template_files_checked": 103,
+      "node_closed_cleanly": true,
+      "upstream_files_verified": 64
+    },
+    "virtual_lab": {
+      "cli_initialization": true,
+      "native_state_configuration": true,
+      "runtime_extensions_loaded": 0,
+      "configuration_owned_ordinary_tools": [
+        "pubmed_search"
+      ],
+      "installed_scientific_entrypoints_available": false,
+      "original_assets_preserved": true,
+      "unchanged_template_files_checked": 41,
+      "node_closed_cleanly": true,
+      "upstream_files_verified": 9
+    },
+    "storm": {
+      "cli_initialization": true,
+      "native_state_configuration": true,
+      "runtime_extensions_loaded": 0,
+      "configuration_owned_ordinary_tools": [
+        "custom.read_asset",
+        "searxng_search"
+      ],
+      "installed_scientific_entrypoints_available": false,
+      "original_assets_preserved": true,
+      "unchanged_template_files_checked": 70,
+      "node_closed_cleanly": true,
+      "upstream_files_verified": 16
+    },
+    "sciagents": {
+      "cli_initialization": true,
+      "native_state_configuration": true,
+      "runtime_extensions_loaded": 0,
+      "configuration_owned_ordinary_tools": [
+        "custom.read_asset"
+      ],
+      "installed_scientific_entrypoints_available": false,
+      "original_assets_preserved": true,
+      "unchanged_template_files_checked": 52,
+      "node_closed_cleanly": true,
+      "upstream_files_verified": 9
+    }
+  },
+  "demo_completed": true,
+  "demo_uses_configuration_owned_numerical_script": true,
+  "demo_budget": {
+    "execution_time_limit": 300,
+    "reserved_seconds": 0.0,
+    "reserved_tokens": 0,
+    "token_limit": 10000,
+    "used_seconds": 0.1308811658527702,
+    "used_tokens": 0
+  },
+  "dependencies": {
+    "PyYAML": "6.0.3",
+    "cryptography": "50.0.2",
+    "fastapi": "0.162.5",
+    "uvicorn": "0.54.0",
+    "httpx": "0.28.1",
+    "mcp": "1.30.0",
+    "iroh": "1.2.0",
+    "pydantic": "2.14.3",
+    "socksio": "1.0.0"
+  },
+  "optional_dependencies_absent": [],
+  "completed_at": "2026-11-13T06:46:39.433870+00:00"
+}

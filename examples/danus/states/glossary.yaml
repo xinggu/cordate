@@ -1,0 +1,52 @@
+kind: list
+show_in_web: false
+domain_fields:
+  symbol:
+    type: string
+    description: 项目术语或数学符号；局部变量无需全部登记。
+    required: true
+    minLength: 1
+  definition:
+    type: string
+    description: 完整定义、对象范围与成立条件；定义本身不证明存在性或唯一性。
+    required: true
+    minLength: 1
+  namespace:
+    type: string
+    description: 数学语境；同形符号在不同语境下分别建记录，不覆盖。
+  source_refs:
+    type: array
+    description: 定义来自的事实、定义候选或真实出处；事实通过后登记定义时引用该事实的精确记录。
+    items: record_ref
+initial_status: accepted
+proposal:
+  pending: pending
+  returned:
+  - rejected
+  - needs_revision
+offline_append: true
+status_values:
+- accepted
+- pending
+- rejected
+- needs_revision
+status_transitions:
+- from:
+  - pending
+  to: accepted
+- from:
+  - pending
+  to: rejected
+- from:
+  - pending
+  to: needs_revision
+status_requirements:
+  accepted:
+    reason: true
+    evidence_refs: true
+  rejected:
+    reason: true
+    evidence_refs: true
+  needs_revision:
+    reason: true
+    evidence_refs: true

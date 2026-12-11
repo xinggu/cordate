@@ -1,0 +1,30 @@
+name: meeting coordinator
+prompt: prompts/native_coordinator.md
+required_assets:
+- project.yaml
+- assets/lab.json
+- assets/prompt_fragments.json
+instruction_assets:
+- assets/native/state-protocol.md
+tools:
+- workspace.list
+- workspace.read
+- workspace.write
+- state.describe
+- state.get
+- state.query
+- state.append
+- state.set_status
+permissions:
+  goal: {read: true, write: true}
+  lab_status: {read: true, write: true}
+  meetings: {read: true, write: true}
+  retrievals: {read: true}
+  sources: {read: true}
+  summaries: {read: true, write: true}
+  turn_tasks: {read: true, write: true}
+  turns: {read: true}
+  user_messages: {read: true}
+permission_limits: characters/permission-limits.json
+placement: master_only
+project_concurrency_limit: 1

@@ -1,0 +1,140 @@
+<!doctype html><html lang="zh-CN" data-node="false"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cordate 科研工作台</title><link rel="icon" href="/static/cordate-icon.png"><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/home.css"><script defer src="/static/network-card.js"></script><script defer src="/static/folders.js"></script><script defer src="/static/client.js"></script><script defer src="/static/directories.js"></script><script defer src="/static/home.js"></script><script defer src="/static/project-actions.js"></script></head>
+<body class="home-screen workbench-home">
+<svg class="sprites" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7V5a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7z"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m3 7 9-5 9 5-9 5zM3 12l9 5 9-5M3 17l9 5 9-5"/></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11"/><circle cx="10" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></symbol>
+  <symbol id="i-flow" viewBox="0 0 24 24"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="15" y="15" width="6" height="6" rx="1"/><path d="M6 9v6a3 3 0 0 0 3 3h6"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M5 19V5a2 2 0 0 1 2-2h12v17H7a2 2 0 1 1 0-4h12M9 7h6"/></symbol>
+  <symbol id="i-price" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M10 9v11M6 13h1m6 0h5m-5 3h5"/></symbol>
+  <symbol id="i-checks" viewBox="0 0 24 24"><path d="m3 7 2 2 4-5m3 3h9M3 16l2 2 4-5m3 3h9"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+</svg>
+<header class="workbench-header">
+  <div class="home-wrap">
+    <a class="workbench-brand" href="/" aria-label="Cordate 科研工作台首页"><img src="/static/cordate-icon.png" width="38" height="38" alt=""><strong>Cordate</strong><span>科研工作台</span></a>
+    <nav class="home-tabs" aria-label="工作台导航">
+      <a href="#projects" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>项目</a>
+      <a href="#agents"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg>创建智能体</a>
+      <a href="#maintenance"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>维护</a>
+    </nav>
+  </div>
+</header>
+<main class="home-wrap workbench-content">
+  <section id="panel-projects" aria-labelledby="projects-title">
+    <div class="home-heading"><h1 id="projects-title">研究项目</h1><div class="project-actions"><button id="join-project" class="quiet" type="button">加入项目</button><button id="create-project" class="primary" type="button"><span aria-hidden="true">＋</span>创建项目</button></div></div>
+    <div class="project-list"><div class="project-list-head"><p id="home-status" role="status">正在读取本机项目…</p><button id="home-refresh" class="refresh-projects" type="button">刷新</button></div><div id="home-projects"></div></div>
+  </section>
+  <section id="panel-agents" aria-labelledby="agents-title" hidden>
+    <div class="home-heading"><h1 id="agents-title">创建智能体</h1></div>
+    <nav class="agent-sections" aria-label="创建智能体栏目">
+      <a id="agent-tools-link" href="#agents" aria-controls="agent-tools" aria-current="page">创建工具</a>
+      <a id="agent-guide-link" href="#agents/guide" aria-controls="agent-guide">说明文档</a>
+    </nav>
+    <div id="agent-tools" class="tool-list">
+      <a href="/library/#create"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg><span><strong>创建配置</strong><small>从空白或现成方案开始，在同一个工作区配置角色、材料和协作。</small></span><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
+      <a href="/library/"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg><span><strong>配置库</strong><small>编辑、导入或复用已有配置。</small></span><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
+    </div>
+    <div id="agent-guide" class="agent-guide" hidden>
+      <nav class="guide-contents" aria-label="说明文档目录">
+        <strong>文档目录</strong>
+        <a href="#agents/guide/concepts">方案与运行设置</a>
+        <a href="#agents/guide/materials">建立研究材料</a>
+        <a href="#agents/guide/roles">分配角色与权限</a>
+        <a href="#agents/guide/flow">触发、流程与完成条件</a>
+        <a href="#agents/guide/runtime">在课题中运行</a>
+      </nav>
+      <article class="guide-article" aria-labelledby="agents/guide/concepts">
+        <h2 id="agents/guide/concepts">方案与运行设置</h2>
+        <p>假设你想让一个智能体从论文中摘录结论，再让另一个智能体回到原文复核。配置时先决定两者各自做什么、通过哪份材料交接，再决定这个课题要启动多少实例、给它们使用什么模型。</p>
+        <dl class="guide-concepts">
+          <div><dt>智能体配置</dt><dd>一套可以复用的研究方案。它定义角色的工作职责、材料的字段和权限，以及角色何时运行、怎样协作。例如「摘录员写文献摘录，复核员读摘录并写复核意见」。在首页的方案编辑器中设计并保存。</dd></div>
+          <div><dt>运行时配置</dt><dd>课题采用方案后，在当前节点上使用的执行端、模型、思考程度和实例组容量。例如「运行 1 个常驻摘录员，同时最多复核 2 条摘录」。在课题的「运行设置 → 模型与实例」中调整。</dd></div>
+        </dl>
+        <p><strong>角色、实例组和实例有什么关系？</strong>「摘录员」是角色；使用相同运行配置的一批摘录员构成一个实例组；组里实际工作的每一个摘录员都是一个实例。同一角色可以分成多组，使用不同模型。</p>
+
+        <section aria-labelledby="agents/guide/materials">
+          <h3 id="agents/guide/materials">建立研究材料</h3>
+          <ol>
+            <li>进入「创建配置」，选择「从空白创建」或从现成方案的「详细配置」开始。题目和指定论文的出处留到创建课题时填写，这样同一套摘录方法可以用于不同课题。</li>
+            <li>在「角色与材料」点「添加材料」，创建两份<strong>列表</strong>，分别叫「文献摘录」和「复核意见」。逐条存结果用列表，记录成果之间的依赖用图谱，按话题讨论用留言板。</li>
+            <li>在「文献摘录」中展开「字段与排列顺序」，把默认正文字段的说明改成“原文支持的结论”，再添加一个文字字段“出处”，在字段说明中要求记录论文题名和页码。用「上移」「下移」把这两项排在最前，列表会优先展示它们。</li>
+            <li>在「复核意见」中用正文保存判断和理由，再添加“对应摘录”字段，类型选「记录引用」，引用材料选「文献摘录」。两份材料都用「项目共享」，勾选「在课题网页展示」，方便运行时从意见点回原始摘录。</li>
+          </ol>
+          <a class="guide-action-link" href="/library/#create">打开方案编辑器 →</a>
+        </section>
+        <section aria-labelledby="agents/guide/roles">
+          <h3 id="agents/guide/roles">分配角色与权限</h3>
+          <p>点「角色」旁的加号，选择「文献摘录员」作为起点，再从模板添加「事实核查员」。可在工作职责中直接修改输入、核验方法和交付要求，再配置各自的材料权限。</p>
+          <blockquote><strong>摘录员的工作职责示例</strong><p>阅读题面指定的论文。每条摘录只写一项结论，保留原文的假设、适用范围和页码。先检查已有摘录，遇到相同结论跳过；找不到原文依据时说明缺口。</p></blockquote>
+          <div class="guide-table-wrap"><table>
+            <caption>示例中的材料授权</caption>
+            <thead><tr><th scope="col">角色</th><th scope="col">读取</th><th scope="col">写入</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">摘录员</th><td>文献摘录，用来查重</td><td>向文献摘录追加结论和出处</td></tr>
+              <tr><th scope="row">复核员</th><td>触发本次任务的文献摘录</td><td>向复核意见追加判断、理由和对应摘录的引用</td></tr>
+            </tbody>
+          </table></div>
+          <p>在角色的「读取材料」「写入材料」下点「选择或新建」，勾选对应材料。新授予的写权限默认允许追加。需要限制操作、记录或字段时，打开关联材料旁的「⋯」。如果候选成果须经审核才能进入正式材料，可以给提交者授予「提案」权限，给审核者配置对应的状态更新权限。</p>
+        </section>
+        <section aria-labelledby="agents/guide/flow">
+          <h3 id="agents/guide/flow">触发、流程与完成条件</h3>
+          <p><strong>让两个角色交接。</strong>摘录员的「运行类型」选「常驻运行」。复核员选「按材料触发」，在「触发来源」选「文献摘录」有新记录时。复核员的职责写成“按出处核对本条结论及其假设；在复核意见中记录核对结果，并引用本次摘录”。保存后，新摘录可以触发复核，启动时会带入本次绑定的记录。</p>
+          <p><strong>让同一角色依次执行多个步骤。</strong>如果摘录员需要先定位原文，再整理结论，可把它的「运行模式」设为「Flow · 多步流程」，创建或选择一个 Flow。给两步各写一段提示词，在第二步的「使用前序输出」中选第一步。只有需要沿用前一步对话时才设置续接会话。简单的摘录任务可以直接使用「单轮循环」。</p>
+          <p><strong>约定何时收工。</strong>第一次试跑可在两个角色的「实例组与参考工具」中把「最多轮次」设为 1，让常驻摘录员完成一轮，每个触发的复核实例也只处理一轮。正式运行需要自动结束整个课题时，在「整套配置的高级设置 → 结束条件与限额」中选择完成依据、要匹配的记录条件及可确认完成的角色。例如由有权写入的汇总角色提交最终验收记录，再结束课题。</p>
+          <a class="guide-action-link" href="/library/#flows">打开流程编辑器 →</a>
+        </section>
+        <section aria-labelledby="agents/guide/runtime">
+          <h3 id="agents/guide/runtime">在课题中运行</h3>
+          <ol>
+            <li><strong>保存并采用方案。</strong>如果以后创建的课题都要用同一套执行端和模型，先在「整套配置的高级设置 → 方案运行默认值」中预设。点「保存智能体配置」，命名为「文献摘录与复核」。到配置库中点「用于新课题」，填写这次要读的论文、研究问题和验收标准。已有课题可在「运行设置 → 智能体方案」点「添加智能体方案」。</li>
+            <li><strong>选择执行端和模型。</strong>打开课题的「运行设置 → 模型与实例」，点「编辑默认值」，选择本机已配置的执行端、可用模型和思考程度。只有复核员需要另一种模型时，编辑它所在的组。模型按流程步骤、实例组、角色、节点默认值的顺序取第一个已指定的值。受策略限制的角色会列出可选模型。课题里的调整只作用于该课题的本机配置。</li>
+            <li><strong>设置容量。</strong>把摘录员的「常驻实例数量」设为 1，把复核员的「触发并发上限」设为 2。后者表示本机同时最多承接两项复核。要试另一种模型，点表头「添加实例组」，选择角色和参考组，给新组命名。新增组的容量从 0 开始，调大后才分配常驻实例或承接触发任务。</li>
+            <li><strong>启动并检查结果。</strong>在「运行设置 → 启动输入」选择「仅使用原始课题」；要接续同一课题中另一方案的研究进展时，选该方案并保存。点右上角「启动运行」，在「执行实例」查看本轮工作，在「研究状态 → 列表」打开「文献摘录」和「复核意见」，核对出处与引用。如果已有摘录却一直没有复核意见，先检查复核员的触发来源、读取权限和本机并发上限。</li>
+          </ol>
+          <p>单机课题可以直接使用本机实例。需要其他节点参与时，在「运行设置 → 节点设置」补齐节点名称、联系人和联系方式。发布节点可在「Token 与权限」选择允许的角色并签发邀请码，材料权限随角色合并。</p>
+          <a class="guide-action-link" href="/library/">浏览智能体配置库 →</a>
+        </section>
+      </article>
+    </div>
+  </section>
+  <section id="panel-maintenance" aria-labelledby="maintenance-title" hidden>
+    <div class="home-heading"><h1 id="maintenance-title">维护</h1></div>
+    <div class="tool-list">
+      <a href="/maintenance/"><svg class="icon" aria-hidden="true"><use href="#i-checks"/></svg><span><strong>更新维护清单</strong><small>查看检查周期、官方来源和验证方法。</small></span><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
+      <a href="/prices/"><svg class="icon" aria-hidden="true"><use href="#i-price"/></svg><span><strong>模型 API 价目表</strong><small>查询输入、输出和缓存单价。</small></span><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></a>
+      <button id="workbench-settings" type="button"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg><span><strong>工作台设置</strong><small>管理项目目录、配置目录和默认联网名片。</small></span><svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></button>
+    </div>
+  </section>
+</main>
+<dialog id="preferences-dialog"><form id="preferences-form" class="panel">
+<h2>工作台设置</h2>
+<label id="preferences-auth" hidden>工作台操作员凭证<input id="preferences-token" type="password" autocomplete="off"><button id="preferences-connect" type="button">连接工作台</button></label>
+<fieldset id="directory-editor"><legend>智能体配置发现目录</legend>
+<input type="hidden" id="discovery-paths"><div id="directory-list"></div>
+<div class="directory-actions"><input id="directory-path" aria-label="本机目录路径" placeholder="输入本机目录的绝对路径"><button type="button" data-pick="directory-path">选择文件夹…</button><button type="button" id="directory-add">添加目录</button><button type="button" id="directory-scan">重新扫描</button></div>
+<p id="directory-result" role="status"></p></fieldset>
+<p>扫描指定目录及其直接子目录中的 agents.yaml。配置库、创建项目和加入配置时均可选用。</p>
+<fieldset id="research-directories"><legend>科研项目目录</legend><div id="project-directory-list"></div>
+<div class="directory-actions"><input id="research-path" aria-label="科研项目目录路径" placeholder="课题根目录或其父目录"><button type="button" data-pick="research-path">选择文件夹…</button><button type="button" id="research-add">添加目录</button><button type="button" id="research-scan">重新扫描</button></div>
+<label>默认项目保存位置<select id="research-default"></select></label><p id="research-directory-result" role="status"></p></fieldset>
+<h3>联网项目的默认节点名片</h3>
+<label>节点名称<input name="display_name" maxlength="128"></label><label>节点说明<input name="description" maxlength="512"></label>
+<label>联系人<input name="owner_name" maxlength="128"></label><label>联系邮箱<input name="owner_email" type="email" maxlength="254"></label><label>联系电话<input name="owner_phone" type="tel" maxlength="128"></label><label>微信号<input name="owner_wechat" maxlength="128"></label><p class="muted">联网时需提供任一联系方式，名片将展示给同项目成员。</p>
+<p id="preferences-feedback" role="status"></p><div class="project-actions"><button type="button" id="preferences-close">关闭</button><button id="preferences-save" class="primary">保存</button></div>
+</form></dialog>
+<dialog id="project-dialog" aria-labelledby="project-action-title"><form id="project-form">
+<h2 id="project-action-title">创建项目</h2>
+<fieldset id="create-fields">
+<fieldset class="participation-choice"><legend>项目类型</legend><div>
+<label><input type="radio" name="participation" value="single_node" checked><span><strong>本地项目</strong><small>仅在本机研究</small></span></label>
+<label><input type="radio" name="participation" value="network"><span><strong>联网项目</strong><small>可邀请节点协作</small></span></label>
+</div></fieldset>
+<label>研究题目<textarea id="project-problem" rows="4" maxlength="200000" required></textarea></label>
+<label>智能体配置<select id="project-configuration" aria-label="智能体配置" required></select></label>
+<details class="runtime-details"><summary>查看方案运行设置</summary><div id="create-runtime" class="scheme-runtime" aria-live="polite"></div></details></fieldset>
+<fieldset id="join-fields" hidden disabled><label>项目邀请码<input id="project-invite" type="password" autocomplete="off" spellcheck="false" required></label></fieldset>
+<label id="storage-parent-field">本次项目保存位置<select id="storage-parent"></select></label>
+<label id="project-auth" hidden>工作台操作员凭证<input type="password" id="project-credential" autocomplete="off"><small id="project-auth-hint"></small></label>
+<p id="project-feedback" role="status"></p><div class="project-actions"><button id="project-cancel" type="button" class="quiet">取消</button><button id="project-submit" class="primary" type="submit">创建项目</button></div>
+</form></dialog></body></html>

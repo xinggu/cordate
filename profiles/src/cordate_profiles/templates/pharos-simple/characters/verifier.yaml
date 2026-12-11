@@ -1,0 +1,59 @@
+name: 独立核验员
+prompt: prompts/native_verifier.md
+tools:
+- state.describe
+- state.get
+- state.query
+- state.append
+- state.set_status
+- state.replace
+- state.invalidate
+- custom.read_asset
+- search_arxiv_theorems
+required_tools:
+- state.describe
+- state.get
+- state.query
+instruction_assets:
+- assets/adapter/native-state.md
+reference_assets:
+- assets/upstream/pharos/agents/contracts/verifier.md
+- assets/upstream/pharos/agents/skills/verify/check-referenced-statements/SKILL.md
+- assets/upstream/pharos/agents/skills/verify/synthesize-verification-report/SKILL.md
+- assets/upstream/pharos/agents/skills/verify/verify-sequential-statements/SKILL.md
+placement: master_only
+permissions:
+  conjectures: {read: true, write: true}
+  conjecture_tasks: {read: true, write: true}
+  facts:
+    read: true
+    write: true
+  glossary:
+    read: true
+    write: true
+  recheck_reports:
+    read: true
+    write: true
+  recheck_tasks:
+    read: true
+    write: true
+  review_feedback:
+    read: true
+    write: true
+  sources:
+    read: true
+    write: true
+  expert_guidance:
+    read: true
+permission_limits: characters/permission-limits.json
+model_policy: reviewer_models
+task_completion:
+  status_in:
+  - verified
+  - accepted
+  - rejected
+  - needs_revision
+  - withdrawn
+  - done
+  - blocked
+  after_round: true

@@ -1,0 +1,16 @@
+kind: list
+domain_fields:
+  text:
+    type: string
+    required: true
+    minLength: 1
+    description: 完整自包含科研检查点：目标、裁决、关键定理、全部路线、进展、风险、缺桥、计划、待用户决策。
+  trigger:
+    type: string
+    required: true
+    minLength: 1
+    description: 恢复、重大策略变化或宏观审计；不是每轮重复发布。
+  refs:
+    type: array
+    items: record_ref
+    description: 检查点实际依据的事实、来源与路线快照。

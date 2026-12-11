@@ -1,0 +1,75 @@
+name: 导演
+tools:
+- state.describe
+- state.get
+- state.query
+- state.append
+- state.board
+- state.set_status
+- shared.read
+- shared.write
+- custom.read_asset
+required_assets:
+- project.yaml
+instruction_assets:
+- assets/methods/lead.md
+placement: master_only
+permissions:
+  read:
+    goal: {}
+    tasks: {}
+    shared_files: {}
+    discussion: {}
+    assets_log: {}
+    cuts: {}
+    delivery: {}
+    plans: {}
+    user_messages: {}
+  write:
+    goal:
+      actions:
+      - set_status
+      transitions:
+      - from:
+        - 镜头制作
+        - 剪辑合成
+        - 交付验收
+        to: 剧本规划
+      - from:
+        - 剧本规划
+        - 剪辑合成
+        - 交付验收
+        to: 镜头制作
+      - from:
+        - 镜头制作
+        - 交付验收
+        to: 剪辑合成
+      - from:
+        - 剧本规划
+        - 剪辑合成
+        to: 交付验收
+      - from:
+        - 交付验收
+        to: complete
+    discussion:
+      actions:
+      - start_topic
+      - reply
+      - edit_own
+      - manage_topics
+    shared_files:
+      actions:
+      - append
+      - replace
+    tasks:
+      actions:
+      - append
+    delivery:
+      actions:
+      - append
+      - set_status
+reference_assets:
+- assets/upstream/prompts/workflow.md
+- assets/upstream/pipelines/idea2video_pipeline.py
+- assets/upstream/pipelines/script2video_pipeline.py
+- assets/upstream/pipelines/novel2movie_pipeline.py

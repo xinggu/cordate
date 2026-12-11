@@ -1,0 +1,52 @@
+name: 项目目标阶段
+kind: project_goal
+domain_fields: {}
+initial_status: 视角规划
+status_values:
+- 视角规划
+- 访谈检索
+- 提纲与写作
+- 文章验收
+- complete
+phase_roles:
+  视角规划:
+  - coordinator
+  - related_topics
+  - perspectives
+  访谈检索:
+  - coordinator
+  - interviewer
+  - interviewer_plain
+  - query_writer
+  - expert
+  提纲与写作:
+  - coordinator
+  - outline_drafter
+  - outline_refiner
+  - section_writer
+  - lead_writer
+  - polisher
+  文章验收:
+  - coordinator
+status_transitions:
+- from:
+  - 访谈检索
+  to: 视角规划
+- from:
+  - 视角规划
+  - 提纲与写作
+  - 文章验收
+  to: 访谈检索
+- from:
+  - 访谈检索
+  - 文章验收
+  to: 提纲与写作
+- from:
+  - 提纲与写作
+  to: 文章验收
+- from:
+  - 文章验收
+  to: complete
+status_requirements:
+  complete:
+    evidence_refs: true

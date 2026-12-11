@@ -1,0 +1,13 @@
+This configuration contains source code and prompt material from Virtual Lab:
+https://github.com/zou-group/virtual-lab
+Pinned commit: 8a3a4fd9ccc0cd297bd523751e03bc9527c91832
+
+Copyright (c) 2026 Kyle Swanson
+Licensed under the MIT License; the unmodified license is included at
+assets/upstream/LICENSE. Unmodified original files and their SHA256 checksums
+are listed in assets/provenance.json.
+
+The meeting protocol adaptation preserves original prompt wording. The
+statistician and signal_scientist identities, synthetic signal study example,
+framework state schemas, permissions and workflow integration are new material.
+They are not represented as original Virtual Lab research results.

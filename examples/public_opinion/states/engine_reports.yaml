@@ -1,0 +1,33 @@
+name: 分渠道调查报告
+kind: list
+domain_fields:
+  summary:
+    type: string
+    description: 本渠道的结论、证据局限与留待验证的问题。
+    required: true
+  channel:
+    type: string
+    description: 调查渠道
+    enum:
+    - news
+    - media
+    - insight
+    required: true
+  sources:
+    type: array
+    description: 本路实际核对的来源记录。
+    items: record_ref
+    required: true
+    reference_where:
+      material: sources
+      record_state: active
+    minItems: 1
+  files:
+    type: array
+    description: 分段检索、反思记录、最终报告文件版本。
+    items: record_ref
+    required: true
+    reference_where:
+      material: shared_files
+      record_state: active
+    minItems: 1

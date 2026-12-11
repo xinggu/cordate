@@ -1,0 +1,180 @@
+{
+  "repository": "https://github.com/FoundationAgents/MetaGPT",
+  "commit": "11cdf466d042aece04fc6cfd13b28e1a70341b1f",
+  "files": [
+    {
+      "path": "LICENSE",
+      "saved_as": "assets/upstream/LICENSE",
+      "bytes": 1072,
+      "sha256": "74945da6216c3f6498159a55cd25c0564acc684b791c169f869117a095808b00"
+    },
+    {
+      "path": "metagpt/prompts/product_manager.py",
+      "saved_as": "assets/upstream/metagpt/prompts/product_manager.py",
+      "bytes": 6101,
+      "sha256": "4927c430b4ac9dd7ae62dad9d8b529087bf0cd0d1d1a36c6a4f3530a2ed29bdc"
+    },
+    {
+      "path": "metagpt/actions/write_prd.py",
+      "saved_as": "assets/upstream/metagpt/actions/write_prd.py",
+      "bytes": 15233,
+      "sha256": "47457e2d56d2ea926d0ac192b1ebe734ae23be6bf6cfed7628becc16c53fd874"
+    },
+    {
+      "path": "metagpt/actions/design_api.py",
+      "saved_as": "assets/upstream/metagpt/actions/design_api.py",
+      "bytes": 14145,
+      "sha256": "875c95c15e8bee2343b8e8bab0b059e52e51c3f805e431de74eeae3a20c08a60"
+    },
+    {
+      "path": "metagpt/actions/write_code.py",
+      "saved_as": "assets/upstream/metagpt/actions/write_code.py",
+      "bytes": 10544,
+      "sha256": "b85bfb3a083e947be61cf9fa7ed767d75a2110ba04f26f29a4e76e422601dd90"
+    },
+    {
+      "path": "metagpt/actions/write_test.py",
+      "saved_as": "assets/upstream/metagpt/actions/write_test.py",
+      "bytes": 3695,
+      "sha256": "15904f2183ff10c9b1641c3a5402307a7f373fd4e56d123174695f5be69b072d"
+    },
+    {
+      "path": "metagpt/actions/debug_error.py",
+      "saved_as": "assets/upstream/metagpt/actions/debug_error.py",
+      "bytes": 2777,
+      "sha256": "6039bc9febe371b24ea89e73f67a981bbfde0f304088dd78749f179f0793bbe7"
+    },
+    {
+      "path": "metagpt/actions/design_api_an.py",
+      "saved_as": "assets/upstream/metagpt/actions/design_api_an.py",
+      "bytes": 4415,
+      "sha256": "4d369aab554be580cc9bcb545f6213d0a5afd49e87cfb9c772969b36d75c8409"
+    },
+    {
+      "path": "metagpt/actions/project_management.py",
+      "saved_as": "assets/upstream/metagpt/actions/project_management.py",
+      "bytes": 9793,
+      "sha256": "1944d68f4678190d30c4364e3500b9b0a340bb699cb778d4603254299ced3ac2"
+    },
+    {
+      "path": "metagpt/actions/project_management_an.py",
+      "saved_as": "assets/upstream/metagpt/actions/project_management_an.py",
+      "bytes": 4679,
+      "sha256": "c2051af8ca148a9358710b62c1e4738d0731a8ef44a10d24682ba3dd26843a11"
+    },
+    {
+      "path": "metagpt/actions/run_code.py",
+      "saved_as": "assets/upstream/metagpt/actions/run_code.py",
+      "bytes": 6991,
+      "sha256": "b849e7eb9f1ab5ca3c1b8ab90a9f178034eac1ea47e05dbd20a702add5e44bff"
+    },
+    {
+      "path": "metagpt/actions/write_code_review.py",
+      "saved_as": "assets/upstream/metagpt/actions/write_code_review.py",
+      "bytes": 12651,
+      "sha256": "228902fdde6683053ce5ee65748cf4670a5e6bd9aa23f8be42c7fd61bd176589"
+    },
+    {
+      "path": "metagpt/actions/write_prd_an.py",
+      "saved_as": "assets/upstream/metagpt/actions/write_prd_an.py",
+      "bytes": 7906,
+      "sha256": "2e9239a5a0fa64e495e2b4691086d56019c325b1dc3927a749f88b258b5c0902"
+    },
+    {
+      "path": "metagpt/prompts/di/architect.py",
+      "saved_as": "assets/upstream/metagpt/prompts/di/architect.py",
+      "bytes": 4568,
+      "sha256": "df877a7aecb3c7335854131ca24e1ec79d69822e8bc2a17a51d8c12733dd7809"
+    },
+    {
+      "path": "metagpt/prompts/di/data_analyst.py",
+      "saved_as": "assets/upstream/metagpt/prompts/di/data_analyst.py",
+      "bytes": 1650,
+      "sha256": "01025a51b26109ce5a15628207ce5f6ecbebb0c7963ac65db0be8a735419bfa5"
+    },
+    {
+      "path": "metagpt/prompts/di/engineer2.py",
+      "saved_as": "assets/upstream/metagpt/prompts/di/engineer2.py",
+      "bytes": 9099,
+      "sha256": "8abecc9160bb1f6b6b2c1bbc80bc23deef386c9e4860d0116ca5c27aa94fac74"
+    },
+    {
+      "path": "metagpt/prompts/di/role_zero.py",
+      "saved_as": "assets/upstream/metagpt/prompts/di/role_zero.py",
+      "bytes": 12832,
+      "sha256": "e85eb29db8bf3c20ba64a58a92d15036a9a980f5fe6b1ed89992d1b85a718dcd"
+    },
+    {
+      "path": "metagpt/prompts/di/team_leader.py",
+      "saved_as": "assets/upstream/metagpt/prompts/di/team_leader.py",
+      "bytes": 6453,
+      "sha256": "a0141aa763243ab49e209c86adbea176e0348b7a4e60aff00c57738563d2ba87"
+    },
+    {
+      "path": "metagpt/prompts/di/write_analysis_code.py",
+      "saved_as": "assets/upstream/metagpt/prompts/di/write_analysis_code.py",
+      "bytes": 4094,
+      "sha256": "6b91441165e745dd1497dc0466f9c81e0e902384a967abec06a58b81a8ed2ba7"
+    },
+    {
+      "path": "metagpt/roles/architect.py",
+      "saved_as": "assets/upstream/metagpt/roles/architect.py",
+      "bytes": 2020,
+      "sha256": "b72478cad325a350cf4ffdb00a26ee2b9502fe83a0518d9ce54ef397f3756ac1"
+    },
+    {
+      "path": "metagpt/roles/di/data_analyst.py",
+      "saved_as": "assets/upstream/metagpt/roles/di/data_analyst.py",
+      "bytes": 6473,
+      "sha256": "c0e4bf154964b96498eb3f59bb728834ab0a93d20538fb946e9d5aa60b6f01db"
+    },
+    {
+      "path": "metagpt/roles/di/engineer2.py",
+      "saved_as": "assets/upstream/metagpt/roles/di/engineer2.py",
+      "bytes": 7116,
+      "sha256": "30dde1cf4a559af4b5e3d0faf72d401dba24e64d1acec1688f4d1fbb24887f7d"
+    },
+    {
+      "path": "metagpt/roles/di/role_zero.py",
+      "saved_as": "assets/upstream/metagpt/roles/di/role_zero.py",
+      "bytes": 21427,
+      "sha256": "072d832e75fc90ed4b36673eea054cfe9f74145b11722312513970399d9090c4"
+    },
+    {
+      "path": "metagpt/roles/di/team_leader.py",
+      "saved_as": "assets/upstream/metagpt/roles/di/team_leader.py",
+      "bytes": 3832,
+      "sha256": "a331cbab502865f53127726dcf97a130727767ac800575b48545ac5f25f3a683"
+    },
+    {
+      "path": "metagpt/roles/engineer.py",
+      "saved_as": "assets/upstream/metagpt/roles/engineer.py",
+      "bytes": 24718,
+      "sha256": "8daf8a9f8059b50cd9ca9e3e1ea75d40998f2123c92f1b1de497a5a9578cbd64"
+    },
+    {
+      "path": "metagpt/roles/product_manager.py",
+      "saved_as": "assets/upstream/metagpt/roles/product_manager.py",
+      "bytes": 2536,
+      "sha256": "3fdef51a787c6c38cb9107d313c2969b980bbc22e400a11a80847e7deb41453a"
+    },
+    {
+      "path": "metagpt/roles/project_manager.py",
+      "saved_as": "assets/upstream/metagpt/roles/project_manager.py",
+      "bytes": 1788,
+      "sha256": "df4274fd826792044be8623ab446e9e0b7e03d748c5dced74b5304ee4ce61dcf"
+    },
+    {
+      "path": "metagpt/roles/qa_engineer.py",
+      "saved_as": "assets/upstream/metagpt/roles/qa_engineer.py",
+      "bytes": 10747,
+      "sha256": "cae6ba91c9f756fbfbadcaeff2a6dd952fbafb3c75e783b4b4c06fcda817a320"
+    },
+    {
+      "path": "metagpt/software_company.py",
+      "saved_as": "assets/upstream/metagpt/software_company.py",
+      "bytes": 5350,
+      "sha256": "a52a081c2b1aadad3fb1510d1f4ff624db2c05e85e99a7e58059db9884ec9dc8"
+    }
+  ]
+}

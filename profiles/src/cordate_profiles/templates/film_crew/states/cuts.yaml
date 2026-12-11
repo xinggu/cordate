@@ -1,0 +1,29 @@
+name: 剪辑版本
+kind: list
+domain_fields:
+  summary:
+    type: string
+    description: 镜头顺序、音轨、复查结果与缺陷
+    required: true
+  seconds:
+    type: number
+    description: 这次合成的时长（秒）
+    required: true
+    minimum: 0.1
+  movie:
+    type: record_ref
+    description: 已生成的成片文件
+    required: true
+    reference_where:
+      material: shared_files
+      record_type: file
+      record_state: active
+  inputs:
+    type: array
+    description: 该剪辑采用的源镜头与音轨版本
+    required: true
+    items: record_ref
+    reference_where:
+      material: shared_files
+      record_state: active
+    minItems: 1

@@ -1,0 +1,51 @@
+name: Aletheia
+project:
+  completion:
+    goal: goal
+    material: problems
+    where:
+      record_state: active
+      status: finished
+    writer_roles:
+    - coordinator
+executors:
+  pi:
+    kind: pi
+deployment:
+  node_id: aletheia-node
+  defaults:
+    model: YOUR_MODEL_ID
+  instance_groups:
+    coordinator:
+      character: coordinator
+      count: 1
+    generator:
+      character: generator
+      max_concurrent: 1
+    verifier:
+      character: verifier
+      max_concurrent: 1
+    reviser:
+      character: reviser
+      max_concurrent: 1
+triggers:
+  generate:
+    material: work
+    where:
+      status: pending
+      domain.stage: generate
+    roles:
+      generator: 1
+  verify:
+    material: candidates
+    where:
+      status: pending
+    roles:
+      verifier: 1
+  revise:
+    material: work
+    where:
+      status: pending
+      domain.stage: revise
+    roles:
+      reviser: 1

@@ -1,0 +1,22 @@
+name: 逐节改写
+steps:
+  - id: simplify_proof
+    name: 寻找证明的实质简化
+    prompt: prompts/01-proof.md
+    permissions: &read_only
+      read:
+        论文稿件: {records: bound_record}
+  - id: check_sources
+    name: 核对可引用的文献
+    prompt: prompts/02-sources.md
+    session: {action: resume, step: simplify_proof}
+    permissions: *read_only
+  - id: rewrite_section
+    name: 重述结果并改写证明
+    prompt: prompts/03-rewrite.md
+    session: {action: resume, step: check_sources}
+    permissions:
+      read:
+        论文稿件: {records: bound_record}
+      write:
+        论文稿件: {records: bound_record, actions: [replace]}

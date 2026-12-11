@@ -1,0 +1,7 @@
+Read this document:
+
+{complete_doc}
+
+From within this document, identify the single most impactful scientific question that can be tackled with molecular modeling. 
+
+Outline key steps to set up and conduct such modeling and simulation, with details and include unique aspects of the planned work.

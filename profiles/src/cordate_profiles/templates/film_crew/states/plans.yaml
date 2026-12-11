@@ -1,0 +1,24 @@
+name: 文字规划交付
+kind: list
+domain_fields:
+  summary:
+    type: string
+    description: 覆盖的场景、路线、交付范围与未解决事项。
+    required: true
+  workflow:
+    type: string
+    description: 原始输入路线
+    required: true
+    enum:
+    - idea2video
+    - script2video
+    - novel2video
+  files:
+    type: array
+    description: 已完成的文字规划包及保留的原始输入版本。
+    items: record_ref
+    required: true
+    reference_where:
+      material: shared_files
+      record_state: active
+    minItems: 1

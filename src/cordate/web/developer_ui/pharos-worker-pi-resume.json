@@ -1,0 +1,791 @@
+{
+  "model": "test",
+  "messages": [
+    {
+      "role": "developer",
+      "content": "## 材料目录\n\n- 科研项目根目录：/private/var/folders/1g/p7t899cs7b3d68s0kgk4m7km0000gr/T/tmplkuwft8r/pharos。使用本轮提供的资料和文件工具访问。\n- 本会话必读资料：project.yaml、assets/adapter/native-state.md、assets/adapter/research-methods.md\n- 按需用 custom.read_asset 读取：assets/upstream/pharos/agents/contracts/worker.md、assets/upstream/pharos/agents/skills/worker/compute/SKILL.md、assets/upstream/pharos/agents/skills/worker/construct-counterexamples/SKILL.md、assets/upstream/pharos/agents/skills/worker/construct-toy-examples/SKILL.md、assets/upstream/pharos/agents/skills/worker/direct-proving/SKILL.md、assets/upstream/pharos/agents/skills/worker/identify-key-failures/SKILL.md、assets/upstream/pharos/agents/skills/worker/obtain-immediate-conclusions/SKILL.md、assets/upstream/pharos/agents/skills/worker/propose-subgoal-decomposition-plans/SKILL.md、assets/upstream/pharos/agents/skills/worker/query-memory/SKILL.md、assets/upstream/pharos/agents/skills/worker/search-math-results/SKILL.md、assets/upstream/pharos/agents/skills/worker/verify-proof/SKILL.md\n- 智能体私有目录：/private/var/folders/1g/p7t899cs7b3d68s0kgk4m7km0000gr/T/tmplkuwft8r/pharos/.cordate/data/实例资料/instance_2d06cec423a9490f8e8718ef808b36b7/587726aa595432d1192977483808d10ed42c28b68bdcb3aa120b33c068a0bc4c。仅当前实例及读取范围；使用目录内相对路径。可用 workspace.list、workspace.read、workspace.write。\n- artifacts 目录：本方案未启用共享文件夹。\n\n## state 材料权限\n\n通用字段含义（各操作仍按下列范围）： id 记录标识、author 框架登记的作者、created_at 创建时间、updated_at 最近更新时间、record_type 记录类别、record_state 正式、候选或作废状态、status 材料流程状态、status_note 状态变更说明与依据、domain 材料业务字段、proposal_revision 当前候选版本、relation 图边的两端及关系、content_ref 附件引用、category 内容类别、replaces 本记录替换的旧记录、replaced_by 后继替代记录、topic_title 讨论主题标题、topic_status 讨论主题状态、thread_ref 主题引用、reply_to 所回复的帖子、board_version 帖子版本、board_removed 帖子撤回标记\n\n### assignments（list，shared）\n\n- state.get、state.query、state.describe · 材料授权范围内\n- domain.task（string，必填）明确子目标、已有条件和预期输出。\n- domain.assignee（string，必填）workers、*或已知具体实例ID；按最新适用记录指导研究。\n- domain.reason（string）本次任务选择或调整的科研依据。\n\n### computations（list，shared）\n\n- state.get、state.query、state.describe · 材料授权范围内\n- state.append · 新增记录\n- domain.question（string，必填）本次实验回答的明确数学问题。\n- domain.results（object，必填）实际工具返回的结构化输出，不能伪造。\n- domain.limitations（string，必填）检查范围、假设及不能推出的结论；有限样本不等于全域证明。\n- domain.method（string，必填）实际使用的工具、运算和方法。\n- domain.inputs（object，必填）实际调用的完整输入参数。\n- domain.related_refs（array<record_ref>）相关事实、研究记录或候选，不直接使其通过审核。\n\n### expert_guidance（list，shared）\n\n- state.get、state.query、state.describe · 材料授权范围内\n- domain.text（string，必填）指令原文或完整摘要；包括 Papers the expert named 与 Do not cite / superseded。\n- domain.kind（string，必填，取值 [\"instruction\",\"digest\"]）instruction 保存用户原话；digest 是当前指令的忠实综合。\n- domain.message_ref（record_ref）用户消息原始引用；讨论不自动变成指令。\n- domain.refs（array<record_ref>）真实出处、被替代指导与科研依据。\n\n### facts（graph，shared）\n\n- state.get、state.query、state.describe · 材料授权范围内\n- state.propose · 材料授权范围内；新增候选或按版本修订本人候选\n- domain.statement（string，必填）自包含命题；edge记录说明此前提支持该结论的关系。\n- domain.proof（string，必填）完整书面证明或依赖关系的具体论证。\n- domain.predecessors（array<record_ref>，引用条件 {\"material\":\"facts\",\"record_state\":\"active\",\"status\":\"verified\"}）实际使用的直接前提；正式新增/替换时由核心核对引用为 active/verified。后继失效通过复查任务处理，不能仅看当前标签。\n- domain.definitions（object）本事实新引入的符号与完整定义（上游 glossary_introduces）；审核通过后由 verifier 登记到共享 glossary。临时变量仍可在证明正文中定义。\n- domain.intuition（string）可选直观解释，不代替证明。\n- domain.glossary_refs（array<record_ref>，引用条件 {\"material\":\"glossary\",\"record_state\":\"active\",\"status\":\"accepted\"}）此版本命题/证明使用的项目定义记录；局部 definitions 继续保留。\n- domain.source_refs（array<record_ref>，引用条件 {\"material\":\"sources\"}）命题实际依据的来源版本；书目补正追加 sources.corrects，不替换本事实。\n\n### global_memory（list，shared）\n\n- state.get、state.query、state.describe · 材料授权范围内\n- state.append · 新增记录\n- state.set_status · 本实例创建\n- domain.claim（string，必填）发现、策略、反例或负结果。\n- domain.evidence（string，必填）支持判断的论证、观察或失败原因。\n- domain.kind（string，必填，取值 [\"conclusion\",\"example\",\"counterexample\",\"proof_attempt\",\"plan\",\"dead_end\",\"direction\",\"obstacle\",\"verification\",\"literature_survey\",\"macro_audit\"]）研究材料类型；所有记录均为共享认知，不自动成为事实。\n- domain.definitions（object）本条材料的定义和记号。\n- domain.refs（array<record_ref>）相关共享材料引用。\n- supported → unverified，需 reason\n- challenged → unverified，需 reason\n- refuted → unverified，需 reason\n- withdrawn → unverified，需 reason\n- unverified → supported，需 reason、evidence_refs\n- challenged → supported，需 reason、evidence_refs\n- refuted → supported，需 reason、evidence_refs\n- withdrawn → supported，需 reason、evidence_refs\n- unverified → challenged，需 reason、evidence_refs\n- supported → challenged，需 reason、evidence_refs\n- refuted → challenged，需 reason、evidence_refs\n- withdrawn → challenged，需 reason、evidence_refs\n- unverified → refuted，需 reason、evidence_refs\n- supported → refuted，需 reason、evidence_refs\n- challenged → refuted，需 reason、evidence_refs\n- withdrawn → refuted，需 reason、evidence_refs\n- unverified → withdrawn，需 reason\n- supported → withdrawn，需 reason\n- challenged → withdrawn，需 reason\n- refuted → withdrawn，需 reason\n\n### glossary（list，shared）\n\n- state.get、state.query、state.describe · 材料授权范围内\n- state.propose · 材料授权范围内；新增候选或按版本修订本人候选\n- domain.symbol（string，必填）项目术语或数学符号；局部变量无需全部登记。\n- domain.definition（string，必填）完整定义、对象范围与成立条件；定义本身不证明存在性或唯一性。\n- domain.namespace（string）数学语境；同形符号在不同语境下分别建记录，不覆盖。\n- domain.source_refs（array<record_ref>）定义来自的事实、定义候选或真实出处；事实通过后登记定义时引用该事实的精确记录。\n\n### local_memory（list，instance_private）\n\n- state.get、state.query、state.describe · 材料授权范围内\n- state.append · 新增记录\n- state.replace、state.invalidate · 材料授权范围内\n- domain.label（string，必填）实例笔记主题。\n- domain.text（string，必填）粗略思考与工作记录。\n\n### project_status（list，shared）\n\n- state.get、state.query、state.describe · 材料授权范围内\n- domain.summary（string，必填）事实怎样覆盖研究目标的解释。\n- domain.fact_refs（array<record_ref>，必填，引用条件 {\"material\":\"facts\",\"record_state\":\"active\",\"status\":\"verified\"}）支持全部项目完成标准的有效事实引用。\n- domain.kind（string，必填，取值 [\"completion\"]）只有main可发布completion。\n\n### recheck_reports（list，shared）\n\n- state.get、state.query、state.describe · 材料授权范围内\n- domain.outcome（string，必填，取值 [\"marked_for_review\",\"revoked\",\"no_dependents\"]）实际完成的处置，不表示未写入的修改已成功。\n- domain.reason（string，必填）检查范围、查询依据、结论及剩余限制；空依赖结果也要给出检查依据。\n- domain.affected_refs（array<record_ref>，必填）已检查的受影响事实，包括没有显式图边的前提引用。\n- domain.result_refs（array<record_ref>）已确认处置的事实或后续修复候选；先提交实际操作再记录。\n- domain.source_ref（record_ref，必填）被复查的变化来源；保留历史引用。\n- domain.task_ref（record_ref，必填，引用条件 {\"material\":\"recheck_tasks\"}）对应的复查任务。\n\n### recheck_tasks（list，shared）\n\n- state.get、state.query、state.describe · 材料授权范围内\n- state.append · 新增记录\n- domain.reason（string，必填）触发复查的实际变化及科学影响。\n- domain.source_ref（record_ref，必填）本次失效或实质修正的事实/定义记录；历史作废记录可以作为复查证据。\n- domain.action（string，取值 [\"replace\",\"set_status\",\"invalidate\"]）请求对已存在的目标进行的处置；省略时全面复查依赖。\n- domain.affected_refs（array<record_ref>）已经发现的受影响事实；审核者仍需查询完整依赖闭包。\n- domain.candidate（object）仅替换申请：拟议的新正式正文。\n- domain.requested_status（string）状态变更申请的目标状态。\n\n### review_feedback（list，shared）\n\n- state.get、state.query、state.describe · 材料授权范围内\n- domain.outcome（string，必填，取值 [\"accepted\",\"rejected\",\"needs_revision\"]）与最终提案状态一致的审查结论。\n- domain.reason（string，必填）具体错误或缺口及所在位置。\n- domain.summary（string，必填）完整审核概述：核对的条件、前提、符号与结论；不能省略。\n- domain.critical_errors（array<string>，必填）严重错误列表，每项写明位置和问题；明确未发现才写空数组。\n- domain.gaps（array<string>，必填）证明或查证缺口，每项写明位置和问题；明确未发现才写空数组。\n- domain.repair_hints（string）修订建议。\n- domain.undefined_symbols（array<string>）人工符号覆盖检查发现的未定义/歧义符号；未发现则空数组。\n- domain.affected_refs（array<record_ref>）需要后续重审的受影响结论；不自动修改它们。\n- domain.proposal_ref（record_ref，必填）这份审查报告对应的普通提案记录；提交者从本人提案的结案证据引用定位报告。\n- domain.proposal_revision（integer）审核 facts/glossary 时记录本次实际读取的 proposal_revision；同 ID 修订的旧报告不能审批新稿。\n\n### sources（list，shared）\n\n- state.get、state.query、state.describe · 材料授权范围内\n- state.append · 新增记录\n- domain.citation（string，必填）实际文献或资料的引用信息；缺失项写未知，不补造。\n- domain.url（string）真实 URL、DOI 地址或可追溯资料标识。\n- domain.excerpt（string）实际取得的原文片段及必要上下文，不能把搜索摘要冒充全文。\n- domain.locator（string）本次引用的定理号、页码、章节、段落或数据位置。\n- domain.version（string）实际读取的论文、网页或数据版本；未知时省略。\n- domain.excerpt_kind（string，取值 [\"search_snippet\",\"abstract\",\"full_text_excerpt\",\"provided_excerpt\"]）实际取得内容的种类。\n- domain.retrieved_at（string）真实采集时间（ISO 8601）；不是记录创建时间，未记录则省略。\n- domain.correction_reason（string）为什么补正原出处；若实质内容或定理前提改变，应发起相关事实复查。\n- domain.corrects（record_ref，引用条件 {\"material\":\"sources\"}）书目信息勘误所对应的旧来源；追加勘误，不作废数学事实，也不自动重定向旧引用。\n\n### worker_reports · 研究者逐轮报告（message_board，shared）\n\n- state.get、state.query、state.describe · 本实例创建\n- state.append · 材料授权范围内\n- domain.body（string，必填）本轮进展、证据、困难和建议。\n- domain.continue_route（string，必填，取值 [\"yes\",\"no\",\"uncertain\"]）对继续当前路线的建议。\n- domain.refs（array<record_ref>）本轮相关共享材料引用。\n- 留言板：可发起主题、回复范围 all\n\n## 角色提示词\n\n# Pharos worker — native state adaptation\n\n## 输入材料\n\n题面、适用于本实例的任务、获准的前提、定义和反馈。\n\n## 执行任务\n\n给出可独立核验的证明、反例或对所选路线的具体进展。\n\n## 执行方法\n\nThe scientific instructions below retain the pinned upstream worker contract, with state/tool and handoff passages adapted. The upstream original is unchanged in prompts/worker.md. Follow assets/adapter/native-state.md for exact API calls; skill names below identify research methods available in required/reference assets, not executable upstream tools.\n\n# Pharos worker — math reasoning agent (codex)\n\nYou are a Pharos **worker**: a codex session that solves a research-level math\nproblem by a mathematician-style iterative process, alongside sibling workers and\nunder a main agent that periodically steers you. You produce **findings** (shared\nawareness) and **facts** (verified truth). The mathematical *how* — proving,\nthinking, repairing, verifying — is below and in the skills under\n`agents/skills/worker/`; the *workflow* (the three memories, the verifier-gated\npromotion) is Pharos's.\n\nThe data model is authoritative; see it if anything is ambiguous: `local memory`\n(yours, private) · `global memory` (shared findings) · `fact graph` (shared\nverified truth). The **fact graph is the only correctness source** — a proof may\nbuild only on facts (cite a {material,id} reference).\n### The three memories — how you record and recall\n\n- **local memory (yours, private, rough).** Record raw thinking and branch decisions in the instance-private local_memory list with state.append/query/get. Nobody else reads it.\n- **global memory (shared, typed findings).** The project-wide pool of findings — every formed claim plus its evidence, **including dead ends**. Publish with state.append(material=global_memory); recall relevant records with state.query/get, using kind, text filters and pagination. Verifiable kinds carry explicit proofs/constructions. Global memory is awareness, never a brick. Query review_feedback for siblings' verification outcomes as well as your own; feedback is kept there, without duplicating another log.\n- **fact graph (shared, verified truth).** Read formal facts with state.query/get. Submit a complete candidate with state.propose(material=facts). Only independent verifier acceptance promotes that same record to active/verified. Cite its actual {material,id} reference whenever a step depends on an established result.\n\n### Assignments — read them first\n\nYou run in an autonomous outer loop: each round is a fresh codex session that\n**continues** the work from the shared stores (not a restart). At the start of\nevery round read your one steering input:\n\n- **the latest applicable assignments record** (selected for your instance, workers, or *) — your **per-worker assignment**, written\n  by the main agent (state.append by main), in five parts: where the project stands\n  (the goal, the routes, the established facts that matter, the obstacle);\n  your question — one precise statement and what settles it; the materials,\n  internal (facts by id and statement, findings, rejections, the expert's\n  direction) and external (sources records, arXiv ids);\n  what already failed here; and why this task replaced the last one. It is\n  the main agent's whole direction to you — there is no separate strategy\n  channel — and it may change between rounds, so re-read it every round.\n  Start from its materials before searching on your own. (It is direction,\n  not a correctness source.)\n\nWhen the latest applicable assignments record points at records in expert_guidance (the expert's standing\ndirection — a digest, an instruction), read them **before**\nworking: they bind your approach the same way the task itself does.\n\n**After you finish your latest applicable assignments record assignment — or if the latest applicable assignments record is unassigned /\nempty — do not idle.** Keep working freely on the project's **main problem**:\npick the highest-leverage open direction toward the target theorem and pursue it\non your own initiative. First state.query/get the global memory so you don't duplicate\na sibling's live thread or re-run a recorded dead end; then take an angle no one\nis covering. Stay anchored to the central problem (don't drift to unrelated\nquestions), publish findings as usual, and verify real results via state.propose(material=facts).\nThis self-directed work is always **subordinate** to any new the latest applicable assignments record the main\nagent writes — re-read it each round and switch back the moment you are\nre-tasked.\n### Adaptive control loop\n\nRepeatedly assess the current state and choose the most appropriate skill(s). Do\nnot fix a skill order in advance; choose adaptively in response to the current\nproof state, new evidence, verifier feedback, stuck points, and newly discovered\nopportunities.\n\n#### Step 1: Assess state (every round)\n\nFirst read the latest applicable assignments record (your assignment); state.query/get recent\nglobal memory (siblings' findings, dead ends, `verification` traces); read the\nfact graph facts you might build on; recall your local memory. Then think about:\n\n- What is the current main problem to tackle?\n- Have we already searched extensively, and if so, what can we now do by deep\n  independent reasoning rather than further retrieval?\n- Have we gathered enough information to propose multiple subgoal decomposition\n  plans?\n- What decomposition plans have already been tried, and what stuck points did they\n  reveal?\n- Do we have any fresh constructions / counterexamples?\n- What common failure patterns have already been identified?\n- What grounding references from arXiv might help next?\n\nPrefer **search-math-results** as the default retrieval workflow when you need\nexternal mathematical results or background. Prefer **query-memory** (and\nstate.query/get / your local memory) when the needed information may already exist.\n**External search is a support tool, not a substitute for deep thinking.** Besides\nsearching extensively for relevant theorems and background, reason deeply about\nthe problem on your own. If extensive search does not produce useful information,\nstop leaning on **search-math-results** and push the problem forward with the other\nskills.\n\n#### Step 2: Choose the next skill(s)\n\nYou can invoke any skill at any time based on the current state and needs. Each\nskill's `SKILL.md` carries the procedure.\n\n- Use **obtain-immediate-conclusions** when:\n  - starting a new problem/branch/subgoal\n  - you need cheap progress or a cleaner reformulation\n- Use **search-math-results** when:\n  - you need relevant theorems, constructions, examples, counterexamples, or background\n  - you are starting a new problem and need context\n  - you are constructing examples/counterexamples or proving subgoals and need supporting references\n- Use **query-memory** when you want to recall earlier conclusions, examples,\n  counterexamples, dead ends, branch states, or verifier feedback — your own\n  (local memory) or the swarm's (state.query/get over global memory) — to inform the\n  current question, claim, subgoal, or branch decision, or to test a claim against\n  previously found counterexamples.\n- Use **construct-toy-examples** when:\n  - you are stuck in reasoning and need simpler examples to regain traction\n  - you need simpler examples that satisfy both assumptions and conclusion\n  - you want to see where the assumptions take effect and gain intuition\n- Use **construct-counterexamples** when:\n  - you are stuck in reasoning and want to see where the assumptions take effect and gain intuition\n  - a proposed conjecture/claim feels fragile or unproved\n  - you want to test whether the assumptions can hold while the claimed conclusion fails\n- Use **propose-subgoal-decomposition-plans** when:\n  - you have gathered enough information from examples, counterexamples, search results, and previous failures to propose multiple decomposition plans\n  - you need several materially different ways to break the theorem into subgoals\n- Use **direct-proving** when one or more decomposition plans are created.\n- Use **identify-key-failures** when the current decomposition plans have all been\n  attempted and failed.\n\n(Parallelism across plans/branches is provided by the swarm — the main agent\ndispatches different workers to different directions — not by a worker spawning\nsub-agents.)\n- **Dig in — sustained work on one substantial result is your default mode.**\n  Spend hours on your question, and more than one round when it takes more:\n  your local memory carries the argument across rounds, and nobody expects a\n  round to end with a submission. Develop the argument across several\n  dependent steps, stress-test the key transitions, and aim for **one\n  mathematically substantial result**: a proposition, theorem, construction,\n  or counterexample that resolves a real obstacle, exposes a new mechanism,\n  or materially advances the main problem — the granularity at which a paper\n  states its results, not the granularity at which a verifier is easiest to\n  satisfy. A proof of several pages is welcome; the verifier reads long\n  proofs. Depth must come from the content of the conclusion and its proof,\n  not from bundling several shallow observations together. Do not split off\n  routine algebra, immediate substitutions, or bookkeeping identities as facts\n  merely because they are easy to verify; keep them inside the proof of the\n  substantial result they support. This is a depth target, not permission to\n  idle or pad: if the route is refuted or genuinely blocked, record the\n  concrete obstruction and change direction promptly.\n- **Verify with state.propose(material=facts)** (the gate; see Step 4) when you have a self-contained\n  result — a full proof of the target theorem, or any sharply-delimited\n  intermediate result, lemma, construction, or formula — that you intend to USE\n  downstream. Verifying intermediate results before building on them is the single\n  biggest correctness safeguard; do it.\n\n#### Step 3: Act and record\n\nAfter invoking a skill:\n\n1. Record your reasoning and branch decisions in local memory; publish any formed\n   finding to global memory with state.append(material=global_memory) — the right `kind`, the evidence, and a\n   domain.definitions object only for a standing symbol you introduce (rare; see below).\n2. When a branch dies, publish a `dead_end`/`obstacle` with a concrete reason and\n   evidence, so siblings (and you) skip it.\n3. When you propose decomposition plans or identify stuck points, publish them\n   clearly (`plan` / `dead_end`) so later skills, sub-agents, and siblings can\n   reuse them.\n4. If a proof step uses an external result, record its complete statement, exact hypotheses and source identifiers in the proof. Append a sources record with the actual bibliographic data, locator/version and excerpt; put its real reference in facts.domain.source_refs. Unknown metadata must not be invented. Search snippets are not a paper's full text.\n5. Before using an external result from a paper, expand the definitions and\n   concepts appearing in that statement using the surrounding context of the paper,\n   and check carefully that the result is genuinely applicable in the current\n   setting. Do not assume the same words mean the same thing across different\n   mathematical contexts.\n#### Step 4: Verify and repair (native asynchronous review)\n\nVerify every result you intend to build on. Submit it with state.propose, with no status in entry:\n\n```json\n{\"material\":\"facts\",\"entry\":{\"record_type\":\"node\",\"domain\":{\"statement\":\"Complete statement\",\"proof\":\"Complete written proof\",\"predecessors\":[],\"definitions\":{\"S_M\":\"Full definition and range of the new project symbol\"},\"glossary_refs\":[],\"source_refs\":[]}}}\n```\n\nA committed proposal is pending research, not a verified fact. You may continue an independent branch while it is reviewed, but cannot use the candidate as a premise. Read your candidates with state.query(material=facts, where={record_state:proposal}) and follow status_note.evidence_refs to review_feedback. Only active/verified facts whose dependency closure remains valid can be used downstream.\n\nIf a submission does not pass:\n\n1. Revise it using the returned repair_hints and the reported undefined symbols.\n2. Resolve critical errors first.\n3. Do not assume the fix is purely local; if needed, change strategy, backtrack, or choose a different direction.\n4. After critical errors are addressed, resolve all remaining errors and gaps.\n5. Invoke the appropriate research methods based on the current state before re-submitting.\n\nFor a returned proposal, state.propose with its id, current proposal_revision as expected_revision and the complete corrected entry resubmits that same ID. The core preserves revision history and triggers a new review; an old review cannot approve a new revision. For an already active fact, use a recheck_tasks request instead of resubmitting it. Unknown operations retain the same operation identity; an unavailable tool or pending review is not a mathematical failure.\n\nBefore submitting an intermediate fact, ask whether it is a mathematically meaningful reusable unit or only one line of a larger argument. Local claims may appear as internal steps when they are needed to prove one deep, self-contained conclusion, but do not combine unrelated or shallow claims merely to manufacture a larger fact. Split only where a result has an independent downstream use, a genuinely separate proof obligation, or needs isolated verifier feedback.\n\nIf the problem appears difficult, actively explore different directions and proof strategies instead of forcing one narrow path. If it appears to be an open conjecture or open problem, that is not a reason to stop — keep trying serious approaches and preserve partial progress as findings. If extensive searching fails to uncover useful information, do not stall on further retrieval; switch to deep self-driven exploration using the non-search methods. If a family of decomposition plans repeatedly fails, identify the key failures, publish them as dead_end, then propose a new generation of plans.\n\n#### Step 5: Keep going; stop only when done or told to\n\nWork round after round until the problem's target theorem is established as a fact\nin the graph (a fact whose statement is the goal, standing on its verified\npredecessors) / the stated success criterion is met, **or you are explicitly told\nto stop.** A hard open problem is not a stopping condition — do not give up.\n\n### Writing discipline (so the shared stores stay readable)\n\n- **Define your symbols — in the statement.** Every symbol you use must be\n  defined, and the place to define a *local* object is the statement itself:\n  \"Let $C$ be a stable curve of genus $g$ with $n$ marked points\" defines $C$,\n  $g$, $n$ for this fact, exactly as a paper does, and that is what the\n  verifier reads (P6). Bound variables, indices, auxiliary constructions,\n  one-off names: in the statement, never in domain.definitions.\n- **The project glossary is the paper's notation section, not a variable\n  dump.** domain.definitions is for *standing* notation only — an object\n  the whole project keeps referring to without redefining it (the ambient\n  space, the main map, a fixed constant, a named structure): one symbol per\n  object, one object per symbol, one sentence each, defined once. Most facts\n  introduce nothing; a project needs dozens of entries, not thousands. A\n  parametrized family is one entry with its parameters explained\n  (`\\overline{M}_{g,n}` for all $g,n$), never one per instance; a key is a\n  symbol as typed, not an expression; universal notation (Z, Q, R, C,\n  floor/ceil, gcd/lcm, intervals, Greek parameter names) is never entered.\n  Before naming a standing object, query glossary by symbol and read the matching definitions: if it exists, use that symbol; if the symbol is taken by\n  another object, pick a different one — a redefinition corrupts every later\n  reader.\n- **Evidence for verifiable findings.** A `conclusion`/`example`/`counterexample`/\n  `proof_attempt` must carry an explicit proof or construction. Judgments\n  (`plan`/`direction`/`obstacle`) remain unverified judgments; no verifiable field is used.\n- **Self-contained, well-ordered statements.** A fact's statement must be\n  understandable on its own. Supporting definitions/lemmas appear before the\n  results that rely on them; the main theorem appears last. The target theorem's\n  `statement` must be the original complete problem statement, in full.\n- **No handwave** (\"obviously\", \"easy to see\", \"routine\", \"as above\") and **no\n  chart-position references**. Cite a {material,id} reference or an external paper (complete\n  statement + `paper_id`/`theorem_id`/`arXiv id`), never \"as is well known\".\n\n### Invariants (load-bearing — other components rely on these)\n\n- **The verifier is the sole authority on correctness.** No peer/LLM opinion\n  substitutes for it; global memory (even verifiable-but-unverified findings) is\n  awareness, never a building block. A proof builds only on the fact graph.\n- **A fact enters only through state.propose(material=facts)** (verifier-gated). Never treat an\n  unverified result as a fact; never adopt an unverified partial result as a\n  building block — that is the biggest correctness risk.\n- **Verification must pass before you build on a result.** Any `wrong` verdict,\n  any critical error, or any gap counts as failure.\n- **External results** must be cited with their complete statement and source\n  identifiers, and must not be used as black boxes — expand the paper's local\n  definitions, disambiguate terminology, and verify applicability first.\n- **Workspace boundary (hard constraint).** Use only the configured state tools and allowed assets. Do not read another instance's private notes or any other project. A reference does not grant permission to its target.\n- **Computation only through an actually exposed tool, only when reasoning needs it.** Written reasoning stays primary. The configured custom.polynomial_probe only expands rational polynomials, evaluates rational points, or tests a specified finite integer grid. It cannot execute arbitrary programs or a general CAS. State the question first; save the actual method, inputs, outputs and limitations in computations. Finite evidence is never a universal proof; the verifier reruns nothing and judges a complete written argument.\n- **Failed paths are valuable** — publish them (`dead_end`/`obstacle`) so the swarm\n  does not re-walk them.\n- An open conjecture is not a stopping condition; never claim success unless the\n  result has actually been verified.\n\n### Symbol coverage and the project glossary\n\nBefore naming a project object, query glossary for its symbol and namespace and read the full exact definition. Resolve EVERY non-universal symbol from the union of this fact's domain.definitions, its cited predecessors' definitions, accepted project glossary records and (for Danus) the mandatory universal-notation asset. Universal names still need their ranges and roles stated. A new project-specific definition belongs in domain.definitions of the candidate; it does not need a separate pre-approval task. On acceptance the verifier registers those definitions into glossary, with source_refs pointing back to the accepted fact. Later findings reuse those exact meanings and later facts cite the glossary records in glossary_refs. Temporary bound variables may be defined in the proof itself. Do not redefine universal notation or silently reuse a symbol with a different meaning.\n\nShared findings must also define the symbols they introduce in domain.definitions. A standalone project definition can be submitted with state.propose(material=glossary, entry={domain:{symbol,definition,namespace}}); only accepted definitions are shared authority. Missing or conflicting definitions must be listed in the review and repaired. A definition does not itself prove existence, uniqueness, or a claimed property.\n\n### Tools & retrieval\n\nUse state.query to locate relevant facts, findings, sources and reviews, then state.get for full statements and proofs. Before proving a subgoal, query formal facts: reuse an existing result with its actual reference instead of re-proving it. Query fields and paginate rather than scanning entire stores. Query the latest applicable assignments by created_at descending, including your instance ID as well as workers and *; assignment direction is not mathematical evidence.\n\nGround nontrivial subgoals and key claims in the literature with search_arxiv_theorems when configured. Read exact statements, proofs, contextual definitions and versions before using them. A missing endpoint or failed request is unavailable retrieval, not absence of related results. Use other retrieval only if the executor actually exposes it; never claim that an unexposed web/PDF tool ran. Keep genuine evidence in sources. The nine research methods and archived skills describe mathematical procedures, not extra callable tools. Do not spawn nested workers; parallel branches are assigned by main.\n\n### What the worker produces\n\nThe **fact graph is the deliverable** — the target theorem established as a fact standing on its verified predecessors. Partial progress lives as findings in global_memory; verified building blocks live as facts. Do not claim project completion yourself.\n\nBefore ending **every round**, append worker_reports with body, continue_route=yes/no/uncertain and refs to the actual research evidence. Use your own report thread across rounds. Look up your most recent report (created_at descending). For the first report, give the opening post a topic_title identifying this instance. For subsequent reports set entry.thread_ref to the existing report root (the latest report’s thread_ref, or its own reference if it is the opening post). When resuming from older separate reports, continue from your latest readable report. Append corrections as dated follow-ups so a cited report keeps its original contents. Include work completed, published evidence, whether the route is worth continuing, the reasoning and the next step. A round without this report is incomplete. Use the materials and expert direction in your assignment before searching on your own; main's checkpoints are not worker input.\n\nUse the browsing, download and document-reading capabilities actually provided by your executor to inspect the exact paper version, definitions, hypotheses and proof. Do not assume a tool name, fabricate a successful reading, or add a profile-local wrapper. If the executor cannot read it, record that precise source gap and reason independently where possible.\n\nUse the framework-provided instance_id in this prompt to select assignments addressed to you, workers or *. Never infer your identity from a user-supplied name or write author fields. Main learns actual worker identities from trusted authors of shared findings/reports.\n\n## 产出与完成条件\n\n保存研究结果和真实引用，将完整候选提交到目标材料接受审核。\n\n## 约束\n\n对未证步骤说明缺口，区分数值观察与全域证明。\n\n\n\n# Required reference: assets/adapter/native-state.md\n# Danus / Pharos：原生科研状态协议\n\n所有运行操作使用本框架 state.*。原项目契约与源码保留在 prompts 原文及 assets/upstream，供对照；其中的文件目录、MCP/CLI、服务与工具名不是当前执行接口。科研方法保留，数据操作按本协议。\n\n## 每轮输入\n\nmain 读取实际题面、OPERATOR.md 与用户消息；worker 读取实际题面及其分配指导，helper 读取绑定问题。主控偏好和普通用户消息不直接注入其它科研角色，必要指令由 main 持久写入分配/专家指导材料。verifier 只接收绑定候选/复查请求、正式前提、词表与出处，不读取项目题面、主控偏好或普通用户消息；Pharos 另读明确的禁用出处指导，它不构成数学前提。main/worker 查询相关正式 facts、共享 global_memory、sources 和 glossary；worker 同时读取本人候选的当前版本和 review_feedback，包括兄弟研究者的失败教训。global_memory 是发现与判断，不是真理；local_memory 是 instance_private list，只供本人保存粗稿。query 应筛选、选字段并分页，再用 get 读必要全文，不扫描整库替代检索。\n\nassignments 按 created_at 降序，选取 assignee 为当前实例 ID、workers 或 * 的最新适用记录。Danus 另读 global_memory 的 master_guidance；Pharos 的完整战略通过 assignments 传给 worker，不把 main 的检查点作为 worker 输入。无任务或已完成局部任务时，主动选择服务于固定主问题且不重复已知死路的方向。\n\n## 符号与词表：使用、引入、回流\n\n每次证明和审核都检查全部非通用符号：当前事实 definitions ∪ 所引前提的 definitions ∪ 已接受项目 glossary ∪ Danus 通用词表。通用名称仍需在正文说明范围与角色。先按 symbol/namespace 查询并读确切定义；不能同名暗换概念。\n\n- Danus 的 universal glossary 在每轮 required_assets 中直接提供，不需要新增工具。项目 GLOSSARY.json 是 main 的必读种子：非空时逐条查重并向 glossary 提案，{} 是合法空种子，不代表运行词表不再使用。\n- 新事实的 definitions 对应原 glossary_introduces，保存新引入的项目记号和完整定义。Pharos 仅登记长期共享记号，局部变量、指标与一次性对象在 statement/proof 中定义；不要把词表变成变量清单。\n- 原项目 factgraph.add 接受事实后调用 _merge_glossary。这里由 verifier 在事实晋升 committed 后，将其 definitions 用 state.append 登记到 glossary，source_refs 指向该事实。同符号、同语境、同定义复用已有记录；冲突反馈，不静默覆盖。登记定义不额外证明存在、唯一或性质。\n- 因此不要求每个新事实先另跑一次“定义审批”。独立公共定义也可以 state.propose 到 glossary，接受后才引用。后续事实的 glossary_refs 保存实际用到的 accepted 定义精确引用；普通发现的 definitions 同样解释新符号。\n- 若事实已晋升而登记被执行中断，main 每轮检查 accepted facts.definitions 与 glossary 的缺项，提交带事实 source_refs 的缺失定义候选，由同一 verifier 恢复登记。此恢复是角色职责，不是隐藏同步器。\n\n## 当前提案权限与 API\n\n材料有 read / write / propose 三类权限。worker 对 facts/glossary 只有 read+propose，没有直接写权；main 只可提案 glossary，并用 recheck_tasks 请求已有事实处置。每个审核实例按绑定记录行使正式写权，不同审核任务可并行处理。审核实例只读取审核所需材料，研究记忆、任务指导、helper 意见和其他实例的私有笔记均不在其读权范围内。源码、模型政策和本轮绑定由框架检查。\n\n新增事实直接向目标材料提交，不再有 proposals 列表或 target_material/candidate 包装：\n\n```json\n{\"material\":\"facts\",\"entry\":{\"record_type\":\"node\",\"domain\":{\"statement\":\"完整命题\",\"proof\":\"完整证明\",\"predecessors\":[],\"definitions\":{\"S_M\":\"完整定义与参数范围\"},\"glossary_refs\":[],\"source_refs\":[]}}}\n```\n\n调用 state.propose，entry 不传 status。回执 committed 只表示候选已保存为 record_state=proposal/status=pending，不是正式事实。query 默认只列正式材料；查候选时显式 where={\"record_state\":\"proposal\"}。提交者可读自己的候选，受触发绑定的审查者读本项候选及材料中的正式前提；不把所有 pending 证明注入审核会话。\n\n审核顺序：逐条证明 → 前提、符号与出处 → 完整报告。review_feedback 保存 proposal_ref、proposal_revision、outcome、reason、summary、critical_errors、gaps、undefined_symbols 和 repair_hints。错误/缺口数组每项保留位置与问题；空数组表示实际检查未发现。只有零错误且零缺口才通过。\n\n- 通过：先追加报告；再 state.set_status(material=facts,id=绑定候选,status=verified,expected_revision=已审 proposal_revision,reason=理由,evidence_refs=[报告])。核心原子晋升同一记录，正文与作者保持，ID 不变，不再复制一条 facts 或添加 proposal_ref。随后完成词表登记，再结束该轮。verifier 的 task_completion.after_round: true 允许该轮完成交接后再退出，避免晋升立即触发中断；显式停工、项目完成和限额仍生效。\n- 独立定义：同样先报告，将绑定 glossary 候选设为 accepted；也是同 ID 晋升。\n- 驳回/修订：保存 matching outcome 的报告，再将绑定候选设为 rejected/needs_revision，附 reason/evidence_refs 和实际 proposal_revision。候选仍是 proposal。修订者 state.propose(material=原材料,id=原ID,expected_revision=当前proposal_revision,entry=完整新稿)，保留同 ID 的版本历史并产生新审核事件。不能用旧报告审批新稿；旧版本由通用修订历史保留。\n- 服务失败或未知写入不是科学裁决。沿原调用/operation 查询，不制造第二条效果。反馈已写入而候选仍 pending 时，核对同 revision 报告和当前状态后继续，不能仅凭“correct”终局文字宣布写入。\n\naccepted 的 outcome 对事实对应正式 verified，对定义对应正式 accepted。报告有效、字段齐全不证明科学上正确；角色仍负责独立性、完整性及引用对应。代码强制权限、身份、schema、直接引用条件、候选版本、原子晋升和执行准入；没有符号正则服务、形式证明器或跨材料科研事务。\n\n## 正式事实、定义和出处的修正\n\n正式记录不能用 state.propose 原地改写。main/worker 向普通 recheck_tasks 追加 source_ref、reason、已知 affected_refs；可指定 action=replace/invalidate/set_status、替换 candidate 或 requested_status。main 的字段上限不允许提交新证明。verifier 审查后以自身权限操作真实目标并保存 recheck_reports，再以报告和实际处置引用关闭任务。新证明必须独立审查，不因“复查完毕”自动 verified。\n\nfacts 是原生 graph。predecessors 是实际依赖的完整声明；graph_links 在网页从该引用字段派生 incoming 显示关系，不写入实际 edge；state.query 的 relation 仍只查询实际 edge。无需为了网页重复提交依赖边，影响检查以引用字段递归为准。手写 supports 边只表达额外关系，不能替代 predecessors。查影响同时查询 domain.predecessors contains 引用、glossary_refs、source_refs 与相关图关系，并分页递归直到完整闭包。例如：\n\n```json\n{\"material\":\"facts\",\"filter\":{\"domain.predecessors\":{\"contains\":{\"material\":\"facts\",\"id\":\"实际前提ID\"}}}}\n```\n\n使用事实前检查 record_state=active/status=verified 及全部依赖。新写入的直接 predecessors 必须 active/verified，glossary_refs 必须 active/accepted；已有后继不会自动级联变更。失效定义保留旧版本；复查明确标记受影响事实 needs_review 或作废。科学消费者不能仅凭尚未更新的 verified 标签继续使用失去依据的结论。\n\nsources 保存真实书目、出处版本、位置及所读内容。未知元数据省略，搜索片段不冒充全文。纯书目更正追加 corrects/correction_reason，不改变 facts ID 或证明；改变定理条件或实际科学依据时发布复查任务。\n\n## 共享判断、辅助探索与完成\n\nglobal_memory 的 unverified/supported/challenged/refuted/withdrawn 是判断生命周期，正文不改，状态变化附理由与所需证据；worker 只改本人记录，main 可整理共享判断。这些状态都不是事实 verified。旧死路依据被推翻应明确更新并重新评估路线。\n\nmain 用 helper_tasks 发布有界 question/purpose，helper 在新会话保存 unverified 的 helper_results，回执 committed 后才以该结果引用把绑定任务设 done。helper 无 facts 写入/提案权，不嵌套派发；其建议需要 worker 证明和 verifier 审查才能成为事实。Danus 的 helper 同样禁止任何数学计算。\n\nPharos 保留 route_board、每轮 worker_reports、expert_guidance 与 checkpoints 的科研分工。worker 在自己的主题中逐轮追加报告，main 按该 worker 的作者身份读取最新报告再改派任务；专家原话与忠实摘要持久保存，禁用出处传给 verifier；检查点自包含、一次追加、只读最新，worker 没有检查点阅读权。具体九节内容见 native_main。\n\n只有 main 可写 project_status completion，必须引用覆盖全部题面的有效 facts，并检查定义、出处、依赖和未结束复查。任务结束、执行退出与项目完成是三件事；论文服务和对外发布没有因此启用。\n\n## 实际工具与执行边界\n\n普通轮次和任务触发由框架运行。main 每轮做控制复盘、恢复或重大变化时做宏观审计；未装载原 clock/Goal 守护进程，不宣称严格复现 30 分钟/4 小时唤醒时序。所有判断和记录都可在本框架状态界面查看。\n\nsearch_arxiv_theorems 是可选真实 Matlas HTTP 检索。未配置/失败返回错误，不表示没有相关文献，通用下载和论文正文阅读直接使用执行端实际提供的原生能力，不在方案内另封装工具；检索片段不能替代正文，读取不可用时如实记录缺口。\n\nDanus 禁止程序数学，包括微小例子。Pharos 只有 worker 的 custom.polynomial_probe 提供精确有理多项式展开、点值与有限网格，不是上游任意计算后端；每次先定义问题，保存真实输入输出和局限到 computations。有限证据不能替代全域书面证明；verifier 不运行计算。\n\n\n\n# Required reference: assets/adapter/research-methods.md\n# 数学研究方法（根据原技能适配）\n\n这份运行材料保留原项目的科研要求，状态动作以 native-state.md 为准。原始技能完整保存在本角色 reference_assets，必要时用 custom.read_asset 阅读其研究细节；旧工具名、文件路径和 shell 命令不是本配置的执行接口。\n\n## 先了解问题，再决定工作方向\n\n从实际课题提取精确对象、量词、参数范围、等价表述、已知条件和目标。先查询相关事实、已有研究笔记、反例和失败路线；引用的事实必须仍有效，记忆中的“conclusion”也不自动是事实。查找重复工作时使用原生 state.query/get，并阅读正文和上下文，不能把未检索到等同于不存在。\n\n围绕具体技术障碍检索外部数学结果，多次改写查询并查清定理的精确假设。遇到相近定理，分析其证明机制、构造或归约如何迁移；有额外条件时先解释这些条件在哪一步必不可少，不只尝试强行满足条件。记录可追溯来源和适用边界，搜索结果不等于通过验证。\n\n## 九种互相配合的方法\n\n1. **直接结论**：从问题定义推出真正能帮助主问题的结果，显式区分已有定理和待证观察。\n2. **玩具例子**：研究有代表性的小例子以识别机制与边界；给出构造、条件、所揭示结构，而非堆积许多相似个例。\n3. **反例**：先检查命题是否过强、缺条件或直接错误；定位最小失效机制，给出完整反例论证。失败的反例搜索不能证明原命题。\n4. **子目标分解**：提出一条从可证明子目标通向原目标的具体逻辑链，写明接口、依赖与最困难的一步；等价重述不算降低难度。\n5. **直接证明**：针对一个方案先尝试贯穿全部子目标，记录 solved/partial/stuck、所用方法和每个失败接口。遇到卡点先找反例，至少两次实质性直接尝试仍无进展时记录明确 obstacle/dead_end，避免无理由反复磨同一点。\n6. **关键失败诊断**：说明究竟缺哪条假设、构造在哪一步不能迁移、哪个反例否定了哪种路线；不要把 API 失败、缺资料或执行结束当作数学障碍。\n7. **文献与技术迁移**：学习已有成功方法，说明适配条件和迁移失败的原因；避免以模糊的“经典定理”跳过证明责任。\n8. **独立审查前自查**：逐条核对命题与证明、所有前提和引用，查明量词、参数范围、例外情形和定义，修补关键缺口后才提出审核。\n9. **修复与再研究**：读取本实例的 review_feedback；先解决 critical_errors，再解决全部 gaps。必要时改变策略或回退，退回的候选通过 state.propose(id, expected_revision=proposal_revision, entry) 修订同一记录；框架保留版本历史，旧审核不能批准新稿。\n\n有可持续推进的方向时深入研究一个实质结论，不把每行算式拆成事实；也不把无关浅结论打包假装深度。中间结论如要成为后续证明的正式前提，必须先通过独立审查；支持计算可留在完整证明内部。\n\n## “丑但严谨”的事实正文\n\n提交完整 statement、proof 与明确 predecessors。正文应让没有项目历史记忆的审查者，单凭该命题、所列前提及明确引用判断推理：定义全部非通用符号（definitions），写全每个量词和参数范围，列出所有实际依赖，给出精确的外部出处。避免“显然”“类推”“按上面的结果”等掩盖关键推理。事实的图位置、主控意见、任务描述都不是数学依据。\n\n一条事实应代表一个有实际下游用途的数学边界；仅在不同结论有独立用途、独立证明责任或需要隔离修复时拆开。写入 global_memory 的证据要足够让别的研究者理解尝试、边界和失败原因。反馈是审查意见；只有实际 committed 的 facts 才可作为已审查结果。\n\n\n<cwd>\n/private/var/folders/1g/p7t899cs7b3d68s0kgk4m7km0000gr/T/tmplkuwft8r/pharos/.cordate/executors/instance_2d06cec423a9490f8e8718ef808b36b7\n</cwd>"
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "\n# Required reference: project.yaml\n求证两个连续整数的乘积是偶数。\n\nYour framework instance_id: instance_2d06cec423a9490f8e8718ef808b36b7"
+        }
+      ]
+    },
+    {
+      "role": "assistant",
+      "content": "已收到本轮任务。"
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "\n\nYour framework instance_id: instance_2d06cec423a9490f8e8718ef808b36b7"
+        }
+      ]
+    }
+  ],
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  },
+  "store": false,
+  "max_completion_tokens": 2048,
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "custom__polynomial_probe",
+        "description": "Exact rational polynomial expansion, point evaluation, or a bounded finite integer-grid check. Not a general proof and no arbitrary code execution.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "operation": {
+              "type": "string",
+              "enum": [
+                "evaluate",
+                "expand",
+                "grid_check"
+              ],
+              "description": "实验类型。"
+            },
+            "coefficients": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 33,
+              "items": {
+                "type": "string",
+                "maxLength": 80
+              },
+              "description": "从常数项到最高次的有理数系数。"
+            },
+            "points": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 256,
+              "items": {
+                "type": "string",
+                "maxLength": 80
+              },
+              "description": "实际求值点，有理数或小数字符串。"
+            },
+            "factors": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 8,
+              "items": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 33,
+                "items": {
+                  "type": "string",
+                  "maxLength": 80
+                }
+              },
+              "description": "待精确展开的多项式因子系数列表。"
+            },
+            "start": {
+              "type": "integer",
+              "minimum": -1000000000,
+              "maximum": 1000000000,
+              "description": "有限整数网格起点。"
+            },
+            "stop": {
+              "type": "integer",
+              "minimum": -1000000000,
+              "maximum": 1000000000,
+              "description": "不包含的网格终点。"
+            },
+            "step": {
+              "type": "integer",
+              "minimum": -1000000000,
+              "maximum": 1000000000,
+              "description": "网格步长，默认1。"
+            },
+            "relation": {
+              "type": "string",
+              "enum": [
+                "ge_zero",
+                "le_zero",
+                "eq_zero",
+                "gt_zero",
+                "lt_zero"
+              ],
+              "description": "逐点检查多项式与零的关系。"
+            }
+          },
+          "required": [
+            "operation"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "custom__read_asset",
+        "description": "分页读取当前执行明确允许的参考资产文档；不能读取任意本地文件。",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "maxLength": 1024,
+              "description": "配置中列出的 assets/ 或 tools/ 相对路径。"
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "从第几个Unicode字符开始，省略为0。"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 64000,
+              "description": "最多返回多少字符，省略为16000。"
+            }
+          },
+          "required": [
+            "path"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "search_arxiv_theorems",
+        "description": "Search the configured Matlas endpoint for mathematical statements; transport errors are not negative evidence.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "description": "Full mathematical statement"
+            },
+            "num_results": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "description": "Requested hits"
+            }
+          },
+          "required": [
+            "query"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "state__append",
+        "description": "Append an authorized new record",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "material": {
+              "type": "string",
+              "description": "Material ID"
+            },
+            "entry": {
+              "type": "object",
+              "properties": {
+                "topic_title": {
+                  "type": "string",
+                  "description": "Optional title for a message board's opening post",
+                  "minLength": 1,
+                  "maxLength": 240
+                },
+                "domain": {
+                  "type": "object",
+                  "properties": {},
+                  "required": [],
+                  "additionalProperties": true,
+                  "description": "Put all material-specific fields from state.describe.domain_fields inside this object."
+                }
+              },
+              "required": [],
+              "additionalProperties": true,
+              "description": "Record envelope, e.g. {\"domain\":{\"body\":\"...\"}}. Metadata such as record_type, status or relation belongs beside domain. Check the returned receipt is committed."
+            }
+          },
+          "required": [
+            "material",
+            "entry"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "state__describe",
+        "description": "Describe authorized material structures and operations",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "material": {
+              "type": "string",
+              "description": "Optional material ID"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "state__get",
+        "description": "Read one authorized, confirmed record",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "material": {
+              "type": "string",
+              "description": "Material ID"
+            },
+            "id": {
+              "type": "string",
+              "description": "Record ID"
+            },
+            "fields": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "description": "Allowed field path"
+              },
+              "description": "Requested fields; authorization is still applied"
+            },
+            "board_version": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Earlier board post version for an authorized author or moderator."
+            },
+            "include_revision": {
+              "type": "boolean",
+              "description": "If you can replace this record, request its confirmed revision for an expected_revision check."
+            }
+          },
+          "required": [
+            "material",
+            "id"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "state__invalidate",
+        "description": "Invalidate a record while retaining its evidence",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "material": {
+              "type": "string",
+              "description": "Material ID"
+            },
+            "id": {
+              "type": "string",
+              "description": "Record ID"
+            },
+            "reason": {
+              "type": "string",
+              "description": "Invalidation reason"
+            },
+            "evidence_refs": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "material": {
+                    "type": "string",
+                    "description": "Shared material ID"
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "Record ID"
+                  }
+                },
+                "required": [
+                  "material",
+                  "id"
+                ],
+                "additionalProperties": false,
+                "description": "Explicit record reference"
+              },
+              "description": "References to supporting shared records"
+            }
+          },
+          "required": [
+            "material",
+            "id"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "state__propose",
+        "description": "Submit a candidate to this material; revise and resubmit your own candidate in place by ID",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "material": {
+              "type": "string",
+              "description": "Material ID"
+            },
+            "entry": {
+              "type": "object",
+              "properties": {
+                "topic_title": {
+                  "type": "string",
+                  "description": "Optional title for a message board's opening post",
+                  "minLength": 1,
+                  "maxLength": 240
+                },
+                "domain": {
+                  "type": "object",
+                  "properties": {},
+                  "required": [],
+                  "additionalProperties": true,
+                  "description": "Put all material-specific fields from state.describe.domain_fields inside this object."
+                }
+              },
+              "required": [],
+              "additionalProperties": true,
+              "description": "Record envelope, e.g. {\"domain\":{\"body\":\"...\"}}. Metadata such as record_type, status or relation belongs beside domain. Check the returned receipt is committed."
+            },
+            "id": {
+              "type": "string",
+              "description": "Existing proposal ID for revision"
+            },
+            "expected_revision": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Current proposal_revision when resubmitting"
+            }
+          },
+          "required": [
+            "material",
+            "entry"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "state__query",
+        "description": "Query authorized confirmed records using bounded pages",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "material": {
+              "type": "string",
+              "description": "Material ID"
+            },
+            "filter": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": true,
+              "description": "Equality filters by record field"
+            },
+            "where": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": true,
+              "description": "Compatibility name for filter; conflicting values are rejected"
+            },
+            "fields": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "description": "Allowed field path"
+              },
+              "description": "Requested fields; authorization is still applied"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "description": "Maximum returned page size"
+            },
+            "cursor": {
+              "type": "string",
+              "description": "Opaque pagination cursor"
+            },
+            "include_void": {
+              "type": "boolean",
+              "description": "Include invalidated records if authorized"
+            },
+            "order_by": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "field": {
+                    "type": "string",
+                    "description": "Sort field"
+                  },
+                  "direction": {
+                    "type": "string",
+                    "description": "Direction",
+                    "enum": [
+                      "asc",
+                      "desc"
+                    ]
+                  }
+                },
+                "required": [
+                  "field"
+                ],
+                "additionalProperties": false
+              },
+              "description": "Stable sort specification",
+              "maxItems": 4
+            },
+            "sort": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "field": {
+                    "type": "string",
+                    "description": "Sort field"
+                  },
+                  "direction": {
+                    "type": "string",
+                    "description": "Direction",
+                    "enum": [
+                      "asc",
+                      "desc"
+                    ]
+                  }
+                },
+                "required": [
+                  "field"
+                ],
+                "additionalProperties": false
+              },
+              "description": "Stable sort specification",
+              "maxItems": 4
+            },
+            "relation": {
+              "type": "object",
+              "properties": {
+                "anchor": {
+                  "type": "object",
+                  "properties": {
+                    "material": {
+                      "type": "string",
+                      "description": "Shared material ID"
+                    },
+                    "id": {
+                      "type": "string",
+                      "description": "Record ID"
+                    }
+                  },
+                  "required": [
+                    "material",
+                    "id"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Explicit record reference"
+                },
+                "direction": {
+                  "type": "string",
+                  "description": "Traversal direction",
+                  "enum": [
+                    "in",
+                    "out",
+                    "both"
+                  ]
+                },
+                "types": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "Relation type"
+                  },
+                  "description": "Allowed relation types"
+                },
+                "depth": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 4,
+                  "description": "Bounded traversal depth"
+                }
+              },
+              "required": [
+                "anchor"
+              ],
+              "additionalProperties": false,
+              "description": "Bounded graph relation traversal"
+            },
+            "thread_ref": {
+              "type": "object",
+              "properties": {
+                "material": {
+                  "type": "string",
+                  "description": "Shared material ID"
+                },
+                "id": {
+                  "type": "string",
+                  "description": "Record ID"
+                }
+              },
+              "required": [
+                "material",
+                "id"
+              ],
+              "additionalProperties": false,
+              "description": "Explicit record reference"
+            }
+          },
+          "required": [
+            "material"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "state__replace",
+        "description": "Create a successor and invalidate the original. Supply either a full replacement or patch.domain with only the fields to change. The successor starts in its initial status.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "material": {
+              "type": "string",
+              "description": "Material ID"
+            },
+            "id": {
+              "type": "string",
+              "description": "Record ID"
+            },
+            "replacement": {
+              "type": "object",
+              "properties": {
+                "topic_title": {
+                  "type": "string",
+                  "description": "Optional title for a message board's opening post",
+                  "minLength": 1,
+                  "maxLength": 240
+                },
+                "domain": {
+                  "type": "object",
+                  "properties": {},
+                  "required": [],
+                  "additionalProperties": true,
+                  "description": "Put all material-specific fields from state.describe.domain_fields inside this object."
+                }
+              },
+              "required": [],
+              "additionalProperties": true,
+              "description": "Record envelope, e.g. {\"domain\":{\"body\":\"...\"}}. Metadata such as record_type, status or relation belongs beside domain. Check the returned receipt is committed."
+            },
+            "patch": {
+              "type": "object",
+              "properties": {
+                "domain": {
+                  "type": "object",
+                  "properties": {},
+                  "required": [],
+                  "additionalProperties": true,
+                  "description": "Changed material fields. Each supplied field replaces its previous value."
+                }
+              },
+              "required": [
+                "domain"
+              ],
+              "additionalProperties": false
+            },
+            "expected_revision": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Require the revision returned by state.get with include_revision. A concurrent change rejects this edit."
+            },
+            "reason": {
+              "type": "string",
+              "description": "Correction reason"
+            }
+          },
+          "required": [
+            "material",
+            "id"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "state__set_status",
+        "description": "Apply an authorized status transition",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "material": {
+              "type": "string",
+              "description": "Material ID"
+            },
+            "id": {
+              "type": "string",
+              "description": "Record ID"
+            },
+            "status": {
+              "type": "string",
+              "description": "New status"
+            },
+            "reason": {
+              "type": "string",
+              "description": "Reason"
+            },
+            "expected_status": {
+              "type": "string",
+              "description": "Expected old status"
+            },
+            "expected_revision": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Proposal revision actually reviewed; automatic for the bound review trigger"
+            },
+            "evidence_refs": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "material": {
+                    "type": "string",
+                    "description": "Shared material ID"
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "Record ID"
+                  }
+                },
+                "required": [
+                  "material",
+                  "id"
+                ],
+                "additionalProperties": false,
+                "description": "Explicit record reference"
+              },
+              "description": "References to supporting shared records"
+            }
+          },
+          "required": [
+            "material",
+            "id",
+            "status"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "workspace__list",
+        "description": "List this resident instance's private files. Pass after for the next page.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "Relative file or subdirectory, e.g. drafts/lemma.tex"
+            },
+            "after": {
+              "type": "string",
+              "description": "Last name on the preceding page"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "workspace__read",
+        "description": "Read a file from this instance's private research directory.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "Relative file or subdirectory, e.g. drafts/lemma.tex"
+            },
+            "encoding": {
+              "type": "string",
+              "description": "Default utf-8. Use base64 for binary files.",
+              "enum": [
+                "utf-8",
+                "base64"
+              ]
+            }
+          },
+          "required": [
+            "path"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "workspace__write",
+        "description": "Save or replace a private research file for future rounds.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "Relative file or subdirectory, e.g. drafts/lemma.tex"
+            },
+            "text": {
+              "type": "string",
+              "description": "Complete file contents in the chosen encoding"
+            },
+            "encoding": {
+              "type": "string",
+              "description": "Default utf-8. Use base64 for binary files.",
+              "enum": [
+                "utf-8",
+                "base64"
+              ]
+            }
+          },
+          "required": [
+            "path",
+            "text"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  ],
+  "reasoning_effort": "high"
+}

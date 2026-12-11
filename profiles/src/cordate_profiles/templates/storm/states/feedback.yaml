@@ -1,0 +1,17 @@
+name: 科研限制与修改建议
+kind: list
+domain_fields:
+  message:
+    type: string
+    required: true
+    description: 具体限制与可执行修改建议；不是独立运行日志。
+    minLength: 1
+  code:
+    type: string
+    required: true
+    description: 简短原因分类。
+    minLength: 1
+  subject_ref:
+    type: record_ref
+    required: true
+    description: 对应任务、结果、来源或稿件。

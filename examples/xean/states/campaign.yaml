@@ -1,0 +1,26 @@
+name: 科研目标完成记录
+kind: list
+domain_fields:
+  outcome:
+    type: string
+    required: true
+    description: accepted 仅由协调者在同一次完整四审及依赖确认后写入。
+    enum:
+    - accepted
+  reason:
+    type: string
+    required: true
+    description: 说明原始任务的完成标准怎样被满足。
+  fact_ref:
+    type: record_ref
+    required: true
+    description: 由该提案形成的正式数学结果。
+  proposal_ref:
+    type: record_ref
+    required: true
+    description: 已正式采纳的完成目标提案。
+  check_refs:
+    type: array
+    required: true
+    description: 同一次尝试的 source/correctness/requirements/reconstruction 通过记录。
+    items: record_ref

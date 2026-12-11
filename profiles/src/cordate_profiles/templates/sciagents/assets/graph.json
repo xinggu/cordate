@@ -1,0 +1,91 @@
+{
+  "demo_input": true,
+  "sources": [
+    {
+      "id": "demo",
+      "title": "Synthetic demonstration graph for scaffold operation",
+      "citation": "Hand-written software example. No paper, experiment, measured property, or novelty claim is asserted. Replace with your own cited graph.",
+      "evidence_status": "demonstration_unverified"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "cellulose",
+      "label": "cellulose fibers",
+      "source_ids": [
+        "demo"
+      ],
+      "evidence_status": "demonstration_unverified"
+    },
+    {
+      "id": "porosity",
+      "label": "porous network",
+      "source_ids": [
+        "demo"
+      ],
+      "evidence_status": "demonstration_unverified"
+    },
+    {
+      "id": "water",
+      "label": "water uptake",
+      "source_ids": [
+        "demo"
+      ],
+      "evidence_status": "demonstration_unverified"
+    },
+    {
+      "id": "mechanics",
+      "label": "mechanical response",
+      "source_ids": [
+        "demo"
+      ],
+      "evidence_status": "demonstration_unverified"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "from": "cellulose",
+      "to": "porosity",
+      "label": "may form",
+      "source_ids": [
+        "demo"
+      ],
+      "evidence_status": "demonstration_unverified"
+    },
+    {
+      "id": "e2",
+      "from": "porosity",
+      "to": "water",
+      "label": "may affect",
+      "source_ids": [
+        "demo"
+      ],
+      "evidence_status": "demonstration_unverified"
+    },
+    {
+      "id": "e3",
+      "from": "water",
+      "to": "mechanics",
+      "label": "may change",
+      "source_ids": [
+        "demo"
+      ],
+      "evidence_status": "demonstration_unverified"
+    }
+  ],
+  "selection": {
+    "mode": "explicit",
+    "nodes": [
+      "cellulose",
+      "porosity",
+      "water",
+      "mechanics"
+    ],
+    "edges": [
+      "e1",
+      "e2",
+      "e3"
+    ]
+  }
+}

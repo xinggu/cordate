@@ -1,0 +1,16 @@
+kind: list
+domain_fields:
+  response:
+    type: string
+    required: true
+    description: 科学家正式提交的完整发言或总结；不代表结论已被实验验证。
+    minLength: 1
+  source_refs:
+    type: array
+    required: true
+    description: 本次发言实际使用的外部检索证据，不能把检索失败当作无文献。
+    items: record_ref
+  task_ref:
+    type: record_ref
+    required: true
+    description: 产生本发言的绑定任务；原生引用检查要求作者可读取该任务。

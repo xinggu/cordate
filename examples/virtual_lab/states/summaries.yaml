@@ -1,0 +1,21 @@
+kind: list
+domain_fields:
+  source_turn_ref:
+    type: record_ref
+    required: true
+    description: 会议最后一条有效发言；正文保存在 turns，不重复保存。
+  scientific_status:
+    type: string
+    required: true
+    description: 会议总结仍是待验证的科研讨论。
+    enum:
+    - discussion_output_not_validated_fact
+  meeting_ref:
+    type: record_ref
+    required: true
+    description: 已完成会议。
+  source_summary_refs:
+    type: array
+    required: true
+    description: 汇总依赖的已完成会议总结索引。
+    items: record_ref

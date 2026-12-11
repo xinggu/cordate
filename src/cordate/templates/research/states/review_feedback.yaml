@@ -1,0 +1,22 @@
+name: 审核反馈
+kind: list
+domain_fields:
+  outcome:
+    type: string
+    required: true
+    description: 本次反馈为驳回或要求补充，不自动表示命题真假。
+    enum:
+    - rejected
+    - needs_revision
+  reason:
+    type: string
+    required: true
+    description: 具体论证缺口、反例或未满足条件。
+  requested_changes:
+    type: array
+    description: 重新提交前建议补充或修正的具体事项。
+    items: string
+  proposal_ref:
+    type: record_ref
+    required: true
+    description: 这份审查报告对应的普通提案记录；提交者从本人提案的结案证据引用定位报告。

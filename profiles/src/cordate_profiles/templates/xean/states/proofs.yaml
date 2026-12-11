@@ -1,0 +1,11 @@
+name: 独立重构证明
+kind: list
+domain_fields:
+  joint_proof:
+    type: string
+    required: true
+    description: 逐目标完整论证；若未完成，指出具体目标标识与缺口。此文本本身不具有审查通过地位。
+  proof_task_ref:
+    type: record_ref
+    required: true
+    description: 此证明对应的绑定 proof_tasks 记录。

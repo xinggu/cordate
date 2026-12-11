@@ -1,0 +1,8 @@
+id: pharos-simple-research
+name: pharos-simple
+problem: |
+  # PROBLEM.md
+
+  本文件是适配层提供的空白入口，不是 Pharos 上游的研究目标。
+  请由项目所有者在正式启动前填写固定问题、给定条件和完成标准。
+  主智能体和 worker 均不得自行改写或弱化目标。

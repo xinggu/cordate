@@ -1,0 +1,320 @@
+{
+  "as_of": "2026-11-16",
+  "basis": "Official first-party standard global text API, prices per 1,000,000 tokens",
+  "sources": {
+    "openai": "https://developers.openai.com/api/docs/pricing",
+    "openai_cache": "https://developers.openai.com/api/docs/guides/prompt-caching",
+    "anthropic": "https://platform.claude.com/docs/en/about-claude/pricing",
+    "deepseek_CNY": "https://api-docs.deepseek.com/zh-cn/quick_start/pricing/",
+    "deepseek_USD": "https://api-docs.deepseek.com/quick_start/pricing/",
+    "cn_holidays": "https://www.beijing.gov.cn/cs/gncs/zcwj/202603/t20260327_4568275.html"
+  },
+  "cn_holidays": {
+    "2026": [
+      "2026-01-01",
+      "2026-01-02",
+      "2026-01-03",
+      "2026-02-15",
+      "2026-02-16",
+      "2026-02-17",
+      "2026-02-18",
+      "2026-02-19",
+      "2026-02-20",
+      "2026-02-21",
+      "2026-02-22",
+      "2026-02-23",
+      "2026-04-04",
+      "2026-04-05",
+      "2026-04-06",
+      "2026-05-01",
+      "2026-05-02",
+      "2026-05-03",
+      "2026-05-04",
+      "2026-05-05",
+      "2026-06-19",
+      "2026-06-20",
+      "2026-06-21",
+      "2026-09-25",
+      "2026-09-26",
+      "2026-09-27",
+      "2026-10-01",
+      "2026-10-02",
+      "2026-10-03",
+      "2026-10-04",
+      "2026-10-05",
+      "2026-10-06",
+      "2026-10-07"
+    ]
+  },
+  "aliases": {
+    "deepseek/deepseek-v4-flash": "deepseek/deepseek-flash",
+    "deepseek/deepseek-v4-flash-vision-exp": "deepseek/deepseek-flash"
+  },
+  "models": {
+    "openai/gpt-6.1-terra": {
+      "source": "openai",
+      "model_source": "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
+      "USD": {
+        "standard": {
+          "input": "1",
+          "cache_read": "0.05",
+          "output": "5",
+          "write_30m": "1.25",
+          "write_12h": "2.5"
+        },
+        "long": {
+          "input": "2",
+          "cache_read": "0.10",
+          "output": "7.5",
+          "write_30m": "2.50",
+          "write_12h": "5.0"
+        }
+      },
+      "long_above": 272000
+    },
+    "openai/gpt-6.1-sol": {
+      "source": "openai",
+      "model_source": "https://developers.openai.com/api/docs/models/gpt-6.1-sol",
+      "USD": {
+        "standard": {
+          "input": "2",
+          "cache_read": "0.10",
+          "output": "10",
+          "write_30m": "2.50",
+          "write_12h": "5.0"
+        },
+        "long": {
+          "input": "4",
+          "cache_read": "0.20",
+          "output": "15.0",
+          "write_30m": "5.00",
+          "write_12h": "10.0"
+        }
+      },
+      "long_above": 272000
+    },
+    "openai/gpt-6-astra": {
+      "source": "openai",
+      "model_source": "https://developers.openai.com/api/docs/models/gpt-6-astra",
+      "USD": {
+        "standard": {
+          "input": "10",
+          "cache_read": "1",
+          "output": "50",
+          "write_30m": "12.50",
+          "write_12h": "25.0"
+        },
+        "long": {
+          "input": "20",
+          "cache_read": "2",
+          "output": "75.0",
+          "write_30m": "25.00",
+          "write_12h": "50.0"
+        }
+      },
+      "long_above": 272000
+    },
+    "openai/gpt-6-luna": {
+      "source": "openai",
+      "model_source": "https://developers.openai.com/api/docs/models/gpt-6-luna",
+      "USD": {
+        "standard": {
+          "input": "0.10",
+          "cache_read": "0.01",
+          "output": "0.50",
+          "write_30m": "0.1250",
+          "write_12h": "0.250"
+        },
+        "long": {
+          "input": "0.20",
+          "cache_read": "0.02",
+          "output": "0.750",
+          "write_30m": "0.2500",
+          "write_12h": "0.500"
+        }
+      },
+      "long_above": 272000
+    },
+    "openai/gpt-6-sol": {
+      "source": "openai",
+      "model_source": "https://developers.openai.com/api/docs/models/gpt-6-sol",
+      "USD": {
+        "standard": {
+          "input": "2",
+          "cache_read": "0.20",
+          "output": "10",
+          "write_30m": "2.50",
+          "write_12h": "5.0"
+        },
+        "long": {
+          "input": "4",
+          "cache_read": "0.40",
+          "output": "15.0",
+          "write_30m": "5.00",
+          "write_12h": "10.0"
+        }
+      },
+      "long_above": 272000
+    },
+    "anthropic/claude-fable-5-2": {
+      "source": "anthropic",
+      "USD": {
+        "standard": {
+          "input": "8",
+          "cache_read": "0.20",
+          "output": "40",
+          "write_5m": "10.00",
+          "write_1h": "16"
+        }
+      }
+    },
+    "anthropic/claude-opus-5-5": {
+      "source": "anthropic",
+      "USD": {
+        "standard": {
+          "input": "4",
+          "cache_read": "0.20",
+          "output": "20",
+          "write_5m": "5.00",
+          "write_1h": "8"
+        }
+      }
+    },
+    "anthropic/claude-sonnet-5-5": {
+      "source": "anthropic",
+      "USD": {
+        "standard": {
+          "input": "2",
+          "cache_read": "0.10",
+          "output": "10",
+          "write_5m": "2.50",
+          "write_1h": "4"
+        }
+      }
+    },
+    "anthropic/claude-haiku-5-5": {
+      "source": "anthropic",
+      "USD": {
+        "standard": {
+          "input": "0.10",
+          "cache_read": "0.01",
+          "output": "0.50",
+          "write_5m": "0.1250",
+          "write_1h": "0.20"
+        },
+        "long": {
+          "input": "0.50",
+          "cache_read": "0.05",
+          "output": "2.50",
+          "write_5m": "0.6250",
+          "write_1h": "1.00"
+        }
+      },
+      "long_above": 100000
+    },
+    "anthropic/claude-opus-5": {
+      "source": "anthropic",
+      "USD": {
+        "standard": {
+          "input": "5",
+          "cache_read": "0.50",
+          "output": "25",
+          "write_5m": "6.25",
+          "write_1h": "10"
+        }
+      }
+    },
+    "anthropic/claude-sonnet-5": {
+      "source": "anthropic",
+      "USD": {
+        "standard": {
+          "input": "2",
+          "cache_read": "0.20",
+          "output": "10",
+          "write_5m": "2.50",
+          "write_1h": "4"
+        }
+      }
+    },
+    "anthropic/claude-opus-4-6": {
+      "source": "anthropic",
+      "USD": {
+        "standard": {
+          "input": "5",
+          "cache_read": "0.50",
+          "output": "25",
+          "write_5m": "6.25",
+          "write_1h": "10"
+        }
+      }
+    },
+    "anthropic/claude-sonnet-4-6": {
+      "source": "anthropic",
+      "USD": {
+        "standard": {
+          "input": "3",
+          "cache_read": "0.30",
+          "output": "15",
+          "write_5m": "3.75",
+          "write_1h": "6"
+        }
+      }
+    },
+    "deepseek/deepseek-flash": {
+      "source": "deepseek_CNY",
+      "timing": "cn_peak",
+      "CNY": {
+        "off_peak": {
+          "input": "1",
+          "cache_read": ".02",
+          "output": "4"
+        },
+        "peak": {
+          "input": "2",
+          "cache_read": "0.04",
+          "output": "8"
+        }
+      },
+      "USD": {
+        "off_peak": {
+          "input": ".15",
+          "cache_read": ".003",
+          "output": ".6"
+        },
+        "peak": {
+          "input": "0.30",
+          "cache_read": "0.006",
+          "output": "1.2"
+        }
+      }
+    },
+    "deepseek/deepseek-v4-pro": {
+      "source": "deepseek_CNY",
+      "timing": "cn_peak",
+      "CNY": {
+        "off_peak": {
+          "input": "4.5",
+          "cache_read": ".15",
+          "output": "13.5"
+        },
+        "peak": {
+          "input": "9.0",
+          "cache_read": "0.30",
+          "output": "27.0"
+        }
+      },
+      "USD": {
+        "off_peak": {
+          "input": ".66",
+          "cache_read": ".022",
+          "output": "1.98"
+        },
+        "peak": {
+          "input": "1.32",
+          "cache_read": "0.044",
+          "output": "3.96"
+        }
+      }
+    }
+  }
+}

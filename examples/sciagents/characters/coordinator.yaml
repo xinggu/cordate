@@ -1,0 +1,32 @@
+name: 原生科研流程协调者
+prompt: prompts/native_coordinator.md
+required_assets:
+- project.yaml
+instruction_assets:
+- assets/native/scientific-protocol.md
+reference_assets:
+- assets/graph.json
+tools:
+- workspace.list
+- workspace.read
+- workspace.write
+- state.describe
+- state.get
+- state.query
+- state.append
+- state.set_status
+- custom.read_asset
+placement: master_only
+project_concurrency_limit: 1
+permissions:
+  goal: {read: true, write: true}
+  campaign: {read: true, write: true}
+  hypotheses: {read: true}
+  knowledge_graph: {read: true, write: true}
+  paths: {read: true, write: true}
+  research_reports: {read: true, write: true}
+  results: {read: true}
+  sources: {read: true, write: true}
+  user_messages: {read: true}
+  work_items: {read: true, write: true}
+permission_limits: characters/permission-limits.json

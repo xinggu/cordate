@@ -1,0 +1,25 @@
+name: 提案驳回与补充说明
+kind: message_board
+domain_fields:
+  reason:
+    type: string
+    required: true
+    description: 具体缺陷、未解决问题和应补充的证据。
+  proposal_ref:
+    type: record_ref
+    reference_where:
+      material: proposals
+      record_type: item
+    required: true
+    description: 这份审查报告对应的普通提案记录；提交者从本人提案的结案证据引用定位报告。
+  outcome:
+    type: string
+    required: true
+    description: 反馈所支持的提案状态。
+    enum:
+    - rejected
+    - needs_revision
+  check_refs:
+    type: array
+    description: 支持此次决定的审查记录。
+    items: record_ref

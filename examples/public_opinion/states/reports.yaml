@@ -1,0 +1,44 @@
+name: 舆情报告
+kind: list
+domain_fields:
+  summary:
+    type: string
+    description: 事件时间线、共识与主要分歧
+    required: true
+  sources:
+    type: array
+    description: 逐项可核对的来源
+    required: true
+    items: record_ref
+    reference_where:
+      material: sources
+      record_state: active
+    minItems: 1
+  limits:
+    type: string
+    description: 样本局限、未决分歧与资料缺口
+    required: true
+  files:
+    type: array
+    description: 已生成的报告文件版本
+    required: true
+    items: record_ref
+    reference_where:
+      material: shared_files
+      record_state: active
+    minItems: 1
+  engine_reports:
+    type: array
+    description: 三路调查的最终报告和证据链。
+    items: record_ref
+    reference_where:
+      material: engine_reports
+      record_state: active
+  forum_posts:
+    type: array
+    description: 报告实际使用的主持归纳、调查补证或尚有分歧的具体帖子。
+    items: record_ref
+    reference_where:
+      material: discussion
+      record_type: message
+      record_state: active

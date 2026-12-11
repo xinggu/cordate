@@ -1,0 +1,37 @@
+kind: list
+domain_fields:
+  problem:
+    type: string
+    description: 本次运行固定的完整原题；不得用后续资产编辑替换。
+    required: true
+    minLength: 1
+  completion_criteria:
+    type: string
+    description: 原任务的完整完成标准；不能用局部子目标替代。
+    required: true
+    minLength: 1
+  max_explorer_turns:
+    type: integer
+    description: 固定的科学探索轮次上限；失败执行重试不另计。
+    required: true
+    minimum: 1
+  verify_on_solution:
+    type: boolean
+    description: true 仅在出现完整解答候选时安排核验其支持闭包。
+    required: true
+initial_status: running
+status_values:
+- running
+- finished
+status_requirements:
+  finished:
+    reason: true
+    evidence_refs: true
+    evidence_where:
+      any_of:
+      - material: campaign
+        record_state: active
+        domain.outcome: accepted
+      - material: exploration_tasks
+        record_state: active
+        status: done

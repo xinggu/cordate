@@ -1,0 +1,7 @@
+name: 研究笔记
+kind: list
+domain_fields:
+  body:
+    type: string
+    required: true
+    description: 研究结果、依据及待解决的问题。

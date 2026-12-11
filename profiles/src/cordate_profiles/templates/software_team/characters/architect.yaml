@@ -1,0 +1,50 @@
+name: 系统架构师
+tools:
+- state.describe
+- state.get
+- state.query
+- state.append
+- state.board
+- state.set_status
+- shared.read
+- shared.write
+- git_version
+- custom.read_asset
+required_assets:
+- project.yaml
+instruction_assets:
+- assets/methods/architect.md
+task_completion:
+  status_in:
+  - done
+  - blocked
+permissions:
+  read:
+    tasks:
+      records: bound_record
+    shared_files: {}
+    discussion: {}
+    deliverables: {}
+    checks: {}
+    delivery: {}
+  write:
+    discussion:
+      actions:
+      - reply_assigned
+      - edit_own
+    shared_files:
+      actions:
+      - append
+      - replace
+    tasks:
+      actions:
+      - set_status
+      records: bound_record
+    deliverables:
+      actions:
+      - append
+reference_assets:
+- assets/upstream/metagpt/prompts/di/architect.py
+- assets/upstream/metagpt/actions/design_api_an.py
+- assets/upstream/metagpt/actions/project_management_an.py
+- assets/upstream/metagpt/actions/design_api.py

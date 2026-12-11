@@ -1,0 +1,13 @@
+name: 独立审核员
+project_concurrency_limit: 1
+task_completion:
+  status_in: [accepted, revise, author_input]
+tools: [state.get, task.reply, searxng_search, read_arxiv]
+permissions:
+  read:
+    论文稿件: {records: bound_record, fields: [id, record_state, status, domain.text]}
+  write:
+    论文稿件:
+      records: bound_record
+      actions: [set_status]
+      statuses: [accepted, revise, author_input]

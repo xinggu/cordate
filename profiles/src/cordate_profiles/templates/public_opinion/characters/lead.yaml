@@ -1,0 +1,70 @@
+name: 论坛主持人
+tools:
+- state.describe
+- state.get
+- state.query
+- state.append
+- state.board
+- state.set_status
+- shared.read
+- shared.write
+- custom.read_asset
+required_assets:
+- project.yaml
+instruction_assets:
+- assets/methods/lead.md
+placement: master_only
+permissions:
+  read:
+    goal: {}
+    tasks: {}
+    shared_files: {}
+    discussion: {}
+    sources: {}
+    reports: {}
+    delivery: {}
+    user_messages: {}
+    engine_reports: {}
+  write:
+    goal:
+      actions:
+      - set_status
+      transitions:
+      - from:
+        - 并行调查
+        to: 界定议题
+      - from:
+        - 界定议题
+        - 报告编写
+        - 报告验收
+        to: 并行调查
+      - from:
+        - 并行调查
+        - 报告验收
+        to: 报告编写
+      - from:
+        - 报告编写
+        to: 报告验收
+      - from:
+        - 报告验收
+        to: complete
+    discussion:
+      actions:
+      - start_topic
+      - reply
+      - edit_own
+      - manage_topics
+    shared_files:
+      actions:
+      - append
+      - replace
+    tasks:
+      actions:
+      - append
+    delivery:
+      actions:
+      - append
+      - set_status
+reference_assets:
+- assets/upstream/ForumEngine/llm_host.py
+- assets/upstream/ForumEngine/monitor.py

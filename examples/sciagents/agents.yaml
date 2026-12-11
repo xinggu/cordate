@@ -1,0 +1,83 @@
+name: SciAgents
+project:
+  completion:
+    goal: goal
+    material: campaign
+    where:
+      domain.outcome: protocol_complete
+      record_state: active
+    writer_roles:
+    - coordinator
+executors:
+  pi:
+    kind: pi
+    options: {}
+deployment:
+  node_id: sciagents-node
+  instance_groups:
+    ontologist:
+      character: ontologist
+      max_concurrent: 1
+    scientist:
+      character: scientist
+      max_concurrent: 1
+    expander:
+      character: expander
+      max_concurrent: 1
+    critic:
+      character: critic
+      max_concurrent: 1
+    modeling:
+      character: modeling
+      max_concurrent: 1
+    experimental:
+      character: experimental
+      max_concurrent: 1
+    coordinator:
+      character: coordinator
+      count: 1
+  defaults:
+    model: openai/gpt-4o
+triggers:
+  sciagents_critic:
+    material: work_items
+    where:
+      domain.role: critic
+      status: pending
+    roles:
+      critic: 1
+  sciagents_expander:
+    material: work_items
+    where:
+      domain.role: expander
+      status: pending
+    roles:
+      expander: 1
+  sciagents_experimental:
+    material: work_items
+    where:
+      domain.role: experimental
+      status: pending
+    roles:
+      experimental: 1
+  sciagents_modeling:
+    material: work_items
+    where:
+      domain.role: modeling
+      status: pending
+    roles:
+      modeling: 1
+  sciagents_ontologist:
+    material: work_items
+    where:
+      domain.role: ontologist
+      status: pending
+    roles:
+      ontologist: 1
+  sciagents_scientist:
+    material: work_items
+    where:
+      domain.role: scientist
+      status: pending
+    roles:
+      scientist: 1

@@ -1,0 +1,26 @@
+name: 工程产物
+kind: list
+domain_fields:
+  summary:
+    type: string
+    description: 模块、接口、交付版本及其用途
+    required: true
+  files:
+    type: array
+    description: 本次交付的共享文件版本
+    required: true
+    items: record_ref
+    reference_where:
+      material: shared_files
+      record_state: active
+    minItems: 1
+  kind:
+    type: string
+    description: 产物的实际用途；设计、需求和数据分析可以作为用户单独要求的交付。
+    enum:
+    - prd
+    - design
+    - analysis
+    - plan
+    - implementation
+    - review

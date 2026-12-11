@@ -1,0 +1,56 @@
+name: 报告编辑
+tools:
+- state.describe
+- state.get
+- state.query
+- state.append
+- state.board
+- state.set_status
+- shared.read
+- shared.write
+- export_report
+- custom.read_asset
+required_assets:
+- project.yaml
+instruction_assets:
+- assets/methods/reporter.md
+task_completion:
+  status_in:
+  - done
+  - blocked
+permissions:
+  read:
+    tasks:
+      records: bound_record
+    shared_files: {}
+    discussion: {}
+    sources: {}
+    reports: {}
+    delivery: {}
+    engine_reports: {}
+  write:
+    discussion:
+      actions:
+      - edit_own
+      - reply_assigned
+      fields: [record_type, thread_ref, reply_to, category, content_ref, domain.body, domain.refs, domain.stage, domain.paragraph]
+    shared_files:
+      actions:
+      - append
+      - replace
+    tasks:
+      actions:
+      - set_status
+      records: bound_record
+    reports:
+      actions:
+      - append
+reference_assets:
+- assets/upstream/ReportEngine/prompts/prompts.py
+- assets/upstream/ReportEngine/ir/schema.py
+- assets/upstream/ReportEngine/report_template/企业品牌声誉分析报告模板.md
+- assets/upstream/ReportEngine/report_template/市场竞争格局舆情分析报告模板.md
+- assets/upstream/ReportEngine/report_template/日常或定期舆情监测报告模板.md
+- assets/upstream/ReportEngine/report_template/特定政策或行业动态舆情分析报告模板.md
+- assets/upstream/ReportEngine/report_template/社会公共热点事件分析报告模板.md
+- assets/upstream/ReportEngine/report_template/突发事件与危机公关舆情报告模板.md

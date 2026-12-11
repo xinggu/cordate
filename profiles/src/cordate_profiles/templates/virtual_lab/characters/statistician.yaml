@@ -1,0 +1,22 @@
+name: Statistician
+prompt: prompts/native_statistician.md
+required_assets:
+- assets/prompt_fragments.json
+instruction_assets:
+- assets/native/participant.md
+tools:
+- state.describe
+- state.get
+- state.query
+- state.append
+- state.set_status
+permissions:
+  retrievals: {read: true, write: true}
+  sources: {read: true, write: true}
+  turn_tasks: {read: true, write: true}
+  turns: {read: true, write: true}
+permission_limits: characters/permission-limits.json
+task_completion:
+  status_in:
+  - done
+  - cancelled

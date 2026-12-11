@@ -1,0 +1,59 @@
+prompt: prompts/native_coordinator.md
+required_assets:
+- project.yaml
+- assets/research.json
+instruction_assets:
+- assets/native/state-protocol.md
+tools:
+- workspace.list
+- workspace.read
+- workspace.write
+- state.describe
+- state.get
+- state.query
+- state.append
+- state.set_status
+- state.invalidate
+- state.replace
+permissions:
+  goal: {read: true, write: true}
+  campaign:
+    read: true
+    write: true
+  checks:
+    read: true
+  facts:
+    read: true
+    write: true
+  filings:
+    read: true
+    write: true
+  notes:
+    read: true
+    write: true
+  proof_tasks:
+    read: true
+    write: true
+  proofs:
+    read: true
+  proposals:
+    read: true
+    write: true
+  review_feedback:
+    read: true
+    write: true
+  review_tasks:
+    read: true
+    write: true
+  user_messages:
+    read: true
+  search_runs:
+    read: true
+    write: true
+  exploration_tasks:
+    read: true
+    write: true
+permission_limits: characters/permission-limits.json
+placement: master_only
+project_concurrency_limit: 1
+model_policy: reviewer_models

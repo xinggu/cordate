@@ -1,0 +1,35 @@
+kind: list
+show_in_web: false
+domain_fields:
+  outcome:
+    type: string
+    description: 实际完成的处置，不表示未写入的修改已成功。
+    required: true
+    enum:
+    - marked_for_review
+    - revoked
+    - no_dependents
+  reason:
+    type: string
+    description: 检查范围、查询依据、结论及剩余限制；空依赖结果也要给出检查依据。
+    required: true
+    minLength: 1
+  affected_refs:
+    type: array
+    description: 已检查的受影响事实，包括没有显式图边的前提引用。
+    required: true
+    items: record_ref
+  result_refs:
+    type: array
+    description: 已确认处置的事实或后续修复候选；先提交实际操作再记录。
+    items: record_ref
+  source_ref:
+    type: record_ref
+    description: 被复查的变化来源；保留历史引用。
+    required: true
+  task_ref:
+    type: record_ref
+    description: 对应的复查任务。
+    required: true
+    reference_where:
+      material: recheck_tasks

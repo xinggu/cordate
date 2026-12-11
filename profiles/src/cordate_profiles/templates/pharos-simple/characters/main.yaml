@@ -1,0 +1,93 @@
+name: 研究协调员
+prompt: prompts/native_main.md
+tools:
+- workspace.list
+- workspace.read
+- workspace.write
+- state.describe
+- state.get
+- state.query
+- state.append
+- state.set_status
+- state.replace
+- state.invalidate
+- custom.read_asset
+- search_arxiv_theorems
+- state.propose
+required_tools:
+- state.describe
+- state.get
+- state.query
+required_assets:
+- project.yaml
+- assets/project/OPERATOR.md
+instruction_assets:
+- assets/adapter/native-state.md
+- assets/adapter/strategy-methods.md
+reference_assets:
+- assets/upstream/pharos/agents/contracts/main_agent.md
+- assets/upstream/pharos/agents/skills/main/math/assessing-genuine-mathematical-progress/SKILL.md
+- assets/upstream/pharos/agents/skills/main/math/determining-when-to-abandon-a-proof-strategy/SKILL.md
+- assets/upstream/pharos/agents/skills/main/math/evaluating-all-proof-strategies-and-allocating-workers/SKILL.md
+- assets/upstream/pharos/agents/skills/main/math/prior-work/SKILL.md
+- assets/upstream/pharos/agents/skills/main/math/route-plans/SKILL.md
+- assets/upstream/pharos/agents/skills/main/operation/allocate-workers/SKILL.md
+- assets/upstream/pharos/agents/skills/main/operation/checkpoint/SKILL.md
+- assets/upstream/pharos/agents/skills/main/operation/human-interaction/SKILL.md
+placement: master_only
+project_concurrency_limit: 1
+permissions:
+  conjectures: {read: true, write: true}
+  conjecture_tasks: {read: true, write: true}
+  goal: {read: true, write: true}
+  assignments:
+    read: true
+    write: true
+  computations:
+    read: true
+  facts:
+    read: true
+  global_memory:
+    read: true
+    write: true
+  glossary:
+    read: true
+    propose: true
+  helper_results:
+    read: true
+  helper_tasks:
+    read: true
+    write: true
+  local_memory:
+    read: true
+    write: true
+  project_status:
+    read: true
+    write: true
+  recheck_reports:
+    read: true
+  recheck_tasks:
+    read: true
+    write: true
+  review_feedback:
+    read: true
+  route_board:
+    read: true
+    write: true
+  sources:
+    read: true
+    write: true
+  user_messages:
+    read: true
+  worker_reports:
+    read: true
+  expert_guidance:
+    read: true
+    write: true
+  checkpoints:
+    read: true
+    write: true
+permission_limits: characters/permission-limits.json
+execution:
+  session:
+    action: resume

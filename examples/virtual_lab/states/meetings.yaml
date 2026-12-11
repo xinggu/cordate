@@ -1,0 +1,27 @@
+kind: list
+domain_fields:
+  meeting_id:
+    type: string
+    required: true
+    description: assets/lab.json 的议程标识。
+  definition:
+    type: object
+    required: true
+    description: 本次会议的议程、角色顺序、规则、轮数和准许背景快照；由协调者从配置建立。
+  run_key:
+    type: string
+    required: true
+    description: 独立会议副本或汇总会议的唯一人工语义标识；状态记录仍使用框架 ID。
+  source_summary_refs:
+    type: array
+    required: true
+    description: 本次会议准许使用的前置最终总结；独立重复不读取彼此讨论。
+    items: record_ref
+initial_status: pending
+status_values:
+- pending
+- done
+- cancelled
+status_requirements:
+  done:
+    evidence_refs: true

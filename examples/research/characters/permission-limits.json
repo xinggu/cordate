@@ -1,0 +1,208 @@
+{
+  "coordinator": {
+    "read": {
+      "tasks": {},
+      "discussion": {},
+      "facts": {},
+      "user_messages": {},
+      "goal": {},
+      "proposals": {
+        "fields": [
+          "id",
+          "record_state",
+          "status",
+          "domain.action",
+          "domain.target_material",
+          "domain.target_ref",
+          "domain.requested_status"
+        ]
+      }
+    },
+    "write": {
+      "tasks": {
+        "actions": [
+          "append"
+        ]
+      },
+      "discussion": {
+        "actions": [
+          "start_topic",
+          "reply",
+          "edit_own",
+          "manage_topics"
+        ]
+      },
+      "goal": {
+        "actions": [
+          "set_status"
+        ],
+        "transitions": [
+          {
+            "from": [
+              "研究与核验"
+            ],
+            "to": "拆题规划"
+          },
+          {
+            "from": [
+              "拆题规划",
+              "全项目验收"
+            ],
+            "to": "研究与核验"
+          },
+          {
+            "from": [
+              "研究与核验"
+            ],
+            "to": "全项目验收"
+          }
+        ]
+      }
+    }
+  },
+  "researcher": {
+    "read": {
+      "conjectures": {},
+      "facts": {
+        "allow_export": true
+      },
+      "discussion": {
+        "allow_export": true
+      },
+      "tasks": {},
+      "user_messages": {},
+      "working_notes": {},
+      "proposals": {
+        "records": "own_authored"
+      },
+      "review_feedback": {}
+    },
+    "write": {
+      "conjectures": {
+        "actions": [
+          "append"
+        ]
+      },
+      "discussion": {
+        "actions": [
+          "start_topic",
+          "reply",
+          "edit_own"
+        ]
+      },
+      "proposals": {
+        "actions": [
+          "append",
+          "set_status"
+        ],
+        "records": "own_authored",
+        "statuses": [
+          "withdrawn"
+        ]
+      },
+      "working_notes": {
+        "actions": [
+          "append",
+          "replace",
+          "invalidate"
+        ]
+      }
+    }
+  },
+  "reviewer": {
+    "read": {
+      "conjectures": {},
+      "facts": {
+        "allow_export": true
+      },
+      "proposals": {
+        "records": "bound_record"
+      },
+      "review_feedback": {},
+      "discussion": {
+        "allow_export": true
+      },
+      "tasks": {},
+      "user_messages": {},
+      "working_notes": {},
+      "goal": {}
+    },
+    "write": {
+      "conjectures": {
+        "actions": [
+          "set_status",
+          "replace",
+          "invalidate"
+        ],
+        "statuses": [
+          "confirmed",
+          "refuted"
+        ]
+      },
+      "facts": {
+        "actions": [
+          "append",
+          "replace",
+          "invalidate"
+        ]
+      },
+      "proposals": {
+        "actions": [
+          "set_status"
+        ],
+        "records": "bound_record",
+        "statuses": [
+          "accepted",
+          "rejected",
+          "needs_revision"
+        ]
+      },
+      "review_feedback": {
+        "actions": [
+          "append"
+        ]
+      },
+      "discussion": {
+        "actions": [
+          "reply"
+        ]
+      },
+      "tasks": {
+        "actions": [
+          "append",
+          "set_status"
+        ],
+        "statuses": [
+          "in_progress",
+          "done"
+        ]
+      },
+      "working_notes": {
+        "actions": [
+          "append",
+          "replace",
+          "invalidate"
+        ]
+      },
+      "goal": {
+        "actions": [
+          "set_status"
+        ],
+        "transitions": [
+          {
+            "from": [
+              "全项目验收"
+            ],
+            "to": "研究与核验"
+          },
+          {
+            "from": [
+              "全项目验收"
+            ],
+            "to": "complete"
+          }
+        ]
+      }
+    }
+  }
+}

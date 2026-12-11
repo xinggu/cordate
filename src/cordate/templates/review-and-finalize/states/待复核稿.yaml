@@ -1,0 +1,5 @@
+kind: list
+status_values: [pending, accepted, revise]
+initial_status: pending
+domain_fields:
+  正文: {type: string, required: true, description: 送审稿全文及必要的来源和说明。}

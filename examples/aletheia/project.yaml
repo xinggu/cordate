@@ -1,0 +1,4 @@
+id: aletheia-reference
+problem: |2
+
+      Let $C$ be a positive integer. For $X$ a finite set of real numbers, denote with $A(X,C)$ the set of real numbers obtained by taking integer linear combinations of elements of X, with coefficients bounded by $C$. Find an upper bound, which is polynomial in $|X|$, for the number of intervals of the form $[2^n,2^{n+1})$, with $n$ nonnegative integer, that intersect an element of $A(X,C)$. If possible find an asymptotically sharp upper bound.

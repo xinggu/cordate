@@ -1,0 +1,18 @@
+name: 独立数学核查
+kind: list
+domain_fields:
+  verdict:
+    type: string
+    required: true
+    enum: [correct, minor_fixes, critically_flawed]
+    description: 通过、可局部修复、或需要从头生成。
+  findings:
+    type: string
+    required: true
+    minLength: 1
+    description: 逐项核对证明、定义、关键引理、引用版本和范围。标出缺陷的位置、影响及修订要点。
+  candidate_ref:
+    type: record_ref
+    required: true
+    reference_where: {material: candidates, record_state: active, status: pending}
+    description: 本次核查所绑定的候选版本。

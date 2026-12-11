@@ -1,0 +1,56 @@
+name: 编剧
+tools:
+- state.describe
+- state.get
+- state.query
+- state.append
+- state.board
+- state.set_status
+- shared.read
+- shared.write
+- custom.read_asset
+required_assets:
+- project.yaml
+instruction_assets:
+- assets/methods/writer.md
+task_completion:
+  status_in:
+  - done
+  - blocked
+permissions:
+  read:
+    tasks:
+      records: bound_record
+    shared_files: {}
+    discussion: {}
+    assets_log: {}
+    cuts: {}
+    delivery: {}
+    plans: {}
+  write:
+    discussion:
+      actions:
+      - reply_assigned
+      - edit_own
+    shared_files:
+      actions:
+      - append
+      - replace
+    tasks:
+      actions:
+      - set_status
+      records: bound_record
+    assets_log:
+      actions:
+      - append
+    plans:
+      actions:
+      - append
+reference_assets:
+- assets/upstream/agents/screenwriter.py
+- assets/upstream/agents/script_enhancer.py
+- assets/upstream/agents/script_planner.py
+- assets/upstream/agents/novel_compressor.py
+- assets/upstream/agents/event_extractor.py
+- assets/upstream/agents/scene_extractor.py
+- assets/upstream/agents/global_information_planner.py

@@ -1,0 +1,303 @@
+{
+  "coordinator": {
+    "read": {
+      "meetings": {},
+      "turn_tasks": {},
+      "turns": {},
+      "summaries": {},
+      "sources": {},
+      "lab_status": {},
+      "user_messages": {},
+      "retrievals": {},
+      "goal": {}
+    },
+    "write": {
+      "meetings": {
+        "actions": [
+          "append",
+          "set_status"
+        ]
+      },
+      "turn_tasks": {
+        "actions": [
+          "append",
+          "set_status"
+        ]
+      },
+      "summaries": {
+        "actions": [
+          "append"
+        ]
+      },
+      "lab_status": {
+        "actions": [
+          "append"
+        ]
+      },
+      "goal": {
+        "actions": [
+          "set_status"
+        ],
+        "transitions": [
+          {
+            "from": [
+              "会议与修订"
+            ],
+            "to": "议程准备"
+          },
+          {
+            "from": [
+              "议程准备",
+              "会议验收"
+            ],
+            "to": "会议与修订"
+          },
+          {
+            "from": [
+              "会议与修订"
+            ],
+            "to": "会议验收"
+          },
+          {
+            "from": [
+              "会议验收"
+            ],
+            "to": "complete"
+          }
+        ]
+      }
+    }
+  },
+  "principal_investigator": {
+    "read": {
+      "turn_tasks": {
+        "records": "bound_record",
+        "fields": [
+          "id",
+          "record_type",
+          "record_state",
+          "status",
+          "domain.run_key",
+          "domain.turn_index",
+          "domain.role",
+          "domain.stage",
+          "domain.instruction",
+          "domain.agenda",
+          "domain.questions",
+          "domain.rules",
+          "domain.context",
+          "domain.pubmed_allowed"
+        ]
+      },
+      "turns": {
+        "records": "own_authored"
+      },
+      "sources": {
+        "records": "own_authored"
+      },
+      "retrievals": {
+        "records": "own_authored"
+      }
+    },
+    "write": {
+      "turns": {
+        "actions": [
+          "append"
+        ]
+      },
+      "sources": {
+        "actions": [
+          "append"
+        ]
+      },
+      "turn_tasks": {
+        "records": "bound_record",
+        "actions": [
+          "set_status"
+        ],
+        "statuses": [
+          "done"
+        ]
+      },
+      "retrievals": {
+        "actions": [
+          "append"
+        ]
+      }
+    }
+  },
+  "scientific_critic": {
+    "read": {
+      "turn_tasks": {
+        "records": "bound_record",
+        "fields": [
+          "id",
+          "record_type",
+          "record_state",
+          "status",
+          "domain.run_key",
+          "domain.turn_index",
+          "domain.role",
+          "domain.stage",
+          "domain.instruction",
+          "domain.agenda",
+          "domain.questions",
+          "domain.rules",
+          "domain.context",
+          "domain.pubmed_allowed"
+        ]
+      },
+      "turns": {
+        "records": "own_authored"
+      },
+      "sources": {
+        "records": "own_authored"
+      },
+      "retrievals": {
+        "records": "own_authored"
+      }
+    },
+    "write": {
+      "turns": {
+        "actions": [
+          "append"
+        ]
+      },
+      "sources": {
+        "actions": [
+          "append"
+        ]
+      },
+      "turn_tasks": {
+        "records": "bound_record",
+        "actions": [
+          "set_status"
+        ],
+        "statuses": [
+          "done"
+        ]
+      },
+      "retrievals": {
+        "actions": [
+          "append"
+        ]
+      }
+    }
+  },
+  "signal_scientist": {
+    "read": {
+      "turn_tasks": {
+        "records": "bound_record",
+        "fields": [
+          "id",
+          "record_type",
+          "record_state",
+          "status",
+          "domain.run_key",
+          "domain.turn_index",
+          "domain.role",
+          "domain.stage",
+          "domain.instruction",
+          "domain.agenda",
+          "domain.questions",
+          "domain.rules",
+          "domain.context",
+          "domain.pubmed_allowed"
+        ]
+      },
+      "turns": {
+        "records": "own_authored"
+      },
+      "sources": {
+        "records": "own_authored"
+      },
+      "retrievals": {
+        "records": "own_authored"
+      }
+    },
+    "write": {
+      "turns": {
+        "actions": [
+          "append"
+        ]
+      },
+      "sources": {
+        "actions": [
+          "append"
+        ]
+      },
+      "turn_tasks": {
+        "records": "bound_record",
+        "actions": [
+          "set_status"
+        ],
+        "statuses": [
+          "done"
+        ]
+      },
+      "retrievals": {
+        "actions": [
+          "append"
+        ]
+      }
+    }
+  },
+  "statistician": {
+    "read": {
+      "turn_tasks": {
+        "records": "bound_record",
+        "fields": [
+          "id",
+          "record_type",
+          "record_state",
+          "status",
+          "domain.run_key",
+          "domain.turn_index",
+          "domain.role",
+          "domain.stage",
+          "domain.instruction",
+          "domain.agenda",
+          "domain.questions",
+          "domain.rules",
+          "domain.context",
+          "domain.pubmed_allowed"
+        ]
+      },
+      "turns": {
+        "records": "own_authored"
+      },
+      "sources": {
+        "records": "own_authored"
+      },
+      "retrievals": {
+        "records": "own_authored"
+      }
+    },
+    "write": {
+      "turns": {
+        "actions": [
+          "append"
+        ]
+      },
+      "sources": {
+        "actions": [
+          "append"
+        ]
+      },
+      "turn_tasks": {
+        "records": "bound_record",
+        "actions": [
+          "set_status"
+        ],
+        "statuses": [
+          "done"
+        ]
+      },
+      "retrievals": {
+        "actions": [
+          "append"
+        ]
+      }
+    }
+  }
+}

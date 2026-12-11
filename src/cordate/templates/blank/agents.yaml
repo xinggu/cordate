@@ -1,0 +1,6 @@
+name: 单研究者
+deployment:
+  instance_groups:
+    researcher:
+      character: researcher
+      count: 1

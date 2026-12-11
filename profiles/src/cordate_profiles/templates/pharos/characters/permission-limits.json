@@ -1,0 +1,269 @@
+{
+  "helper": {
+    "read": {
+      "facts": {},
+      "global_memory": {},
+      "helper_tasks": {
+        "records": "bound_record"
+      },
+      "helper_results": {
+        "records": "own_authored"
+      },
+      "glossary": {},
+      "sources": {},
+      "computations": {},
+      "expert_guidance": {},
+      "checkpoints": {},
+      "route_board": {},
+      "worker_reports": {}
+    },
+    "write": {
+      "helper_results": {
+        "actions": [
+          "append"
+        ]
+      },
+      "helper_tasks": {
+        "actions": [
+          "set_status"
+        ],
+        "records": "bound_record"
+      }
+    }
+  },
+  "main": {
+    "read": {
+      "facts": {},
+      "global_memory": {},
+      "assignments": {},
+      "project_status": {},
+      "user_messages": {},
+      "local_memory": {},
+      "review_feedback": {},
+      "route_board": {},
+      "worker_reports": {},
+      "helper_tasks": {},
+      "helper_results": {},
+      "glossary": {},
+      "sources": {},
+      "recheck_tasks": {},
+      "recheck_reports": {},
+      "computations": {},
+      "expert_guidance": {},
+      "checkpoints": {},
+      "goal": {}
+    },
+    "write": {
+      "global_memory": {
+        "actions": [
+          "append",
+          "set_status"
+        ]
+      },
+      "assignments": {
+        "actions": [
+          "append"
+        ]
+      },
+      "project_status": {
+        "actions": [
+          "append"
+        ]
+      },
+      "local_memory": {
+        "actions": [
+          "append",
+          "replace",
+          "invalidate"
+        ]
+      },
+      "route_board": {
+        "actions": [
+          "append"
+        ]
+      },
+      "helper_tasks": {
+        "actions": [
+          "append"
+        ]
+      },
+      "sources": {
+        "actions": [
+          "append"
+        ]
+      },
+      "recheck_tasks": {
+        "actions": [
+          "append"
+        ]
+      },
+      "expert_guidance": {
+        "actions": [
+          "append"
+        ]
+      },
+      "checkpoints": {
+        "actions": [
+          "append"
+        ]
+      },
+      "goal": {
+        "actions": [
+          "set_status"
+        ],
+        "transitions": [
+          {
+            "from": [
+              "多路探索与核验",
+              "路线复盘"
+            ],
+            "to": "路线规划"
+          },
+          {
+            "from": [
+              "路线规划",
+              "路线复盘",
+              "全项目验收"
+            ],
+            "to": "多路探索与核验"
+          },
+          {
+            "from": [
+              "多路探索与核验",
+              "全项目验收"
+            ],
+            "to": "路线复盘"
+          },
+          {
+            "from": [
+              "路线复盘"
+            ],
+            "to": "全项目验收"
+          },
+          {
+            "from": [
+              "全项目验收"
+            ],
+            "to": "complete"
+          }
+        ]
+      }
+    },
+    "propose": {
+      "glossary": {}
+    }
+  },
+  "verifier": {
+    "read": {
+      "facts": {},
+      "review_feedback": {
+        "records": "own_authored"
+      },
+      "glossary": {},
+      "sources": {},
+      "recheck_tasks": {
+        "records": "bound_record"
+      },
+      "recheck_reports": {},
+      "expert_guidance": {}
+    },
+    "write": {
+      "facts": {
+        "actions": [
+          "set_status",
+          "replace",
+          "invalidate"
+        ]
+      },
+      "review_feedback": {
+        "actions": [
+          "append"
+        ]
+      },
+      "glossary": {
+        "actions": [
+          "append",
+          "set_status",
+          "replace",
+          "invalidate"
+        ]
+      },
+      "sources": {
+        "actions": [
+          "append"
+        ]
+      },
+      "recheck_tasks": {
+        "actions": [
+          "set_status"
+        ],
+        "records": "bound_record"
+      },
+      "recheck_reports": {
+        "actions": [
+          "append"
+        ]
+      }
+    }
+  },
+  "worker": {
+    "read": {
+      "facts": {},
+      "global_memory": {},
+      "assignments": {},
+      "project_status": {},
+      "local_memory": {},
+      "review_feedback": {},
+      "worker_reports": {
+        "records": "own_authored"
+      },
+      "glossary": {},
+      "sources": {},
+      "recheck_tasks": {},
+      "recheck_reports": {},
+      "computations": {},
+      "expert_guidance": {}
+    },
+    "write": {
+      "global_memory": {
+        "actions": [
+          "append",
+          "set_status"
+        ],
+        "records": "own_authored"
+      },
+      "local_memory": {
+        "actions": [
+          "append",
+          "replace",
+          "invalidate"
+        ]
+      },
+      "worker_reports": {
+        "actions": [
+          "start_topic",
+          "reply"
+        ]
+      },
+      "sources": {
+        "actions": [
+          "append"
+        ]
+      },
+      "recheck_tasks": {
+        "actions": [
+          "append"
+        ]
+      },
+      "computations": {
+        "actions": [
+          "append"
+        ]
+      }
+    },
+    "propose": {
+      "glossary": {},
+      "facts": {}
+    }
+  }
+}

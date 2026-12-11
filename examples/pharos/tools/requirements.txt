@@ -1,0 +1,2 @@
+# Only the optional theorem-search tool needs this dependency.
+httpx>=0.27,<1

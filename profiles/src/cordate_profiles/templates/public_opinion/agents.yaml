@@ -1,0 +1,65 @@
+name: 舆情分析
+project:
+  completion:
+    goal: goal
+    material: delivery
+    where:
+      status: accepted
+      record_state: active
+    writer_roles:
+    - lead
+executors:
+  codex:
+    kind: codex
+    options:
+      protocol: app_server
+deployment:
+  node_id: team-node
+  defaults:
+    executor: codex
+    model: gpt-6.2-sol
+  instance_groups:
+    lead:
+      character: lead
+      count: 1
+    news:
+      character: news
+      max_concurrent: 1
+    media:
+      character: media
+      max_concurrent: 1
+    insight:
+      character: insight
+      max_concurrent: 1
+    reporter:
+      character: reporter
+      max_concurrent: 1
+triggers:
+  news:
+    material: tasks
+    where:
+      status: pending
+      domain.stage: news
+    roles:
+      news: 1
+  media:
+    material: tasks
+    where:
+      status: pending
+      domain.stage: media
+    roles:
+      media: 1
+  insight:
+    material: tasks
+    where:
+      status: pending
+      domain.stage: insight
+    roles:
+      insight: 1
+  reporter:
+    material: tasks
+    where:
+      status: pending
+      domain.stage: reporter
+    roles:
+      reporter: 1

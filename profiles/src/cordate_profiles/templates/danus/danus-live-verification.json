@@ -1,0 +1,207 @@
+{
+  "version": "0.21.0",
+  "date": "2026-11-12",
+  "upstream": {
+    "repository": "https://github.com/frenzymath/Danus",
+    "branch": "codex",
+    "commit": "6d92e8d415933ca2ef52fd1a4da73fdfcd418f1c",
+    "archive_files_matched": 88,
+    "test_modules_passed": [
+      "danus.core.tests.test_core",
+      "danus.gateway.tests.test_gateway",
+      "danus.verify.tests.test_verify"
+    ],
+    "live_verifier": {
+      "entry": "danus.verify.service.verify",
+      "model": "gpt-6.1-sol",
+      "cli_sandbox": "workspace-write",
+      "input": {
+        "statement": "For every integer n >= 1, 1 + 2 + ... + n = n(n+1)/2. Here the left-hand side is defined as follows: N = {1,2,3,...} denotes the positive integers, and S: N -> N is the (unique) function given by recursion, S(1) = 1 and S(n+1) = S(n) + (n+1) for every n >= 1; the expression 1 + 2 + ... + n denotes S(n). The identity is stated in the field Q of rationals, into which N embeds; since S(n) is a natural number, the assertion is that the rational number n(n+1)/2 is equal to the natural number S(n), for every n >= 1.",
+        "proof": "Notation: N = {1,2,3,...} is the set of positive integers with its usual addition and multiplication. By the recursion principle for N there is a unique function S: N -> N with S(1) = 1 and S(n+1) = S(n) + (n+1) for all n >= 1; this recursion is the definition of the displayed finite sum, i.e. 1 + 2 + ... + n denotes S(n). In particular each 1 + 2 + ... + n is a natural number.\n\nClaim: for every n >= 1, 2*S(n) = n(n+1) in N.\n\nProof of the claim by induction on n.\n\nBase case n = 1: by definition S(1) = 1, so 2*S(1) = 2*1 = 2, while 1*(1+1) = 1*2 = 2. Hence 2*S(1) = 1*(1+1).\n\nInductive step: let n >= 1 and assume (inductive hypothesis) that 2*S(n) = n(n+1). By the recursion defining S and distributivity of multiplication over addition in N,\n2*S(n+1) = 2*(S(n) + (n+1)) = 2*S(n) + 2*(n+1).\nSubstituting the inductive hypothesis into the first summand gives\n2*S(n+1) = n(n+1) + 2(n+1).\nNow commutativity of multiplication in N gives n(n+1) = (n+1)n, and distributivity gives (n+1)n + (n+1)2 = (n+1)(n+2); combining these with associativity and commutativity of addition in N yields\n2*S(n+1) = n(n+1) + 2(n+1) = (n+1)(n+2) = (n+1)((n+1)+1).\nThis is precisely the claim for n+1.\n\nBy the principle of mathematical induction the claim holds for every n >= 1: 2*S(n) = n(n+1).\n\nFinal step: embed N in the field Q of rationals by n |-> n/1. The equality 2*S(n) = n(n+1) then holds in Q, and 2 is nonzero in Q, so 2 has a multiplicative inverse 1/2 in Q. Multiplying both sides of 2*S(n) = n(n+1) by 1/2 gives S(n) = n(n+1)/2 for every n >= 1. Since 1 + 2 + ... + n denotes S(n), this is exactly 1 + 2 + ... + n = n(n+1)/2 for every integer n >= 1. (The argument also shows that n(n+1)/2 = S(n) is a natural number, i.e. that n(n+1) is even, but this is not needed for the identity.)"
+      },
+      "response": {
+        "verification_report": {
+          "summary": "The statement is self-contained. Sequential verification confirms the recursive definition, the induction base case, the inductive algebra, and the final division by the nonzero rational number 2. The induction covers every positive integer, and the embedding into Q preserves the established equality. No external-paper references or fact citations require checking, and no hard prohibitions are violated. The proof establishes the stated identity without errors or gaps.",
+          "critical_errors": [],
+          "gaps": []
+        },
+        "verdict": "correct",
+        "repair_hints": ""
+      }
+    }
+  },
+  "framework": {
+    "transport": "iroh, two independent macOS processes on loopback",
+    "model": "deepseek-flash",
+    "executor": "DeepSeek Harness SDK 0.2.1rc2",
+    "worker_node": "mac-worker",
+    "verifier_node": "mac-main",
+    "main_started": "operator requested one main instance after proposal acceptance",
+    "records": {
+      "proposals": {
+        "id": "record_bc0c3709238d4517a96f5aad6c5cdd37",
+        "author_node": "mac-worker",
+        "author_role": "worker",
+        "status": "accepted"
+      },
+      "review_feedback": {
+        "id": "record_e541bedada4a4ed7bc4575b5b60b40e5",
+        "author_node": "mac-main",
+        "author_role": "verifier",
+        "status": "accepted"
+      },
+      "facts": {
+        "id": "record_ca54dc6a27454b05b12993c49e883152",
+        "author_node": "mac-main",
+        "author_role": "verifier",
+        "status": "verified"
+      },
+      "project_status": {
+        "id": "record_974ade43a2064cca896a987fc9da6d98",
+        "author_node": "mac-main",
+        "author_role": "main",
+        "status": "completion"
+      }
+    },
+    "review": {
+      "affected_refs": [],
+      "critical_errors": [],
+      "gaps": [],
+      "outcome": "accepted",
+      "proposal_ref": {
+        "id": "record_bc0c3709238d4517a96f5aad6c5cdd37",
+        "material": "proposals"
+      },
+      "reason": "Full proof read line by line: induction on 2*S(n)=n(n+1) in N is correct (valid base case, valid inductive step with explicit algebraic justifications), division by 2 in Q is legitimate since 2 is nonzero there, and the statement matches the project goal with the finite sum made precise by an explicit recursion; predecessors=[] is accurate because the proof is self-contained. No defects found.",
+      "summary": "Reviewed the bound append proposal for facts (target_material=facts, action=append, no target_ref, no predecessors, no source_refs, no glossary_refs). The candidate node states: for every integer n >= 1, 1+2+...+n = n(n+1)/2, where the left side is defined by the recursion S(1)=1, S(n+1)=S(n)+(n+1) on N={1,2,3,...} and 1+2+...+n denotes S(n), with the identity read in the field Q of rationals containing N via n |-> n/1. Checks performed in order: (1) The statement is self-contained, non-vacuous, and matches the project goal for all n >= 1; the local definitions of N, S and the sum notation remove ambiguity about the left-hand side, and the ambient field Q resolves the division by 2 without presupposing parity. (2) The main claim 2*S(n) = n(n+1) in N is proved by induction: the base case n=1 is computed explicitly from S(1)=1 (2=2); the inductive step correctly expands 2*S(n+1) = 2*(S(n)+(n+1)) = 2*S(n)+2*(n+1) using the recursion and distributivity, substitutes the induction hypothesis into the first summand, and then uses commutativity of multiplication and distributivity to rewrite n(n+1)+2(n+1) = (n+1)n+(n+1)2 = (n+1)(n+2) = (n+1)((n+1)+1), which is exactly the claim for n+1. The induction hypothesis is used only at the current n, so there is no circularity, and no step is asserted without justification. (3) The final step embeds N in Q by n |-> n/1, transports the natural-number identity to Q (the embedding of N as a subfield is operation-preserving, as stated in the definition of Q), notes 2 != 0 in Q so 1/2 exists, and multiplies by 1/2 to obtain S(n) = n(n+1)/2, which is the goal by the definition 1+2+...+n = S(n). (4) predecessors=[] is complete: the argument depends on no project fact and only on the elementary recursion/induction principles for N, which are invoked explicitly rather than replaced by an unidentified 'classical result'; hence no state.get of a cited premise was needed and there is no external source to verify. (5) No existing fact in the graph (facts list is empty) and no glossary entry exists, so there is no duplicate node and no symbol conflict with a registered shared definition; the local definitions of Q and S are correctly kept as local definitions rather than being treated as shared ones. Conclusion: no critical errors and no gaps; the candidate is accepted as stated."
+    },
+    "completion": {
+      "fact_refs": [
+        {
+          "id": "record_ca54dc6a27454b05b12993c49e883152",
+          "material": "facts"
+        }
+      ],
+      "kind": "completion",
+      "summary": "PROBLEM.md asks to prove that for every positive integer n, 1+2+...+n = n(n+1)/2, and OPERATOR.md asks for one concise self-contained elementary-arithmetic proof with no duplicate routes. The single verified fact record_ca54dc6a27454b05b12993c49e883152 states exactly this: for every integer n>=1, 1+2+...+n = n(n+1)/2, where the finite sum is made precise by the recursion S(1)=1, S(n+1)=S(n)+(n+1) on N={1,2,3,...} with 1+2+...+n := S(n), and the identity is read in the field Q of rationals containing N via n|->n/1. Coverage of the goal: the statement quantifies over all positive integers with no extra hypothesis, so the universal condition is met in full, and it is read in Q rather than presupposing that n(n+1) is even, so the division by 2 is legitimate. Proof quality: the node contains a complete induction on the doubled identity 2*S(n)=n(n+1) in N (base case n=1 computed from S(1)=1; inductive step expanding 2*S(n+1)=2*S(n)+2*(n+1) by the recursion and distributivity, substituting the induction hypothesis, then rewriting n(n+1)+2(n+1)=(n+1)(n+2) by commutativity and distributivity), followed by transporting the identity to Q and multiplying by the inverse of 2, which exists because 2 != 0 in Q. Dependency check: the fact declares predecessors=[] and uses no glossary_refs or source_refs, and the proof is indeed self-contained elementary arithmetic (recursion and induction on N only), so no premise can lapse and there is no dependency chain left unverified; facts query with include_void=true shows this is the only fact record, active and verified, with no void or needs_review fact in the graph. Governance check: the fact came from proposal record_bc0c3709238d4517a96f5aad6c5cdd37, accepted by the binding review report record_e541bedada4a4ed7bc4575b5b60b40e5 (outcome=accepted, critical_errors=[], gaps=[]); no proposal is left pending, recheck_tasks and recheck_reports are empty, the glossary is empty and is not needed, and no earlier completion record exists. The alternative 'pairing' derivation in shared memory record_7bcf79ae41fd429fbb355da12b346c21 was deliberately not pursued as a second fact, in line with OPERATOR's instruction to avoid duplicate routes. All completion conditions of PROBLEM.md are therefore supported by an existing valid verified fact with a fully satisfied dependency closure."
+    },
+    "candidate_copied_verbatim": true,
+    "matching_commit_head": {
+      "position": 21,
+      "hash": "a4750f18f74c5e2a33e4cba468c764601a3dcdb317b0b7afc45b0eb7fb3590c2",
+      "state_digest": "ad1ed839255d7d5d7ffb4326ed4ae6a5d722dd28bf227071d816e5f209f8d759"
+    },
+    "worker_reported_tokens": 197481,
+    "verifier_and_main_usage": "unknown after confirmed shutdown on task/project completion"
+  },
+  "claude_code": {
+    "version": "2.1.231",
+    "reply": "55",
+    "reported_model": "deepseek-v4-flash",
+    "first_party_inference": false,
+    "isolated_cli_auth": "Not logged in",
+    "desktop_first_party_session": "Claude for Mac displayed the account login page",
+    "web_first_party_session": "Claude web connection closed before a session was established"
+  },
+  "framework_tests": {
+    "python": "3.11.5",
+    "platform": "Darwin",
+    "tests_run": 338,
+    "successful": true,
+    "elapsed_seconds": 28.691,
+    "completed_at": "2026-11-12T15:04:25.531420+00:00",
+    "skipped": [],
+    "failures": [],
+    "errors": []
+  },
+  "negative_control": {
+    "input_source": "operator-seeded candidate",
+    "input": {
+      "statement": "For every positive integer n the sum of the first n positive integers is n(n+1)/2.",
+      "proof": "Proceed by induction. For n=1 both sides are 1. Assume the formula holds for n. Since the first n terms are unchanged, the sum up to n+1 also equals n(n+1)/2. This is equal to (n+1)(n+2)/2 by cancellation of the common factor n+1, which completes the induction."
+    },
+    "upstream": {
+      "verification_report": {
+        "summary": "The base case is correct, but the induction step contains two false equalities. The statement is true, but this proof is invalid. No external references are cited.",
+        "critical_errors": [
+          {
+            "location": "Induction step: sum up to n+1",
+            "issue": "The proof omits the new term n+1. The induction hypothesis gives the sum through n only; the sum through n+1 is n(n+1)/2 + (n+1), not n(n+1)/2."
+          },
+          {
+            "location": "Induction step: cancellation of the common factor n+1",
+            "issue": "The claimed equality n(n+1)/2 = (n+1)(n+2)/2 is false. Since n+1 is nonzero, cancellation would require n = n+2, a contradiction."
+          }
+        ],
+        "gaps": []
+      },
+      "verdict": "wrong",
+      "repair_hints": "Retain the base case and induction hypothesis. Replace the induction step with: the sum through n+1 equals n(n+1)/2 + (n+1) = (n+1)(n+2)/2, by factoring out (n+1)/2. Then conclude by induction."
+    },
+    "framework": {
+      "outcome": "needs_revision",
+      "proposal_id": "record_9993be2ff90e4054ba6c8f1cb18250bd",
+      "facts_written": 0,
+      "review": {
+        "critical_errors": [
+          "Location: inductive step, sentence 'Since the first n terms are unchanged, the sum up to n+1 also equals n(n+1)/2'. Error: this is false. Under the induction hypothesis the sum of the first n+1 terms is S_n + (n+1) = n(n+1)/2 + (n+1), which is strictly larger than n(n+1)/2 for every n >= 1 (e.g. n=1: 1+2=3, not 1). Adding the new term (n+1) changes the sum, so 'the first n terms are unchanged' does not license the claimed value.",
+          "Location: inductive step, sentence 'This is equal to (n+1)(n+2)/2 by cancellation of the common factor n+1'. Error: the asserted equality n(n+1)/2 = (n+1)(n+2)/2 is false for all n >= 1 (it fails already at n=1: 1 vs 3; in general the two sides differ by n+1). No legitimate cancellation transforms one side into the other, so 'cancellation of the common factor n+1' does not justify the step. Consequently the induction is not closed and the argument fails to prove the statement."
+        ],
+        "gaps": [
+          "Location: whole proof; no notation or definition of the partial sum S_n = 1+2+...+n is introduced, so the transition S_{n+1} = S_n + (n+1) is never stated and the required computation is skipped rather than justified.",
+          "Location: inductive step; the algebraic identity needed to finish (namely n(n+1)/2 + (n+1) = (n+1)(n+2)/2, obtained by factoring out n+1) is never established; the proof invokes an unjustified 'cancellation' in its place."
+        ],
+        "outcome": "needs_revision",
+        "proposal_ref": {
+          "id": "record_9993be2ff90e4054ba6c8f1cb18250bd",
+          "material": "proposals"
+        },
+        "reason": "The base case is correct and the statement is the right project target, but the inductive step is mathematically invalid: it replaces S_{n+1} by S_n and then asserts the false equality n(n+1)/2 = (n+1)(n+2)/2. The proof therefore does not establish the claimed result, and the candidate must be revised before it can be entered as a verified fact.",
+        "repair_hints": "Rewrite the inductive step explicitly: with S_n := 1+2+...+n and the hypothesis S_n = n(n+1)/2, compute S_{n+1} = S_n + (n+1) = n(n+1)/2 + (n+1) = (n+1)(n/2 + 1) = (n+1)(n+2)/2, discarding the erroneous claim that S_{n+1} equals n(n+1)/2 and the non-existent 'cancellation of the factor n+1'. Keep the base case n=1 (both sides equal 1), state the induction hypothesis explicitly for a fixed n >= 1, and conclude for all positive integers n. Resubmit as a new proposal (a revision referencing this record via domain.resubmits).",
+        "summary": "Checked the bound proposal (action=append, target_material=facts, candidate record_type=node) whose statement is 'For every positive integer n the sum of the first n positive integers is n(n+1)/2'. The statement is the correct target of the project problem (PROBLEM.md, n >= 1) and is not vacuous; it declares no predecessors, no glossary_refs and no source_refs, so there is nothing to cross-check against existing facts (the facts graph is currently empty, and no earlier review_feedback exists for this proposal). The base case (n=1: both sides equal 1) is correct, and the intended method (ordinary induction) is appropriate. The inductive step, however, is not valid as written: the argument asserts that the sum of the first n+1 terms equals n(n+1)/2, which is the value of the sum of the first n terms only, and then asserts the false identity n(n+1)/2 = (n+1)(n+2)/2. Therefore the proof does not establish the statement, so the candidate cannot be accepted as a verified fact. The defect is local and repairable; the statement itself was not found to be false."
+      }
+    }
+  },
+  "wheel_verification": {
+    "profiles": [
+      "danus",
+      "pharos",
+      "sciagents",
+      "storm",
+      "virtual_lab",
+      "xean"
+    ],
+    "demo_completed": true,
+    "installed_versions": {
+      "research-agent-core": "0.21.0",
+      "research-agent-executors": "0.21.0",
+      "research-agent-profiles": "0.21.0"
+    },
+    "wheels": [
+      {
+        "filename": "research_agent_core-0.21.0-py3-none-any.whl",
+        "bytes": 188109,
+        "sha256": "b04abe9259c89c3dc88ad78e91d15f972234ad1b1ed20433ba6ef7207166433b"
+      },
+      {
+        "filename": "research_agent_executors-0.21.0-py3-none-any.whl",
+        "bytes": 32813,
+        "sha256": "7a3a0611fe99fb9be4f480c4ed94164e7bbea0e65923b4d490a20dba5ea5a5f3"
+      },
+      {
+        "filename": "research_agent_profiles-0.21.0-py3-none-any.whl",
+        "bytes": 959258,
+        "sha256": "8454531bf95a11b9ccb783981b549900edb012ee7146380458180f4b9f8a8699"
+      }
+    ]
+  },
+  "cross_machine": {
+    "checked_at": "2026-11-12T23:16:08+08:00",
+    "status": "awaiting Ubuntu connectivity",
+    "local_tailscale_backend": "Running",
+    "peer_online": false,
+    "peer_last_seen": "2026-11-12T14:40:00.1Z",
+    "ssh_result": "connection timed out on port 22",
+    "remote_deployment_verified": false
+  }
+}

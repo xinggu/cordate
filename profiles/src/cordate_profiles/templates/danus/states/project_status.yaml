@@ -1,0 +1,24 @@
+kind: list
+show_in_web: false
+domain_fields:
+  summary:
+    type: string
+    description: 事实怎样覆盖研究目标的解释。
+    required: true
+  fact_refs:
+    type: array
+    description: 支持全部项目完成标准的有效事实引用。
+    required: true
+    items: record_ref
+    minItems: 1
+    reference_where:
+      material: facts
+      record_type: node
+      record_state: active
+      status: verified
+  kind:
+    type: string
+    description: 只有main可发布completion。
+    required: true
+    enum:
+    - completion

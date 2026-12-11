@@ -1,0 +1,224 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>智能体配置库 · Cordate 科研工作台</title><link rel="icon" href="/static/cordate-icon.png">
+<link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/home.css"><link rel="stylesheet" href="/static/agent-studio.css">
+<script defer src="/static/client.js"></script><script defer src="/static/folders.js"></script><script defer src="/static/execution-picker.js"></script><script defer src="/static/agent-studio.js"></script><script defer src="/static/library-page.js"></script></head>
+<body class="home-screen"><svg class="icon-sprite" aria-hidden="true" width="0" height="0"><symbol id="i-layers" viewBox="0 0 24 24"><path d="m3 7 9-5 9 5-9 5zM3 12l9 5 9-5M3 17l9 5 9-5"/></symbol><symbol id="i-config" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="18" r="2" fill="currentColor"/></symbol></svg><header class="home-header"><div><a class="home-brand-link" href="/"><img src="/static/cordate-icon.png" width="28" height="28" alt="">Cordate 科研工作台</a><span aria-hidden="true"> / </span><span>智能体配置库</span></div><a class="return-home" href="/#agents">返回创建智能体</a></header>
+<main class="home-main library-main"><h1 id="studio-page-title">智能体配置库</h1><div id="notice" class="notice hidden" role="status"></div>
+<form class="panel library-login" id="library-login" hidden><h2>连接智能体配置库</h2><label for="library-token">操作员凭证</label><input type="password" id="library-token" autocomplete="off" required><button class="primary">连接</button><p id="library-help" class="muted"></p></form>
+<section aria-label="智能体配置工作区">
+
+  <div id="agent-studio" hidden>
+    <nav class="studio-tabs" aria-label="智能体配置"><button type="button" id="studio-create">创建配置</button><button type="button" id="studio-edit">编辑配置</button><button type="button" id="studio-library">配置库 <span id="studio-library-count"></span></button></nav>
+    <div id="studio-saved" role="status" hidden></div>
+    <div id="studio-library-list" hidden></div>
+    <div id="studio-start" hidden>
+      <section aria-labelledby="studio-start-title">
+        <h2 id="studio-start-title">选择起点</h2>
+        <div id="studio-start-choices" class="studio-start-choices">
+          <button type="button" class="studio-start-choice studio-start-blank" id="studio-from-scratch"><strong>从空白创建</strong><span>先写角色名称和工作职责。</span></button>
+        </div>
+        <label id="studio-start-more-label">其他现成方案<select id="studio-start-more"></select></label>
+      </section>
+      <p id="studio-start-feedback" role="status" tabindex="-1"></p>
+      <section id="studio-start-preview" class="panel studio-start-preview" aria-labelledby="studio-start-name" hidden>
+        <header class="studio-start-head">
+          <h2 id="studio-start-name" tabindex="-1"></h2>
+          <button type="button" class="primary" id="studio-start-edit">以此方案编辑副本</button>
+        </header>
+        <div id="studio-start-plan"></div>
+        <details class="studio-start-copy" id="studio-start-copy">
+          <summary>按原样另存</summary>
+          <form id="studio-start-save">
+            <label>副本名称<input id="studio-start-save-name" maxlength="120" required></label>
+            <button class="quiet" type="submit">保存副本</button>
+          </form>
+        </details>
+      </section>
+      <section id="studio-start-saved" class="panel studio-start-preview" aria-label="已保存的智能体" hidden></section>
+    </div>
+    <form id="studio-edit-picker" class="panel studio-editor" hidden>
+      <label>选择要编辑的智能体<select id="studio-edit-base" required></select></label>
+      <button class="primary" type="submit">加载配置</button>
+    </form>
+    <form id="studio-form">
+      <div class="studio-toolbar">
+        <nav class="studio-workspace-views" aria-label="方案配置">
+          <button type="button" id="studio-view-objects" aria-controls="studio-workbench"><strong>角色与材料</strong><small id="studio-objects-count"></small></button>
+          <button type="button" id="studio-view-collaboration" aria-controls="studio-collaboration"><strong>任务交接</strong><small id="studio-collaboration-count"></small></button>
+          <button type="button" id="studio-flows" aria-controls="studio-flow-page"><strong>流程编排</strong><small id="studio-flows-count"></small></button>
+        </nav>
+        <div class="studio-save-actions"><span id="studio-draft" role="status"></span><button class="quiet" type="button" id="studio-open-yaml">用 YAML 编辑</button><button class="primary" type="submit" id="studio-save">保存配置</button><button class="quiet" type="submit" id="studio-save-copy" hidden>另存为新配置</button></div></div>
+      <p id="studio-feedback" role="status" tabindex="-1"></p>
+      <section id="studio-flow-page" class="panel studio-editor" aria-label="Flow 工作流程编辑器" hidden></section>
+      <div id="studio-workbench" class="studio-workbench">
+        <aside class="panel studio-outline" aria-label="角色与材料">
+          <label class="studio-outline-select">选择角色或材料<select id="studio-object-select"></select></label>
+          <section><header><h2>角色</h2><button type="button" class="quiet" id="studio-add-role">添加角色</button></header><div id="studio-role-list"></div><button type="button" class="guide-action studio-role-template" id="studio-role-template">从模板添加</button></section>
+          <section><header><h2>材料</h2></header><div class="studio-material-actions"><button type="button" class="quiet" id="studio-add-material">添加材料</button><button type="button" class="quiet" id="studio-add-folder">添加文件夹</button></div><div id="studio-material-list"></div></section>
+          <div class="studio-goal-entry"><button type="button" class="outline-item" id="studio-project-goal">项目目标</button></div>
+        </aside>
+        <article id="studio-editor" class="panel studio-editor" aria-label="当前编辑对象"></article>
+      </div>
+      <section id="studio-collaboration" class="panel studio-collaboration" aria-label="任务交接" hidden>
+          <div class="studio-collab-row">
+            <div><h2>任务交接</h2><p id="studio-handoff-summary"></p></div>
+            <button type="button" class="quiet" id="studio-add-handoff" aria-controls="studio-handoff-dialog">添加交接</button>
+          </div>
+          <ul id="studio-handoff-list" class="studio-collab-rules" hidden></ul>
+          <section id="studio-acceptance" class="studio-acceptance" aria-label="验收与结项" hidden></section>
+          <details class="studio-collab-mail">
+            <summary>本机私信</summary>
+            <div class="studio-collab-row"><p id="studio-message-summary"></p><button type="button" class="quiet" id="studio-open-messages" aria-haspopup="dialog" aria-controls="studio-messages-dialog">设置收发</button></div>
+          </details>
+      </section>
+      <details class="studio-global"><summary>高级设置</summary>
+        <label id="studio-base-label" hidden>更换起点<select id="studio-base" aria-label="更换起点"></select></label><div id="studio-options"></div>
+      </details>
+    </form>
+  </div>
+  <dialog id="studio-handoff-dialog" class="studio-dialog" aria-modal="true" aria-labelledby="studio-handoff-title"><form id="studio-handoff-form">
+    <header><h2 id="studio-handoff-title">添加任务交接</h2><button type="button" class="quiet" id="studio-handoff-close">取消</button></header>
+    <div class="studio-handoff-fields">
+      <label>材料<select id="studio-handoff-material" required></select></label>
+      <label>什么时候交接<select id="studio-handoff-condition" required></select></label>
+    </div>
+    <button type="button" id="studio-handoff-new-material" class="guide-action">新建交接材料</button>
+    <label id="studio-handoff-proposer-label" hidden>允许哪个角色提交提案<select id="studio-handoff-proposer"></select></label>
+    <fieldset class="studio-handoff-recipients">
+      <legend>承办角色</legend>
+      <div class="studio-handoff-recipient">
+        <label>角色<select id="studio-handoff-role" required></select></label>
+        <label>每项份数<input id="studio-handoff-count" type="number" min="1" step="1" value="1" required></label>
+      </div>
+      <div id="studio-handoff-partners"></div>
+      <button type="button" class="quiet" id="studio-handoff-add-role">再加一个角色</button>
+    </fieldset>
+    <label class="studio-handoff-toggle" id="studio-handoff-only-label"><input id="studio-handoff-only" type="checkbox"> 所选角色只在有任务时启动</label>
+    <label id="studio-handoff-result-label">承办者交付什么<select id="studio-handoff-result" aria-describedby="studio-handoff-result-help"></select></label>
+    <p id="studio-handoff-result-help" class="studio-hint" hidden></p>
+    <fieldset class="studio-handoff-wait" id="studio-handoff-wait">
+      <legend>提交者什么时候继续</legend>
+      <label id="studio-handoff-wait-target-label" hidden>等待位置<select id="studio-handoff-wait-target"></select></label>
+      <label>等待方式<select id="studio-handoff-wait-mode"></select></label>
+      <p id="studio-handoff-completion-note" class="studio-hint" hidden></p>
+      <div id="studio-handoff-wait-details" hidden>
+        <div class="studio-handoff-fields">
+          <label id="studio-handoff-author-label">谁提交并等待<select id="studio-handoff-author"></select></label>
+          <label id="studio-handoff-wait-step-label" hidden>在已有流程哪一步等待<select id="studio-handoff-wait-step"></select></label>
+          <label id="studio-handoff-final-label" hidden><span id="studio-handoff-final-title">通过后保存成果并结束课题（选填）</span><input id="studio-handoff-final" maxlength="80" placeholder="输入成果材料名，例如定稿"></label>
+        </div>
+        <div id="studio-handoff-author-access" class="studio-handoff-author-access" hidden><p class="studio-hint"></p><button type="button" class="guide-action">查看提交者的写入权限</button></div>
+        <div id="studio-handoff-wait-roles"></div>
+        <div class="studio-handoff-fields" id="studio-handoff-wait-outcomes"></div>
+      </div>
+    </fieldset>
+    <div class="studio-handoff-discussion">
+      <label>任务讨论
+        <select id="studio-handoff-discussion" aria-describedby="studio-handoff-discussion-help">
+          <option value="">关闭</option>
+          <option value="thread">启用讨论</option>
+          <option value="wake">启用讨论，点名消息可唤醒</option>
+        </select>
+      </label>
+      <p id="studio-handoff-discussion-help" class="studio-hint"></p>
+      <details id="studio-handoff-discussion-example" class="studio-handoff-discussion-example" hidden>
+        <summary>查看追问与答复示例</summary>
+        <p>审核员向提交者发问，然后结束当前轮。</p>
+        <code>task.discuss({text: "请确认这段摘录的来源版本。", notify: "requester", wait: true})</code>
+        <p>答复时使用收到的追问序号。示例中的序号是 12。</p>
+        <code>task.discuss({text: "请按标注日期的第二版复核。", reply_to: 12})</code>
+      </details>
+      <label id="studio-handoff-discussion-grant" class="studio-handoff-toggle" hidden>
+        <input type="checkbox" id="studio-handoff-discussion-tools"><span>允许所选承办者使用任务讨论</span>
+      </label>
+    </div>
+    <p id="studio-handoff-guidance" class="studio-hint" hidden></p>
+    <dl id="studio-handoff-preview" class="guide-preview studio-handoff-summary" aria-label="交接预览" aria-live="polite"></dl>
+    <section class="studio-handoff-effects" aria-labelledby="studio-handoff-effects-title">
+      <h3 id="studio-handoff-effects-title">保存后的权限与启动方式</h3>
+      <dl id="studio-handoff-effects" class="studio-handoff-summary" aria-live="polite"></dl>
+      <p id="studio-handoff-conflict" class="studio-handoff-conflict" role="status" hidden>这些正式结论可能改写同一条来源记录。首份结论保存后，另一份可能因记录版本变化被拒。要保留各方结论，请在同一条交接内安排多个正式答复名额，或使用独立的交付材料。</p>
+      <div id="studio-handoff-review" class="studio-handoff-review" hidden>
+        <h4>审查已有结论权限</h4>
+        <p class="studio-hint">这条交接当前无需这些结论写入权限。请核对用途，再勾选要随本次保存撤回的权限。</p>
+        <ul id="studio-handoff-revocations"></ul>
+      </div>
+    </section>
+    <p id="studio-handoff-feedback" role="status"></p>
+    <footer>
+      <div class="studio-handoff-actions">
+        <button type="button" class="quiet" id="studio-handoff-remove" hidden>移除交接</button>
+        <button type="button" class="quiet" id="studio-handoff-advanced" hidden>应用并打开详细条件</button>
+      </div>
+      <button type="submit" class="primary" id="studio-handoff-submit">添加交接</button>
+    </footer>
+  </form></dialog>
+  <dialog id="studio-messages-dialog" class="studio-dialog studio-messages-dialog" aria-modal="true" aria-labelledby="studio-messages-title">
+    <header><h2 id="studio-messages-title">本机私信</h2><button type="button" class="quiet" id="studio-messages-close">完成</button></header>
+    <div id="studio-messages-body"></div>
+  </dialog>
+  <dialog id="studio-yaml-dialog" class="studio-dialog studio-yaml-dialog" aria-modal="true" aria-labelledby="studio-yaml-title"><form id="studio-yaml-form">
+    <header><h2 id="studio-yaml-title">YAML 配置</h2><button type="button" class="quiet" id="studio-yaml-close">返回表单</button></header>
+    <label>在方案库中的名称<input id="studio-yaml-name" maxlength="120" required></label>
+    <div class="studio-yaml-file-row">
+      <label>配置文件<select id="studio-yaml-file"></select></label>
+      <button type="button" class="quiet" id="studio-yaml-discard-file" hidden>移除此新文件</button>
+    </div>
+    <details id="studio-yaml-add" class="studio-yaml-add">
+      <summary>添加原生文件</summary>
+      <div class="studio-yaml-new">
+        <label>文件类型<select id="studio-yaml-kind"><option value="states">材料 · states</option><option value="characters">角色 · characters</option><option value="flows">流程 · flows</option><option value="prompts">职责提示词 · prompts</option></select></label>
+        <label>文件名<input id="studio-yaml-filename" maxlength="100" placeholder="例如 reviewer"></label>
+        <button type="button" class="quiet" id="studio-yaml-new-file">添加文件</button>
+      </div>
+    </details>
+    <label>配置内容<textarea id="studio-yaml-content" spellcheck="false" rows="18"></textarea></label>
+    <p class="studio-hint" id="studio-yaml-permission-note" hidden>表单中改动的权限已显示在此草稿，保存时将一起校验。</p>
+    <p id="studio-yaml-feedback" role="status" tabindex="-1"></p>
+    <div id="studio-yaml-leave" class="studio-yaml-leave" hidden>
+      <p role="status">这份 YAML 还有未保存的改动。</p>
+      <div><button type="button" class="quiet" id="studio-yaml-continue">继续编辑</button>
+      <button type="button" class="quiet" id="studio-yaml-discard">放弃改动并返回</button></div>
+    </div>
+    <footer><button type="button" class="quiet" id="studio-yaml-download" hidden>下载已保存的原生配置 ZIP</button><button type="submit" class="primary" id="studio-yaml-submit">校验并保存</button></footer>
+  </form></dialog>
+  <dialog id="flow-library-dialog" class="studio-dialog" aria-labelledby="flow-library-title">
+    <header><h2 id="flow-library-title">从公共库复制 Flow</h2><button type="button" class="quiet" id="flow-library-close">关闭</button></header>
+    <label>库中的流程<select id="flow-library-select"></select></label>
+    <div id="flow-library-preview"></div><p id="flow-library-feedback" role="status"></p>
+    <footer><button type="button" class="primary" id="flow-library-copy" disabled>复制到当前配置</button></footer>
+  </dialog>
+  <dialog id="starter-dialog" class="studio-dialog starter-dialog" aria-labelledby="starter-title">
+    <header><h2 id="starter-title">添加角色</h2><button id="starter-close" type="button" class="quiet">关闭</button></header>
+    <div class="starter-filters"><label>搜索角色<input id="starter-search" type="search" placeholder="名称、任务或关键词"></label>
+    <label>分类<select id="starter-category" aria-label="角色分类"></select></label></div>
+    <div class="starter-panes"><div id="starter-list" aria-label="角色模板"></div>
+    <section aria-label="模板正文"><h3 id="starter-name"></h3><pre id="starter-text"></pre></section></div>
+    <p id="starter-feedback" role="status"></p>
+    <footer><button type="button" class="quiet" id="starter-blank">新建空白角色</button><button type="button" class="primary" id="starter-use" disabled>添加此角色</button></footer>
+  </dialog>
+  <dialog id="studio-material-dialog" class="studio-dialog" aria-labelledby="material-dialog-title"><form id="material-dialog-form">
+    <header><h2 id="material-dialog-title">添加材料</h2><button type="button" class="quiet" id="material-dialog-close">关闭</button></header>
+    <div id="material-choices"></div>
+    <fieldset><legend id="new-material-legend">新建材料</legend><label><span id="new-material-name-title">材料名称</span><input id="new-material-name" maxlength="120" placeholder="例如：实验记录" required></label>
+    <label id="new-material-kind-label">材料类型<select id="new-material-kind"><option value="list">列表</option><option value="graph">图谱</option><option value="message_board">留言板</option><option value="other">其他</option></select></label>
+    <label id="new-material-disclosure-label" class="material-choice" hidden><input type="checkbox" id="new-material-disclosure" checked> 向提交者显示可填写字段</label>
+    <label id="new-file-location-label" hidden><span id="new-file-location-title">存放位置</span><select id="new-file-location"></select></label></fieldset>
+    <p id="material-dialog-feedback" role="status"></p><footer><button type="submit" class="primary" id="material-dialog-submit">新建材料</button></footer>
+  </form></dialog>
+  <dialog id="studio-goal-dialog" class="studio-dialog studio-goal-dialog" aria-labelledby="studio-goal-title">
+    <header><h2 id="studio-goal-title">项目目标</h2><button type="button" class="quiet" id="studio-goal-close" autofocus>关闭</button></header>
+    <p>系统跟踪课题的目标状态，每轮提示词会自动说明。</p>
+    <p class="muted">只有需要按阶段安排不同角色时，才需要自定义阶段。</p>
+    <footer><button type="button" class="quiet" id="studio-goal-customize">自定义阶段</button></footer>
+  </dialog>
+  <dialog id="studio-permission-dialog" class="studio-dialog" aria-labelledby="permission-dialog-title">
+    <header><h2 id="permission-dialog-title">材料权限</h2><button type="button" class="quiet" id="permission-close">完成</button></header>
+    <p id="permission-role" class="muted"></p><div id="permission-controls"></div>
+  </dialog>
+  <dialog id="studio-name-dialog" class="studio-dialog" aria-labelledby="studio-name-title"><form id="studio-name-form">
+    <header><h2 id="studio-name-title">保存智能体配置</h2></header><label>智能体配置名称<input id="studio-name" maxlength="120" required placeholder="例如：实验记录与复核"></label>
+    <p id="studio-save-feedback" role="status" tabindex="-1"></p><footer><button type="button" id="studio-name-cancel" class="quiet">返回编辑</button><button id="studio-confirm-save" class="primary">确认保存</button></footer>
+  </form></dialog>
+  <dialog id="studio-use-dialog" aria-labelledby="studio-use-title"><form id="studio-use-form"><h2 id="studio-use-title">用智能体配置创建课题</h2><p id="studio-use-profile"></p><div id="studio-use-runtime" class="scheme-runtime"></div><label>课题名称<input id="studio-task-name" maxlength="160" required></label><label>研究题目<textarea id="studio-task-problem" rows="5" required></textarea></label><p class="muted">进入课题后，在运行设置中选择执行端和模型。</p><p id="studio-use-feedback" role="status"></p><div class="studio-actions"><button type="button" class="quiet" id="studio-use-close">关闭</button><button class="primary" id="studio-use-submit">创建课题</button></div></form></dialog>
+</section>
+</main></body></html>

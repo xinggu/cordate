@@ -1,0 +1,29 @@
+name: 项目研究进度
+kind: list
+domain_fields:
+  topic:
+    type: string
+    required: true
+    description: 本项目固定主题。
+    minLength: 1
+  description:
+    type: string
+    required: true
+    description: 研究目标与完成要求。
+    minLength: 1
+initial_status: running
+status_values:
+- running
+- blocked
+- no_evidence
+- completed
+status_requirements:
+  completed:
+    evidence_refs: true
+    evidence_where:
+      material: articles
+      record_state: active
+  no_evidence:
+    reason: true
+  blocked:
+    reason: true

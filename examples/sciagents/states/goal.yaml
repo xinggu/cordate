@@ -1,0 +1,48 @@
+name: 项目目标阶段
+kind: project_goal
+domain_fields: {}
+initial_status: 路径释义
+status_values:
+- 路径释义
+- 假说与扩展
+- 评议与建议
+- 报告归档
+- complete
+phase_roles:
+  路径释义:
+  - coordinator
+  - ontologist
+  假说与扩展:
+  - coordinator
+  - scientist
+  - expander
+  评议与建议:
+  - coordinator
+  - critic
+  - modeling
+  - experimental
+  报告归档:
+  - coordinator
+status_transitions:
+- from:
+  - 假说与扩展
+  - 评议与建议
+  to: 路径释义
+- from:
+  - 路径释义
+  - 评议与建议
+  - 报告归档
+  to: 假说与扩展
+- from:
+  - 假说与扩展
+  - 报告归档
+  to: 评议与建议
+- from:
+  - 评议与建议
+  to: 报告归档
+- from:
+  - 报告归档
+  to: complete
+status_requirements:
+  complete:
+    evidence_refs: true

@@ -1,0 +1,17 @@
+name: 科学流程完成信号
+kind: list
+domain_fields:
+  outcome:
+    type: string
+    required: true
+    description: 只表示提案流程完成，不表示科学验证成功。
+    enum:
+    - protocol_complete
+  report_ref:
+    type: record_ref
+    required: true
+    description: 已经正式提交的待验证报告。
+    reference_where:
+      material: research_reports
+      record_state: active
+      status: proposed

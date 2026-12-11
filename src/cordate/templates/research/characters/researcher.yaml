@@ -1,0 +1,26 @@
+name: 研究者
+required_assets:
+- project.yaml
+instruction_assets:
+- assets/rules/research-rules.md
+reference_assets:
+- assets/examples/state-examples.md
+- assets/rules/writing-rules.md
+execution:
+  flow: research_cycle
+permissions:
+  conjectures: {read: true, write: true}
+  discussion: {read: true, write: true}
+  facts: {read: true}
+  proposals: {read: true, write: true}
+  review_feedback: {read: true}
+  tasks: {read: true}
+  user_messages: {read: true}
+  working_notes: {read: true, write: true}
+permission_limits: characters/permission-limits.json
+task_completion:
+  material: tasks
+  status_in:
+  - done
+  writer_roles:
+  - reviewer

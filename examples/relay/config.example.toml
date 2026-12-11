@@ -1,0 +1,11 @@
+# 配合你自行安装的版本兼容 iroh-relay 服务使用。
+# 使用真实可达的域名和邮箱；公网 DNS 指向此服务器。
+# 依据：https://docs.iroh.computer/iroh-services/relays/self-hosted
+http_bind_addr = "[::]:80"
+
+[tls]
+https_bind_addr = "[::]:443"
+hostname = "relay.example.org"
+cert_mode = "LetsEncrypt"
+cert_dir = "/var/lib/iroh-relay/certs"
+contact = "admin@example.org"

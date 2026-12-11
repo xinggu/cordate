@@ -1,0 +1,18 @@
+[
+  {
+    "url": "https://example.invalid/storm-demo/monte-carlo",
+    "title": "Synthetic teaching document: Monte Carlo integration",
+    "description": "Synthetic example material, not an external publication. Replace before research.",
+    "snippets": [
+      "Synthetic teaching example, not a publication: Monte Carlo integration estimates integrals by random sampling. Independent samples permit a standard error estimate under the usual finite-variance assumptions."
+    ]
+  },
+  {
+    "url": "https://example.invalid/storm-demo/quasi-monte-carlo",
+    "title": "Synthetic teaching document: Quasi-Monte Carlo integration",
+    "description": "Synthetic example material, not an external publication. Replace before research.",
+    "snippets": [
+      "Synthetic teaching example, not a publication: Quasi-Monte Carlo integration uses low-discrepancy points rather than independent random samples. Error behavior depends on the integrand, dimension, and sampling construction."
+    ]
+  }
+]

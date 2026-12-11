@@ -1,0 +1,37 @@
+name: 猜想反驳员
+required_assets:
+- project.yaml
+tools:
+- state.describe
+- state.query
+- state.get
+- state.append
+- state.set_status
+- custom.polynomial_probe
+- state.propose
+permissions:
+  read:
+    conjectures: {}
+    facts: {}
+    glossary: {}
+    computations: {}
+    conjecture_tasks:
+      records: bound_record
+    sources: {}
+  write:
+    conjectures:
+      actions:
+      - reply_assigned
+    conjecture_tasks:
+      actions:
+      - set_status
+      records: bound_record
+    computations:
+      actions:
+      - append
+  propose:
+    facts: {}
+task_completion:
+  status_in:
+  - done
+  - blocked

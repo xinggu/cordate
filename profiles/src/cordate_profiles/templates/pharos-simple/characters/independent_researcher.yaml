@@ -1,0 +1,27 @@
+name: 独立研究员
+required_assets:
+- project.yaml
+tools:
+- state.describe
+- state.query
+- state.get
+- state.append
+- custom.polynomial_probe
+permissions:
+  read:
+    conjectures: {}
+    facts: {}
+    glossary: {}
+    computations: {}
+    conjecture_tasks: {}
+  write:
+    conjectures:
+      actions:
+      - start_topic
+      - reply
+    conjecture_tasks:
+      actions:
+      - append
+    computations:
+      actions:
+      - append

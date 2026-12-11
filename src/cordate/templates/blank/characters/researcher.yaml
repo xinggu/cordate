@@ -1,0 +1,10 @@
+name: 研究者
+required_assets:
+- project.yaml
+permissions:
+  read:
+    notes: {}
+  write:
+    notes:
+      actions:
+      - append

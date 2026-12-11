@@ -1,0 +1,12 @@
+name: 直接答复
+kind: list
+domain_fields:
+  answer:
+    type: string
+    required: true
+    minLength: 1
+    description: 用户只要求问答时给出的完整答复。
+  refs:
+    type: array
+    description: 答复实际使用的项目资料或成果。
+    items: record_ref

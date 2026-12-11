@@ -1,0 +1,57 @@
+name: 分镜与画面
+tools:
+- state.describe
+- state.get
+- state.query
+- state.append
+- state.board
+- state.set_status
+- shared.read
+- shared.write
+- draw_frame
+- request_shot
+- collect_shot
+- custom.read_asset
+- generate_frame
+- select_frame
+required_assets:
+- project.yaml
+instruction_assets:
+- assets/methods/artist.md
+task_completion:
+  status_in:
+  - done
+  - blocked
+permissions:
+  read:
+    tasks:
+      records: bound_record
+    shared_files: {}
+    discussion: {}
+    assets_log: {}
+    cuts: {}
+    delivery: {}
+    plans: {}
+  write:
+    discussion:
+      actions:
+      - reply_assigned
+      - edit_own
+    shared_files:
+      actions:
+      - append
+      - replace
+    tasks:
+      actions:
+      - set_status
+      records: bound_record
+    assets_log:
+      actions:
+      - append
+reference_assets:
+- assets/upstream/agents/storyboard_artist.py
+- assets/upstream/agents/character_extractor.py
+- assets/upstream/agents/character_portraits_generator.py
+- assets/upstream/agents/camera_image_generator.py
+- assets/upstream/agents/reference_image_selector.py
+- assets/upstream/agents/best_image_selector.py

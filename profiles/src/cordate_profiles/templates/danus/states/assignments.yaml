@@ -1,0 +1,14 @@
+kind: list
+show_in_web: false
+domain_fields:
+  task:
+    type: string
+    description: 明确子目标、已有条件和预期输出。
+    required: true
+  assignee:
+    type: string
+    description: workers、*或已知具体实例ID；按最新适用记录指导研究。
+    required: true
+  reason:
+    type: string
+    description: 本次任务选择或调整的科研依据。

@@ -1,0 +1,65 @@
+name: 数学研究员
+prompt: prompts/native_worker.md
+tools:
+- workspace.list
+- workspace.read
+- workspace.write
+- state.describe
+- state.get
+- state.query
+- state.propose
+- state.append
+- state.set_status
+- state.replace
+- state.invalidate
+- custom.read_asset
+- search_arxiv_theorems
+required_tools:
+- state.describe
+- state.get
+- state.query
+required_assets:
+- project.yaml
+- assets/upstream/danus/danus/core/glossary_global.json
+instruction_assets:
+- assets/adapter/native-state.md
+- assets/adapter/research-methods.md
+reference_assets:
+- assets/upstream/danus/agents/contracts/worker.md
+- assets/upstream/danus/agents/skills/worker/construct-counterexamples/SKILL.md
+- assets/upstream/danus/agents/skills/worker/construct-toy-examples/SKILL.md
+- assets/upstream/danus/agents/skills/worker/direct-proving/SKILL.md
+- assets/upstream/danus/agents/skills/worker/identify-key-failures/SKILL.md
+- assets/upstream/danus/agents/skills/worker/obtain-immediate-conclusions/SKILL.md
+- assets/upstream/danus/agents/skills/worker/propose-subgoal-decomposition-plans/SKILL.md
+- assets/upstream/danus/agents/skills/worker/query-memory/SKILL.md
+- assets/upstream/danus/agents/skills/worker/search-math-results/SKILL.md
+- assets/upstream/danus/agents/skills/worker/verify-proof/SKILL.md
+permissions:
+  assignments:
+    read: true
+  facts:
+    read: true
+    propose: true
+  global_memory:
+    read: true
+    write: true
+  glossary:
+    read: true
+    propose: true
+  local_memory:
+    read: true
+    write: true
+  project_status:
+    read: true
+  recheck_reports:
+    read: true
+  recheck_tasks:
+    read: true
+    write: true
+  review_feedback:
+    read: true
+  sources:
+    read: true
+    write: true
+permission_limits: characters/permission-limits.json

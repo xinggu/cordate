@@ -1,0 +1,48 @@
+name: 七字段原始研究假说
+kind: list
+domain_fields:
+  hypothesis:
+    type: string
+    required: true
+    description: 明确研究假说和问题。
+    minLength: 1
+  outcome:
+    type: string
+    required: true
+    description: 预期结果及其可测量含义；预测不能写成测量。
+    minLength: 1
+  evidence_status:
+    type: string
+    required: true
+    description: 原始假说未被现实实验验证。
+    enum:
+    - unverified
+  mechanisms:
+    type: string
+    required: true
+    description: 跨尺度的化学、生物或物理机制及条件。
+    minLength: 1
+  design_principles:
+    type: string
+    required: true
+    description: 设计原则正文；原文若是列表，保留各条内容为文本。
+    minLength: 1
+  unexpected_properties:
+    type: string
+    required: true
+    description: 预期意外性质与理由。
+    minLength: 1
+  comparison:
+    type: string
+    required: true
+    description: 与已知材料、方法或概念的可核验比较。
+    minLength: 1
+  novelty:
+    type: string
+    required: true
+    description: 待验证的新颖性论述，不等于已经完成文献检索。
+    minLength: 1
+  task_ref:
+    type: record_ref
+    required: true
+    description: scientist当前绑定任务。

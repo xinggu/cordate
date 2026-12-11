@@ -1,0 +1,51 @@
+name: 集成与测试
+tools:
+- state.describe
+- state.get
+- state.query
+- state.append
+- state.board
+- state.set_status
+- shared.read
+- shared.write
+- build_test
+- git_version
+- custom.read_asset
+required_assets:
+- project.yaml
+instruction_assets:
+- assets/methods/integrator.md
+task_completion:
+  status_in:
+  - done
+  - blocked
+permissions:
+  read:
+    tasks:
+      records: bound_record
+    shared_files: {}
+    discussion: {}
+    deliverables: {}
+    checks: {}
+    delivery: {}
+  write:
+    discussion:
+      actions:
+      - reply_assigned
+      - edit_own
+    shared_files:
+      actions:
+      - append
+      - replace
+    tasks:
+      actions:
+      - set_status
+      records: bound_record
+    checks:
+      actions:
+      - append
+reference_assets:
+- assets/upstream/metagpt/actions/write_test.py
+- assets/upstream/metagpt/actions/debug_error.py
+- assets/upstream/metagpt/actions/run_code.py
+- assets/upstream/metagpt/actions/write_code_review.py

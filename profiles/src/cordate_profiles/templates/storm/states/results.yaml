@@ -1,0 +1,24 @@
+name: 科研步骤的原生结果
+kind: list
+domain_fields:
+  output:
+    type: string
+    required: true
+    description: 该步完整科研输出；不把成功调用当成科学正确性。
+    minLength: 1
+  items:
+    type: array
+    description: 可选的视角、查询词或提纲项；与output一致。
+    items: string
+  stop_interview:
+    type: boolean
+    description: 仅访谈角色可按研究判断请求结束该视角。
+  source_refs:
+    type: array
+    required: true
+    description: 正文实际引用的来源，按该稿编号顺序保存；仅已读取材料可引用。
+    items: record_ref
+  task_ref:
+    type: record_ref
+    required: true
+    description: 当前绑定work_items，避免冒领别人的结果。

@@ -1,0 +1,44 @@
+prompt: prompts/native_explorer.md
+instruction_assets:
+- assets/native/state-protocol.md
+tools:
+- state.describe
+- state.get
+- state.query
+- state.append
+- state.set_status
+- state.invalidate
+- state.replace
+permissions:
+  campaign:
+    read: true
+  checks:
+    read: true
+  facts:
+    read: true
+  filings:
+    read: true
+  notes:
+    read: true
+    write: true
+  proposals:
+    read: true
+    write: true
+  review_feedback:
+    read: true
+  review_tasks:
+    read: true
+  user_messages:
+    read: true
+  search_runs:
+    read: true
+  exploration_tasks:
+    read: true
+    write: true
+permission_limits: characters/permission-limits.json
+placement: master_only
+project_concurrency_limit: 1
+task_completion:
+  status_in:
+  - done
+  - cancelled

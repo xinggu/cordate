@@ -1,0 +1,75 @@
+name: Danus
+project:
+  completion:
+    goal: goal
+    material: project_status
+    where:
+      domain.kind: completion
+      record_state: active
+    writer_roles:
+    - main
+executors:
+  codex:
+    kind: codex
+    options:
+      protocol: app_server
+  pi:
+    kind: pi
+deployment:
+  node_id: research-node
+  instance_groups:
+    main:
+      character: main
+      count: 1
+    workers:
+      character: worker
+      count: 3
+      reasoning_effort: high
+    workers_xhigh:
+      character: worker
+      count: 4
+      reasoning_effort: xhigh
+    verification:
+      character: verifier
+      max_concurrent: null
+    helpers:
+      character: helper
+      max_concurrent: 2
+  defaults:
+    executor: pi
+    model: gpt-6.2-astra
+model_policies:
+  reviewer_models:
+    allowed_model_ids:
+    - gpt-6-sol
+    - gpt-6-astra
+    - gpt-6.1-sol
+    - gpt-6.1-astra
+    - gpt-6.2-astra
+triggers:
+  review_pending_fact_proposals:
+    material: facts
+    where:
+      record_state: proposal
+      status: pending
+    roles:
+      verifier: 1
+  review_pending_definitions:
+    material: glossary
+    where:
+      record_state: proposal
+      status: pending
+    roles:
+      verifier: 1
+  review_dependency_changes:
+    material: recheck_tasks
+    where:
+      status: pending
+    roles:
+      verifier: 1
+  bounded_helper_task:
+    material: helper_tasks
+    where:
+      status: pending
+    roles:
+      helper: 1

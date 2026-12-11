@@ -1,0 +1,4 @@
+kind: list
+disclose_submission_schema: true
+domain_fields:
+  正文: {type: string, required: true, description: 经过复核后保存的最终全文。}

@@ -1,0 +1,46 @@
+name: 四类检查与命题提取记录
+kind: list
+domain_fields:
+  verdict:
+    type: string
+    required: true
+    description: 具体结论；READY 仅表示已构造盲证材料，不能算作数学通过。
+    enum:
+    - PASS
+    - FAIL
+    - INCONCLUSIVE
+    - READY
+    - CORRECT_STATEMENT
+  report:
+    type: string
+    required: true
+    description: 具体依据；区分原证明缺陷与独立证明尚未完成。
+  kind:
+    type: string
+    required: true
+    description: 阶段名称必须与可信 author.role_id 和绑定任务一致；协调者据此检查。
+    enum:
+    - source
+    - correctness
+    - requirements
+    - statement
+    - reconstruction
+  corrected_targets:
+    type: array
+    description: 命题不忠实时给出的完整修正批次；必须重新盲证，不能直接接受。
+    items: string
+  candidate_ref:
+    type: record_ref
+    required: true
+    description: 提案尝试身份，必须与任务一致。
+  note_ref:
+    type: record_ref
+    required: true
+    description: 被检查的原笔记；重构批次中的祖先目标各自有一条检查，必须属于绑定任务的明确目标及支持闭包。
+  task_ref:
+    type: record_ref
+    required: true
+    description: 对应的绑定科研检查任务。
+  proof_task_ref:
+    type: record_ref
+    description: 命题提取或重构比较涉及的盲证任务。

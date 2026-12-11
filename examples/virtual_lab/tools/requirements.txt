@@ -1,0 +1,3 @@
+# Runtime dependency for optional PubMed Central HTTP retrieval.
+# Also provided by the framework executor package.
+httpx>=0.27,<1

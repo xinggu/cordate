@@ -1,0 +1,1 @@
+Only the framework built-in custom.read_asset is declared. Scientific data, graph import, path selection, task ordering and report assembly use native state and model roles. No SciAgents runtime script or extension is loaded. Archived upstream Python is not executed.

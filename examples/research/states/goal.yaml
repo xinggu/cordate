@@ -1,0 +1,36 @@
+name: 项目目标阶段
+kind: project_goal
+domain_fields: {}
+initial_status: 拆题规划
+status_values:
+- 拆题规划
+- 研究与核验
+- 全项目验收
+- complete
+phase_roles:
+  拆题规划:
+  - coordinator
+  研究与核验:
+  - coordinator
+  - researcher
+  - reviewer
+  全项目验收:
+  - coordinator
+  - reviewer
+status_transitions:
+- from:
+  - 研究与核验
+  to: 拆题规划
+- from:
+  - 拆题规划
+  - 全项目验收
+  to: 研究与核验
+- from:
+  - 研究与核验
+  to: 全项目验收
+- from:
+  - 全项目验收
+  to: complete
+status_requirements:
+  complete:
+    evidence_refs: true

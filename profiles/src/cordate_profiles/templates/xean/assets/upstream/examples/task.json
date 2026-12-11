@@ -1,0 +1,4 @@
+{
+  "problem": "For every real x >= 1, prove x squared >= x.",
+  "completionCriteria": "Give a self-contained elementary proof."
+}

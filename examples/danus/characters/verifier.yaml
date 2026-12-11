@@ -1,0 +1,56 @@
+name: 独立核验员
+prompt: prompts/native_verifier.md
+tools:
+- state.describe
+- state.get
+- state.query
+- state.append
+- state.set_status
+- state.replace
+- state.invalidate
+- custom.read_asset
+- search_arxiv_theorems
+required_tools:
+- state.describe
+- state.get
+- state.query
+required_assets:
+- assets/upstream/danus/danus/core/glossary_global.json
+instruction_assets:
+- assets/adapter/native-state.md
+reference_assets:
+- assets/upstream/danus/agents/contracts/verifier.md
+- assets/upstream/danus/agents/skills/verify/check-referenced-statements/SKILL.md
+- assets/upstream/danus/agents/skills/verify/synthesize-verification-report/SKILL.md
+- assets/upstream/danus/agents/skills/verify/verify-sequential-statements/SKILL.md
+permissions:
+  facts:
+    read: true
+    write: true
+  glossary:
+    read: true
+    write: true
+  recheck_reports:
+    read: true
+    write: true
+  recheck_tasks:
+    read: true
+    write: true
+  review_feedback:
+    read: true
+    write: true
+  sources:
+    read: true
+    write: true
+permission_limits: characters/permission-limits.json
+model_policy: reviewer_models
+model: gpt-6.2-astra
+executor: codex
+task_completion:
+  status_in:
+  - verified
+  - accepted
+  - rejected
+  - needs_revision
+  - withdrawn
+  after_round: true

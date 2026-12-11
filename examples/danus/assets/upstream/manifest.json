@@ -1,0 +1,639 @@
+{
+  "repository": "https://github.com/frenzymath/Danus",
+  "branch": "codex",
+  "commit": "6d92e8d415933ca2ef52fd1a4da73fdfcd418f1c",
+  "license": "Apache-2.0",
+  "retrieved_at": "2026-11-11",
+  "files": [
+    {
+      "upstream_path": ".agents/skills/elaboration/SKILL.md",
+      "local_path": "assets/upstream/danus/dot-agents/skills/elaboration/SKILL.md",
+      "sha256": "fb0fe75328f3cd2571a649ccc0183447bd87639401843bef955a0a3648ba6985",
+      "bytes": 14770,
+      "modified": false
+    },
+    {
+      "upstream_path": ".agents/skills/human-summary/SKILL.md",
+      "local_path": "assets/upstream/danus/dot-agents/skills/human-summary/SKILL.md",
+      "sha256": "d31906588e3840eee9757c91564aa8221bd002d62062766fc351f997f6a74b63",
+      "bytes": 6915,
+      "modified": false
+    },
+    {
+      "upstream_path": ".agents/skills/human-summary/examples/README.md",
+      "local_path": "assets/upstream/danus/dot-agents/skills/human-summary/examples/README.md",
+      "sha256": "273e7e231e160507503588fadad425eacc47ce239e0f5b00828c2d1b7a4c6223",
+      "bytes": 1278,
+      "modified": false
+    },
+    {
+      "upstream_path": ".agents/skills/human-summary/examples/odd-sum/PROBLEM.md",
+      "local_path": "assets/upstream/danus/dot-agents/skills/human-summary/examples/odd-sum/PROBLEM.md",
+      "sha256": "33ff11172100c74fdc4fa92ba738f14d03514e221c9b469d9408088209d0d35a",
+      "bytes": 413,
+      "modified": false
+    },
+    {
+      "upstream_path": ".agents/skills/human-summary/examples/odd-sum/fact_graph/facts/fact_odd_recurrence.md",
+      "local_path": "assets/upstream/danus/dot-agents/skills/human-summary/examples/odd-sum/fact_graph/facts/fact_odd_recurrence.md",
+      "sha256": "bb43751ab1c2c0d6ead19ec95c901482c2cb20647780887ddc2a0111f9e3a262",
+      "bytes": 509,
+      "modified": false
+    },
+    {
+      "upstream_path": ".agents/skills/human-summary/examples/odd-sum/fact_graph/facts/fact_odd_sum_main.md",
+      "local_path": "assets/upstream/danus/dot-agents/skills/human-summary/examples/odd-sum/fact_graph/facts/fact_odd_sum_main.md",
+      "sha256": "216a959307320b6af277f77a8b3a216d19e638473c3773044a1f0256c8ee8289",
+      "bytes": 774,
+      "modified": false
+    },
+    {
+      "upstream_path": ".agents/skills/human-summary/examples/odd-sum/fact_graph/facts/fact_square_recurrence.md",
+      "local_path": "assets/upstream/danus/dot-agents/skills/human-summary/examples/odd-sum/fact_graph/facts/fact_square_recurrence.md",
+      "sha256": "8941bf3437fce94d4efa63d234a82cb82c08bc4649f5bc039a91eaeb97e51691",
+      "bytes": 405,
+      "modified": false
+    },
+    {
+      "upstream_path": ".agents/skills/human-summary/examples/report.md",
+      "local_path": "assets/upstream/danus/dot-agents/skills/human-summary/examples/report.md",
+      "sha256": "599faf625b88f1d2dd92aa1fb5b7fa13922b964fc0f799bfe18414966a8fd1cf",
+      "bytes": 1802,
+      "modified": false
+    },
+    {
+      "upstream_path": ".agents/skills/human-summary/package.json",
+      "local_path": "assets/upstream/danus/dot-agents/skills/human-summary/package.json",
+      "sha256": "07d6f9742ef7f66ab47ac64ed6f33fb7c84cad156264eda904b9731bbd9419b0",
+      "bytes": 82,
+      "modified": false
+    },
+    {
+      "upstream_path": ".agents/skills/initialize/SKILL.md",
+      "local_path": "assets/upstream/danus/dot-agents/skills/initialize/SKILL.md",
+      "sha256": "f56033b7d81682fd0fa33f32ea6204b99125957388c76eb9f5a0c80d6850e5ca",
+      "bytes": 5782,
+      "modified": false
+    },
+    {
+      "upstream_path": ".agents/skills/write-paper/README.md",
+      "local_path": "assets/upstream/danus/dot-agents/skills/write-paper/README.md",
+      "sha256": "a77927a179d39d7e84d134b04a94004e8b134fc7f69a606d53914786551d18c3",
+      "bytes": 14333,
+      "modified": false
+    },
+    {
+      "upstream_path": ".agents/skills/write-paper/SKILL.md",
+      "local_path": "assets/upstream/danus/dot-agents/skills/write-paper/SKILL.md",
+      "sha256": "5d7dbb9339aa65b8bd75b0061ca8b57889f86ad28baaecdf4e430d0c133a1b98",
+      "bytes": 71535,
+      "modified": false
+    },
+    {
+      "upstream_path": ".agents/skills/write-paper/templates/PROJECT_BRIEF.md.template",
+      "local_path": "assets/upstream/danus/dot-agents/skills/write-paper/templates/PROJECT_BRIEF.md.template",
+      "sha256": "70f148a5b3e041c452e50910b59ed2c5307f3b51f5e180a5b24350bde8c9664d",
+      "bytes": 2422,
+      "modified": false
+    },
+    {
+      "upstream_path": ".agents/skills/write-paper/templates/REVISION_LOG.md.template",
+      "local_path": "assets/upstream/danus/dot-agents/skills/write-paper/templates/REVISION_LOG.md.template",
+      "sha256": "84ba0ba496f46b07f5eac64616d5b6b6fdbf30c3a7bc8649624e9d5df56e23dd",
+      "bytes": 615,
+      "modified": false
+    },
+    {
+      "upstream_path": "AGENTS.md",
+      "local_path": "assets/upstream/danus/AGENTS.md",
+      "sha256": "2a6ba2b3fd4e267e587e90bcc63c45d0f8c73bf16e403b3ba0e18a56673ae975",
+      "bytes": 12762,
+      "modified": false
+    },
+    {
+      "upstream_path": "ARCHITECTURE.md",
+      "local_path": "assets/upstream/danus/ARCHITECTURE.md",
+      "sha256": "c5f7454e69bf25b554eb6e5a0b80651d13a2dbcbf49949a466f2c276fcddfe1a",
+      "bytes": 8424,
+      "modified": false
+    },
+    {
+      "upstream_path": "LICENSE",
+      "local_path": "assets/upstream/danus/LICENSE.txt",
+      "sha256": "d51dbb6676bff13e23abd800608ec96bd6e637fd5b5194ef9ea8d848416d8ef3",
+      "bytes": 11340,
+      "modified": false
+    },
+    {
+      "upstream_path": "README.md",
+      "local_path": "assets/upstream/danus/README.md",
+      "sha256": "24abd1150deb8b94db7d65c3c8fc80f82d033d6472ac8c89833ad9fd4367a046",
+      "bytes": 9695,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/contracts/README.md",
+      "local_path": "assets/upstream/danus/agents/contracts/README.md",
+      "sha256": "3a0d2e816e3b2243725bd17c35686c91a28237a6d87e6e5e42776f4a00628287",
+      "bytes": 2885,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/contracts/main_agent.md",
+      "local_path": "assets/upstream/danus/agents/contracts/main_agent.md",
+      "sha256": "0d7e651aa9477f1ba9714eed712e553f75527ce8baa4b08fa0ef931244120477",
+      "bytes": 8119,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/contracts/verifier.md",
+      "local_path": "assets/upstream/danus/agents/contracts/verifier.md",
+      "sha256": "256229a5ee9f95c4d03ec2d1258eb3bb75f78df6e36ac193e870bea4ef32c563",
+      "bytes": 13231,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/contracts/worker.md",
+      "local_path": "assets/upstream/danus/agents/contracts/worker.md",
+      "sha256": "44576585a4975f4417f0adf78e6ec1bb71be316fde7e4ab182020d831ef8ab19",
+      "bytes": 19737,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/human-summary/REPORT_WRITER_PROMPT.md",
+      "local_path": "assets/upstream/danus/agents/skills/human-summary/REPORT_WRITER_PROMPT.md",
+      "sha256": "4513712ae72f5c53fd8e4fb9c565c4cb731a3c33cbd295bd5c41c99b3feb28da",
+      "bytes": 11809,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/verify/check-referenced-statements/SKILL.md",
+      "local_path": "assets/upstream/danus/agents/skills/verify/check-referenced-statements/SKILL.md",
+      "sha256": "8ad6aaeedc4c8af604d54bf2dc4cd0188b42b3284fa8ec14d030f602709e4d0c",
+      "bytes": 3410,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/verify/check-referenced-statements/agents/openai.yaml",
+      "local_path": "assets/upstream/danus/agents/skills/verify/check-referenced-statements/agents/openai.yaml",
+      "sha256": "edb05e1ae1249572f4af17d7cc0989eb3a2cb150fde1edaff2e6477514b47f04",
+      "bytes": 304,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/verify/synthesize-verification-report/SKILL.md",
+      "local_path": "assets/upstream/danus/agents/skills/verify/synthesize-verification-report/SKILL.md",
+      "sha256": "d917e6fa14b393cac008b99295de1f4bec273efd64dcf10ad0e1b4537c67b22c",
+      "bytes": 2544,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/verify/synthesize-verification-report/agents/openai.yaml",
+      "local_path": "assets/upstream/danus/agents/skills/verify/synthesize-verification-report/agents/openai.yaml",
+      "sha256": "59809ad917671724fe8fb1237129826b6e96565b3125ca207fbdbde86ef74deb",
+      "bytes": 325,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/verify/verify-sequential-statements/SKILL.md",
+      "local_path": "assets/upstream/danus/agents/skills/verify/verify-sequential-statements/SKILL.md",
+      "sha256": "f9db950ccac92a6c131db011184044f46e814df24f8fb179297046c15a80f31e",
+      "bytes": 3199,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/verify/verify-sequential-statements/agents/openai.yaml",
+      "local_path": "assets/upstream/danus/agents/skills/verify/verify-sequential-statements/agents/openai.yaml",
+      "sha256": "45209a0bc0fddf9d4d9f429c1faa4c5497a711b7a868dd150f4b5ae97da166af",
+      "bytes": 284,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/worker/construct-counterexamples/SKILL.md",
+      "local_path": "assets/upstream/danus/agents/skills/worker/construct-counterexamples/SKILL.md",
+      "sha256": "dac7c1207a0462d978e39f5556ac1774662ca8a068ef71d895949072d8c2316f",
+      "bytes": 3157,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/worker/construct-counterexamples/agents/openai.yaml",
+      "local_path": "assets/upstream/danus/agents/skills/worker/construct-counterexamples/agents/openai.yaml",
+      "sha256": "a63b9003b15309f61d2723f0d35c54543c42ed0cf623c96154c61f8fb878f991",
+      "bytes": 276,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/worker/construct-toy-examples/SKILL.md",
+      "local_path": "assets/upstream/danus/agents/skills/worker/construct-toy-examples/SKILL.md",
+      "sha256": "36bd2f2f392ab98b7e62aaad75d7fa3d20c6d45ae6d3b734603e3eff488b1d51",
+      "bytes": 2163,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/worker/construct-toy-examples/agents/openai.yaml",
+      "local_path": "assets/upstream/danus/agents/skills/worker/construct-toy-examples/agents/openai.yaml",
+      "sha256": "d58e06f2a5534535b1f2d000aa3f3667e4ecb991e34ac413dfb8f289e34f7507",
+      "bytes": 282,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/worker/direct-proving/SKILL.md",
+      "local_path": "assets/upstream/danus/agents/skills/worker/direct-proving/SKILL.md",
+      "sha256": "9e1c22241444d5bf868f06cc2263fe8ca39c307a87511eb375802c72e9a52c0f",
+      "bytes": 5168,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/worker/direct-proving/agents/openai.yaml",
+      "local_path": "assets/upstream/danus/agents/skills/worker/direct-proving/agents/openai.yaml",
+      "sha256": "89a1716339bac287fed695b3f8f0315d2a5ab304abb2a0b0ec56b1783312649a",
+      "bytes": 416,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/worker/identify-key-failures/SKILL.md",
+      "local_path": "assets/upstream/danus/agents/skills/worker/identify-key-failures/SKILL.md",
+      "sha256": "d0415be93a8e0b3dc605514c5e0e9a5a5a8f87eabff6eac88e73a4df78466b7a",
+      "bytes": 2344,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/worker/identify-key-failures/agents/openai.yaml",
+      "local_path": "assets/upstream/danus/agents/skills/worker/identify-key-failures/agents/openai.yaml",
+      "sha256": "e690f6e479927f6a29bad120099072955f55eebc6419c9ff8d212ae32e48158d",
+      "bytes": 264,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/worker/obtain-immediate-conclusions/SKILL.md",
+      "local_path": "assets/upstream/danus/agents/skills/worker/obtain-immediate-conclusions/SKILL.md",
+      "sha256": "5d203469d2dec4b00663d3b81c0df412e5a62d98420cba8b0a63c7a904731125",
+      "bytes": 2345,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/worker/obtain-immediate-conclusions/agents/openai.yaml",
+      "local_path": "assets/upstream/danus/agents/skills/worker/obtain-immediate-conclusions/agents/openai.yaml",
+      "sha256": "f0df471853192a295cebc88e5805a2fc1d6b967e2f55cad93a6c78b194d3c623",
+      "bytes": 295,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/worker/propose-subgoal-decomposition-plans/SKILL.md",
+      "local_path": "assets/upstream/danus/agents/skills/worker/propose-subgoal-decomposition-plans/SKILL.md",
+      "sha256": "47fba96ab5cc52bd5fa6af6940e7051bd2c1a744381d2c0527465690d398508a",
+      "bytes": 2320,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/worker/propose-subgoal-decomposition-plans/agents/openai.yaml",
+      "local_path": "assets/upstream/danus/agents/skills/worker/propose-subgoal-decomposition-plans/agents/openai.yaml",
+      "sha256": "a0400944fed038b18afae60e67a06f68149975305ff82b16df2404a4b68a733c",
+      "bytes": 293,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/worker/query-memory/SKILL.md",
+      "local_path": "assets/upstream/danus/agents/skills/worker/query-memory/SKILL.md",
+      "sha256": "17a6355fdf1f78bb6be992592d5010b8090726e0b5e2434e190fd8321f913a20",
+      "bytes": 3153,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/worker/query-memory/agents/openai.yaml",
+      "local_path": "assets/upstream/danus/agents/skills/worker/query-memory/agents/openai.yaml",
+      "sha256": "9e76ff533ab11f1cce0cf725879d4b33ddbf67cc739ced63c3e44431e8e86a92",
+      "bytes": 312,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/worker/search-math-results/SKILL.md",
+      "local_path": "assets/upstream/danus/agents/skills/worker/search-math-results/SKILL.md",
+      "sha256": "730b19c6b119afab321df3f8bc054cd6fa74e5d275a4bd93a4a2ed27b130cf68",
+      "bytes": 12009,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/worker/search-math-results/agents/openai.yaml",
+      "local_path": "assets/upstream/danus/agents/skills/worker/search-math-results/agents/openai.yaml",
+      "sha256": "0b6da7739d16d4c53fb69040e7fa509aeac54e760d50cf8ab57a773e0ddf23ae",
+      "bytes": 311,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/worker/verify-proof/SKILL.md",
+      "local_path": "assets/upstream/danus/agents/skills/worker/verify-proof/SKILL.md",
+      "sha256": "9ce9ebc7983e5481e5c34f0833300404e4ed84d43ed4770ba74508993412011c",
+      "bytes": 5692,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/worker/verify-proof/agents/openai.yaml",
+      "local_path": "assets/upstream/danus/agents/skills/worker/verify-proof/agents/openai.yaml",
+      "sha256": "808261f67de8697c1abc91a0f5704164d81a69973fd2d364090fa0733e4f049a",
+      "bytes": 393,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/write-paper/README.md",
+      "local_path": "assets/upstream/danus/agents/skills/write-paper/README.md",
+      "sha256": "3cedb56bc9077418ce603eec6a4613d82b321bf70509869827c48016f9f2d4ed",
+      "bytes": 3320,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/write-paper/boilerplate/acknowledgement.md",
+      "local_path": "assets/upstream/danus/agents/skills/write-paper/boilerplate/acknowledgement.md",
+      "sha256": "32c280a4538453af0010f1f8c709253538223f755485b60c7b11c724fd42f69c",
+      "bytes": 5626,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/write-paper/examples/paper/README.md",
+      "local_path": "assets/upstream/danus/agents/skills/write-paper/examples/paper/README.md",
+      "sha256": "821fe4c45a013aab6a1bbeb32546c0fb87a1e9e022c1d602d89b00fb79aa70e8",
+      "bytes": 3218,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/write-paper/examples/paper/project/PROBLEM.md",
+      "local_path": "assets/upstream/danus/agents/skills/write-paper/examples/paper/project/PROBLEM.md",
+      "sha256": "c59e4dbb0a097139686b5e15d2bafc503b261954d45ad9e12d18a80cb0c22d11",
+      "bytes": 404,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/write-paper/examples/paper/project/fact_graph/facts/fact_odd_recurrence.md",
+      "local_path": "assets/upstream/danus/agents/skills/write-paper/examples/paper/project/fact_graph/facts/fact_odd_recurrence.md",
+      "sha256": "489fb308e6931d2e70a96dfee554c77b17501c79480fb01cbc79142f2dba29df",
+      "bytes": 1107,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/write-paper/examples/paper/project/fact_graph/facts/fact_odd_sum_main.md",
+      "local_path": "assets/upstream/danus/agents/skills/write-paper/examples/paper/project/fact_graph/facts/fact_odd_sum_main.md",
+      "sha256": "45469604fa4181dcd15723bc0d5378363d6b483fae3894bf5255e9a28772892d",
+      "bytes": 1240,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/write-paper/examples/paper/project/fact_graph/facts/fact_square_recurrence.md",
+      "local_path": "assets/upstream/danus/agents/skills/write-paper/examples/paper/project/fact_graph/facts/fact_square_recurrence.md",
+      "sha256": "e49ee27f2abf9847ac9769e3a2898edfa7dac7b80502dc286da6bac78766fffd",
+      "bytes": 480,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/write-paper/examples/paper/project/paper/PROJECT_BRIEF.md",
+      "local_path": "assets/upstream/danus/agents/skills/write-paper/examples/paper/project/paper/PROJECT_BRIEF.md",
+      "sha256": "50e6166d985b5f5ca9394234c42a95101a58f36afca52ed0d9d9d896c367be02",
+      "bytes": 2494,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/write-paper/roles/AGENTS.md",
+      "local_path": "assets/upstream/danus/agents/skills/write-paper/roles/AGENTS.md",
+      "sha256": "a488190965c1495a82e44db27474e330cdaff475b2daf054ef1ff3404e0de596",
+      "bytes": 4888,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/write-paper/roles/PAPER_MATH_VERIFIER_PROMPT.md",
+      "local_path": "assets/upstream/danus/agents/skills/write-paper/roles/PAPER_MATH_VERIFIER_PROMPT.md",
+      "sha256": "6f42cf7c81930734d7d7e5084f505938988927a840a3e2a3224552d599d04555",
+      "bytes": 5197,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/write-paper/roles/PAPER_PLANNER_PROMPT.md",
+      "local_path": "assets/upstream/danus/agents/skills/write-paper/roles/PAPER_PLANNER_PROMPT.md",
+      "sha256": "7e63847af5393928536e677589f4f0f3ff11f0eb09e2af302eb19e918ed44e24",
+      "bytes": 6586,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/write-paper/roles/PAPER_REVISER_PROMPT.md",
+      "local_path": "assets/upstream/danus/agents/skills/write-paper/roles/PAPER_REVISER_PROMPT.md",
+      "sha256": "e59d137e32fba668592023fd6dfb81e138e047a2aeb40d0bf63a5150eb447a8c",
+      "bytes": 25857,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/write-paper/roles/PAPER_SECTION_WRITER_PROMPT.md",
+      "local_path": "assets/upstream/danus/agents/skills/write-paper/roles/PAPER_SECTION_WRITER_PROMPT.md",
+      "sha256": "cc59e6106754fc9147cf98a950010efef85f45b4aac062dbf403b7820772d5d6",
+      "bytes": 6380,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/write-paper/roles/PAPER_WRITER_PROMPT.md",
+      "local_path": "assets/upstream/danus/agents/skills/write-paper/roles/PAPER_WRITER_PROMPT.md",
+      "sha256": "1fe00a28eb9d2922a95fb235baab85fd2c7c98e64fb0b47485bcd9ecb032ad1a",
+      "bytes": 19011,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/write-paper/roles/REFERENCE_AUDITOR_PROMPT.md",
+      "local_path": "assets/upstream/danus/agents/skills/write-paper/roles/REFERENCE_AUDITOR_PROMPT.md",
+      "sha256": "971f73d150b3451a39abfa49e8f59c40bbe0464f7b1e66d62324813e98587580",
+      "bytes": 9039,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/write-paper/roles/REFERENCE_VERIFIER_PROMPT.md",
+      "local_path": "assets/upstream/danus/agents/skills/write-paper/roles/REFERENCE_VERIFIER_PROMPT.md",
+      "sha256": "30f8a9640b22815a39aab863df0ab8e0a2bfdbcb314c5711082a24eb679d8c38",
+      "bytes": 8159,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/write-paper/roles/STYLE_DISTILLER_PROMPT.md",
+      "local_path": "assets/upstream/danus/agents/skills/write-paper/roles/STYLE_DISTILLER_PROMPT.md",
+      "sha256": "2d4fb054fe570ef9f180278475cddaad944d19fa25151a0d073000e7c92ffc8e",
+      "bytes": 5331,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/write-paper/style/PAPER_STRUCTURE.md",
+      "local_path": "assets/upstream/danus/agents/skills/write-paper/style/PAPER_STRUCTURE.md",
+      "sha256": "61d377ae07a94e41c55d3476c99e6809fd784395f9ea474f239620c2decd3314",
+      "bytes": 19050,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/write-paper/style/README.md",
+      "local_path": "assets/upstream/danus/agents/skills/write-paper/style/README.md",
+      "sha256": "3165834533bf18872e03091122ce238b1b6455526c8e64dae1faee38fd49eec8",
+      "bytes": 2827,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/write-paper/style/STYLE_GUIDE.md",
+      "local_path": "assets/upstream/danus/agents/skills/write-paper/style/STYLE_GUIDE.md",
+      "sha256": "9dfd559f95104d3297250584a86adfab40f5412d09abf718355b50cb8e485750",
+      "bytes": 10970,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/write-paper/style/anchors/README.md",
+      "local_path": "assets/upstream/danus/agents/skills/write-paper/style/anchors/README.md",
+      "sha256": "9e46867d7ed191acef4391e1e6e727a11d3e66d89f5b4f127585173c8db57476",
+      "bytes": 2752,
+      "modified": false
+    },
+    {
+      "upstream_path": "danus/core/glossary_global.json",
+      "local_path": "assets/upstream/danus/danus/core/glossary_global.json",
+      "sha256": "c2eda900107ccaa7b80eb14cb88c13034799984d270783bc76b2837a9cd41ed2",
+      "bytes": 10054,
+      "modified": false
+    },
+    {
+      "upstream_path": "docs/cli-and-tools.md",
+      "local_path": "assets/upstream/danus/docs/cli-and-tools.md",
+      "sha256": "d050e4f6dd2c047dafe514ec599dde1a9350a4402c080039e6e61082dc83bbd8",
+      "bytes": 6872,
+      "modified": false
+    },
+    {
+      "upstream_path": "docs/concepts.md",
+      "local_path": "assets/upstream/danus/docs/concepts.md",
+      "sha256": "045275e73b89867134bd3fc114236ded0e5fe0442b55125b47e4ab40d3d01e31",
+      "bytes": 8088,
+      "modified": false
+    },
+    {
+      "upstream_path": "docs/operating-guide.md",
+      "local_path": "assets/upstream/danus/docs/operating-guide.md",
+      "sha256": "068426835e2781072eb98d0be02754e46f5f709e39872f67f7a6a30ec780c775",
+      "bytes": 6489,
+      "modified": false
+    },
+    {
+      "upstream_path": "docs/security-and-trust.md",
+      "local_path": "assets/upstream/danus/docs/security-and-trust.md",
+      "sha256": "ba819d467157c3e4bf1366d499af44e655f9d4efd76c4e5ea6c0399e251d3cbc",
+      "bytes": 6447,
+      "modified": false
+    },
+    {
+      "upstream_path": "examples/project/PROBLEM.md",
+      "local_path": "assets/upstream/danus/examples/project/PROBLEM.md",
+      "sha256": "9819c8ee74ab2670d11c9d1587335516037ddf65a974689cc6f77366f89fb030",
+      "bytes": 665,
+      "modified": false
+    },
+    {
+      "upstream_path": "AGENTS.md",
+      "local_path": "prompts/main.md",
+      "sha256": "2a6ba2b3fd4e267e587e90bcc63c45d0f8c73bf16e403b3ba0e18a56673ae975",
+      "bytes": 12762,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/contracts/worker.md",
+      "local_path": "prompts/worker.md",
+      "sha256": "44576585a4975f4417f0adf78e6ec1bb71be316fde7e4ab182020d831ef8ab19",
+      "bytes": 19737,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/contracts/verifier.md",
+      "local_path": "prompts/verifier.md",
+      "sha256": "256229a5ee9f95c4d03ec2d1258eb3bb75f78df6e36ac193e870bea4ef32c563",
+      "bytes": 13231,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/write-paper/roles/PAPER_WRITER_PROMPT.md",
+      "local_path": "prompts/paper_writer.md",
+      "sha256": "1fe00a28eb9d2922a95fb235baab85fd2c7c98e64fb0b47485bcd9ecb032ad1a",
+      "bytes": 19011,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/human-summary/REPORT_WRITER_PROMPT.md",
+      "local_path": "prompts/human_report.md",
+      "sha256": "4513712ae72f5c53fd8e4fb9c565c4cb731a3c33cbd295bd5c41c99b3feb28da",
+      "bytes": 11809,
+      "modified": false
+    },
+    {
+      "upstream_path": "OPERATOR.md",
+      "local_path": "assets/upstream/danus/OPERATOR.md",
+      "sha256": "0d025cf0b021ec377061fab10610499fdc2ba9bc4eb43dfe89d04260216b55d4",
+      "bytes": 1349,
+      "modified": false
+    },
+    {
+      "upstream_path": "examples/project/PROBLEM.md",
+      "local_path": "assets/project/PROBLEM.md",
+      "sha256": "9819c8ee74ab2670d11c9d1587335516037ddf65a974689cc6f77366f89fb030",
+      "bytes": 665,
+      "modified": false
+    },
+    {
+      "upstream_path": "OPERATOR.md",
+      "local_path": "assets/project/OPERATOR.md",
+      "sha256": "0d025cf0b021ec377061fab10610499fdc2ba9bc4eb43dfe89d04260216b55d4",
+      "bytes": 1349,
+      "modified": false
+    },
+    {
+      "upstream_path": "danus/core/schema.py",
+      "local_path": "assets/upstream/danus/danus/core/schema.py",
+      "sha256": "1426a8af1887071539c9175fef8c4c738d6bdebcf2d070d83133b9f0570e3f47",
+      "bytes": 5388,
+      "modified": false
+    },
+    {
+      "upstream_path": "danus/core/bm25.py",
+      "local_path": "assets/upstream/danus/danus/core/bm25.py",
+      "sha256": "cd3e40cb35f66cd765d83ee10b462c19e2fee153484fa1e09ca5c74165be668a",
+      "bytes": 1965,
+      "modified": false
+    },
+    {
+      "upstream_path": "danus/execution/loop.py",
+      "local_path": "assets/upstream/danus/danus/execution/loop.py",
+      "sha256": "416526cf21775948787b6008a794c58f033a0ac7fdabc41bd1cbe48842f24f91",
+      "bytes": 9880,
+      "modified": false
+    },
+    {
+      "upstream_path": "danus/verify/launcher.py",
+      "local_path": "assets/upstream/danus/danus/verify/launcher.py",
+      "sha256": "adeb088353e747405b3606ac3f4207ba4a75b191c23c0669dd0a02c421625407",
+      "bytes": 8650,
+      "modified": false
+    },
+    {
+      "upstream_path": "danus/verify/prechecks.py",
+      "local_path": "assets/upstream/danus/danus/verify/prechecks.py",
+      "sha256": "bbfd44ba734c7f81abeaeba6438793b935c805f2de51a897d773ce9fa1e160eb",
+      "bytes": 11129,
+      "modified": false
+    },
+    {
+      "upstream_path": "danus/core/glossary.py",
+      "local_path": "assets/upstream/danus/danus/core/glossary.py",
+      "sha256": "fc10aec09911ae2e98a6d790e3526d4c6bdc36cc02994d6970199c4bb3204894",
+      "bytes": 4389,
+      "modified": false
+    },
+    {
+      "upstream_path": "danus/core/factgraph.py",
+      "local_path": "assets/upstream/danus/danus/core/factgraph.py",
+      "sha256": "4d2e8fbb132f9be20e02e502bd025b84c0cfdb4eb39121ff3231ffcdb75822fc",
+      "bytes": 13505,
+      "modified": false
+    },
+    {
+      "upstream_path": "danus/gateway/server.py",
+      "local_path": "assets/upstream/danus/danus/gateway/server.py",
+      "sha256": "e555c87c98696b05c7473cf9805208b05c71abfaf3734eea3d71eb3f3fd91338",
+      "bytes": 13751,
+      "modified": false
+    }
+  ]
+}

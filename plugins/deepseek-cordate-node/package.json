@@ -1,0 +1,7 @@
+{
+  "name": "@local/dsh-cordate-node",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Access the Mac host-mode research node from DeepSeek Harness.",
+  "dsh": {"bundle": {"patch": "./cordis.patch.yml"}}
+}

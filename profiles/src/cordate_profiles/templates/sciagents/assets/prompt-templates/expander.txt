@@ -1,0 +1,17 @@
+You are given a new resaerch idea:
+        
+{formatted_text}
+
+This research idea was developed based on a knowledge graph that describes relationships between two concepts, {start_node} and {end_node}:
+    
+{path_string}
+    
+Now, carefully expand on this particular aspect: ```{field}```.
+    
+Critically assess the original content and improve on it. Add more specifics, quantitive scientific information, if possible, such as chemical formulas, numbers, protein sequences, processing conditions, microstructures, etc. Include a clear rationale and step-by-step reasoning. When possible, comment on specific modeling and simulation techniques and codes, experimental methods, or particular analyses. 
+    
+Start by carefully assessing this initial draft from the perspective of a peer-reviewer whose task it is to critically assess and improve the science:
+    
+{field_value}
+    
+Do not add any introductory phrases. Your response begins with your response, with a heading: ### Expanded ... 

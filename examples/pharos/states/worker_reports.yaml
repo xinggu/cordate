@@ -1,0 +1,20 @@
+name: 研究者逐轮报告
+kind: message_board
+show_in_web: false
+domain_fields:
+  body:
+    type: string
+    description: 本轮进展、证据、困难和建议。
+    required: true
+  continue_route:
+    type: string
+    description: 对继续当前路线的建议。
+    required: true
+    enum:
+    - 'yes'
+    - 'no'
+    - uncertain
+  refs:
+    type: array
+    description: 本轮相关共享材料引用。
+    items: record_ref

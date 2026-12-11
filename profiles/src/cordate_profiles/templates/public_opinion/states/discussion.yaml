@@ -1,0 +1,36 @@
+name: 舆情调查论坛
+kind: message_board
+domain_fields:
+  body:
+    type: string
+    description: 发言、问题或回复正文
+    required: true
+  refs:
+    type: array
+    description: 相关依据。关联本帖所用的来源、研究发言或文件版本。
+    items: record_ref
+  stage:
+    type: string
+    enum: [段落初稿, 补证修订, 主持归纳, 收尾说明]
+    description: 发言类型。调查段落初稿、反思后的修订、五帖主持归纳或收尾说明。普通问题和历史帖子可省略。
+  paragraph:
+    type: string
+    description: 研究段落。同一段的修订沿用此标题，并回复前一版。
+  research_posts:
+    type: array
+    description: 本轮主持依据。逐条关联五条已提交的调查初稿或补证帖。
+    items: record_ref
+    minItems: 5
+    maxItems: 5
+    uniqueItems: true
+    same_topic: true
+    reference_where:
+      any_of:
+      - material: discussion
+        record_state: active
+        author.role_id: [news, media, insight]
+        domain.stage: 段落初稿
+      - material: discussion
+        record_state: active
+        author.role_id: [news, media, insight]
+        domain.stage: 补证修订

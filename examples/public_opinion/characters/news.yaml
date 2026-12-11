@@ -1,0 +1,56 @@
+name: 新闻调查
+tools:
+- state.describe
+- state.get
+- state.query
+- state.append
+- state.board
+- state.set_status
+- shared.read
+- shared.write
+- news_search
+- searxng_search
+- custom.read_asset
+required_assets:
+- project.yaml
+instruction_assets:
+- assets/methods/news.md
+task_completion:
+  status_in:
+  - done
+  - blocked
+permissions:
+  read:
+    tasks:
+      records: bound_record
+    shared_files: {}
+    discussion: {}
+    sources: {}
+    reports: {}
+    delivery: {}
+    engine_reports: {}
+  write:
+    discussion:
+      actions:
+      - reply_assigned
+      - edit_own
+      fields: [record_type, thread_ref, reply_to, category, content_ref, domain.body, domain.refs, domain.stage, domain.paragraph]
+    shared_files:
+      actions:
+      - append
+      - replace
+    tasks:
+      actions:
+      - set_status
+      records: bound_record
+    sources:
+      actions:
+      - append
+    engine_reports:
+      actions:
+      - append
+reference_assets:
+- assets/upstream/QueryEngine/prompts/prompts.py
+- assets/upstream/QueryEngine/agent.py
+- assets/upstream/QueryEngine/utils/config.py
+- assets/upstream/QueryEngine/tools/search.py

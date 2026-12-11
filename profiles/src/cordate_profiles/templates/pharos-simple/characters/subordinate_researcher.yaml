@@ -1,0 +1,33 @@
+name: 从属研究员
+required_assets:
+- project.yaml
+tools:
+- state.describe
+- state.query
+- state.get
+- state.append
+- state.set_status
+- custom.polynomial_probe
+permissions:
+  read:
+    conjectures: {}
+    facts: {}
+    glossary: {}
+    computations: {}
+    conjecture_tasks:
+      records: bound_record
+  write:
+    conjectures:
+      actions:
+      - reply_assigned
+    conjecture_tasks:
+      actions:
+      - set_status
+      records: bound_record
+    computations:
+      actions:
+      - append
+task_completion:
+  status_in:
+  - done
+  - blocked

@@ -1,0 +1,10 @@
+{
+  "name": "cordate-local",
+  "interface": {"displayName": "Cordate 科研智能体"},
+  "plugins": [{
+    "name": "cordate-workbench",
+    "source": {"source": "local", "path": "./plugins/cordate-workbench"},
+    "policy": {"installation": "AVAILABLE", "authentication": "ON_INSTALL"},
+    "category": "Productivity"
+  }]
+}

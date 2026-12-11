@@ -1,0 +1,42 @@
+name: 猜想留言板
+kind: message_board
+topic_workflow: true
+domain_fields:
+  body:
+    type: string
+    required: true
+    minLength: 1
+    description: 命题与全部条件，或本次进展、计算、反例、证明及核验意见。
+  refs:
+    type: array
+    items: record_ref
+    description: 本帖依据的计算、事实、任务或实质修订前的猜想主题。
+initial_status: 活跃
+status_values:
+- 活跃
+- 已否定
+- 已证明
+status_requirements:
+  活跃:
+    reason: true
+    evidence_refs: true
+  已否定:
+    reason: true
+    evidence_refs: true
+    evidence_subject: conjecture
+    evidence_where:
+      material: facts
+      record_type: node
+      record_state: active
+      status: verified
+      domain.verdict: 已否定
+  已证明:
+    reason: true
+    evidence_refs: true
+    evidence_subject: conjecture
+    evidence_where:
+      material: facts
+      record_type: node
+      record_state: active
+      status: verified
+      domain.verdict: 已证明

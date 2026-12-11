@@ -1,0 +1,7 @@
+Read this document:
+
+{complete_doc}
+
+From within this document, identify the single most impactful scientific question that can be tackled with synthetic biology. 
+
+Outline key steps to set up and conduct such experimental work, with details and include unique aspects of the planned work.

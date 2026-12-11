@@ -1,0 +1,334 @@
+{
+  "coordinator": {
+    "read": {
+      "sources": {},
+      "knowledge_graph": {},
+      "paths": {},
+      "work_items": {},
+      "results": {},
+      "hypotheses": {},
+      "research_reports": {},
+      "campaign": {},
+      "user_messages": {},
+      "goal": {}
+    },
+    "write": {
+      "sources": {
+        "actions": [
+          "append"
+        ]
+      },
+      "knowledge_graph": {
+        "actions": [
+          "append"
+        ]
+      },
+      "paths": {
+        "actions": [
+          "append"
+        ]
+      },
+      "work_items": {
+        "actions": [
+          "append",
+          "set_status"
+        ],
+        "statuses": [
+          "pending",
+          "cancelled"
+        ]
+      },
+      "research_reports": {
+        "actions": [
+          "append"
+        ]
+      },
+      "campaign": {
+        "actions": [
+          "append"
+        ]
+      },
+      "goal": {
+        "actions": [
+          "set_status"
+        ],
+        "transitions": [
+          {
+            "from": [
+              "假说与扩展",
+              "评议与建议"
+            ],
+            "to": "路径释义"
+          },
+          {
+            "from": [
+              "路径释义",
+              "评议与建议",
+              "报告归档"
+            ],
+            "to": "假说与扩展"
+          },
+          {
+            "from": [
+              "假说与扩展",
+              "报告归档"
+            ],
+            "to": "评议与建议"
+          },
+          {
+            "from": [
+              "评议与建议"
+            ],
+            "to": "报告归档"
+          },
+          {
+            "from": [
+              "报告归档"
+            ],
+            "to": "complete"
+          }
+        ]
+      }
+    }
+  },
+  "critic": {
+    "read": {
+      "work_items": {
+        "records": "bound_record",
+        "fields": [
+          "id",
+          "record_type",
+          "record_state",
+          "status",
+          "domain.ordinal",
+          "domain.stage",
+          "domain.role",
+          "domain.path_text",
+          "domain.source_summary",
+          "domain.research_input",
+          "domain.target_field"
+        ]
+      },
+      "results": {
+        "records": "own_authored"
+      }
+    },
+    "write": {
+      "results": {
+        "actions": [
+          "append"
+        ]
+      },
+      "work_items": {
+        "actions": [
+          "set_status"
+        ],
+        "records": "bound_record",
+        "statuses": [
+          "pending",
+          "done"
+        ]
+      }
+    }
+  },
+  "expander": {
+    "read": {
+      "work_items": {
+        "records": "bound_record",
+        "fields": [
+          "id",
+          "record_type",
+          "record_state",
+          "status",
+          "domain.ordinal",
+          "domain.stage",
+          "domain.role",
+          "domain.path_text",
+          "domain.source_summary",
+          "domain.research_input",
+          "domain.target_field"
+        ]
+      },
+      "results": {
+        "records": "own_authored"
+      }
+    },
+    "write": {
+      "results": {
+        "actions": [
+          "append"
+        ]
+      },
+      "work_items": {
+        "actions": [
+          "set_status"
+        ],
+        "records": "bound_record",
+        "statuses": [
+          "pending",
+          "done"
+        ]
+      }
+    }
+  },
+  "experimental": {
+    "read": {
+      "work_items": {
+        "records": "bound_record",
+        "fields": [
+          "id",
+          "record_type",
+          "record_state",
+          "status",
+          "domain.ordinal",
+          "domain.stage",
+          "domain.role",
+          "domain.path_text",
+          "domain.source_summary",
+          "domain.research_input",
+          "domain.target_field"
+        ]
+      },
+      "results": {
+        "records": "own_authored"
+      }
+    },
+    "write": {
+      "results": {
+        "actions": [
+          "append"
+        ]
+      },
+      "work_items": {
+        "actions": [
+          "set_status"
+        ],
+        "records": "bound_record",
+        "statuses": [
+          "pending",
+          "done"
+        ]
+      }
+    }
+  },
+  "modeling": {
+    "read": {
+      "work_items": {
+        "records": "bound_record",
+        "fields": [
+          "id",
+          "record_type",
+          "record_state",
+          "status",
+          "domain.ordinal",
+          "domain.stage",
+          "domain.role",
+          "domain.path_text",
+          "domain.source_summary",
+          "domain.research_input",
+          "domain.target_field"
+        ]
+      },
+      "results": {
+        "records": "own_authored"
+      }
+    },
+    "write": {
+      "results": {
+        "actions": [
+          "append"
+        ]
+      },
+      "work_items": {
+        "actions": [
+          "set_status"
+        ],
+        "records": "bound_record",
+        "statuses": [
+          "pending",
+          "done"
+        ]
+      }
+    }
+  },
+  "ontologist": {
+    "read": {
+      "work_items": {
+        "records": "bound_record",
+        "fields": [
+          "id",
+          "record_type",
+          "record_state",
+          "status",
+          "domain.ordinal",
+          "domain.stage",
+          "domain.role",
+          "domain.path_text",
+          "domain.source_summary",
+          "domain.research_input",
+          "domain.target_field"
+        ]
+      },
+      "results": {
+        "records": "own_authored"
+      }
+    },
+    "write": {
+      "results": {
+        "actions": [
+          "append"
+        ]
+      },
+      "work_items": {
+        "actions": [
+          "set_status"
+        ],
+        "records": "bound_record",
+        "statuses": [
+          "pending",
+          "done"
+        ]
+      }
+    }
+  },
+  "scientist": {
+    "read": {
+      "work_items": {
+        "records": "bound_record",
+        "fields": [
+          "id",
+          "record_type",
+          "record_state",
+          "status",
+          "domain.ordinal",
+          "domain.stage",
+          "domain.role",
+          "domain.path_text",
+          "domain.source_summary",
+          "domain.research_input",
+          "domain.target_field"
+        ]
+      },
+      "hypotheses": {
+        "records": "own_authored"
+      }
+    },
+    "write": {
+      "hypotheses": {
+        "actions": [
+          "append"
+        ]
+      },
+      "work_items": {
+        "actions": [
+          "set_status"
+        ],
+        "records": "bound_record",
+        "statuses": [
+          "pending",
+          "done"
+        ]
+      }
+    }
+  }
+}

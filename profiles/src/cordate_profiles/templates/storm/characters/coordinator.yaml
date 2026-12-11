@@ -1,0 +1,49 @@
+name: research coordinator
+prompt: prompts/native_coordinator.md
+required_assets:
+- project.yaml
+- assets/research.json
+instruction_assets:
+- assets/native/protocol.md
+reference_assets:
+- assets/corpus.json
+- assets/source_filters.json
+- assets/signatures.json
+tools:
+- workspace.list
+- workspace.read
+- workspace.write
+- state.describe
+- state.get
+- state.query
+- state.append
+- state.set_status
+- custom.read_asset
+- searxng_search
+permissions:
+  goal: {read: true, write: true}
+  articles:
+    read: true
+    write: true
+  campaign:
+    read: true
+    write: true
+  feedback:
+    read: true
+    write: true
+  results:
+    read: true
+  retrievals:
+    read: true
+    write: true
+  sources:
+    read: true
+    write: true
+  user_messages:
+    read: true
+  work_items:
+    read: true
+    write: true
+permission_limits: characters/permission-limits.json
+placement: master_only
+project_concurrency_limit: 1

@@ -1,0 +1,78 @@
+{
+  "assets/adapter/native-state.md": [
+    "1fafaeb9753ec2d222745b5427b4f7255b127e5bc7c803f18fa6e154424c95f5",
+    "7a6c1485720e874fb3c0fecde8338b1bb06392739f9840dfab55c756a744b689",
+    "cb4d550d6e54d1ed930bcadd655b251e329496d52765940a5035534857d7ebfc"
+  ],
+  "assets/adapter/research-methods.md": [
+    "4a5f1c7e6fd5bb2166f28a798a3724ac0c75c7cb56545e34d3960e36f70be7ab",
+    "5e91f463f85f6abe47ae86047979da600c3fb80fc5bb8ec16fed200c9c4bc0b0"
+  ],
+  "assets/adapter/strategy-methods.md": [
+    "82b80a9c3d5cae50eaaf53ccf269764ddd07a4224566bafe82bd974262c6df3c",
+    "dbf7b4e59419a615b8ec5c1e72d178db196b26d603c93ba639f5d688b1134d54"
+  ],
+  "assets/evidence.md": [
+    "0299e1620d710b9ede729c3231f4afee99ce4132e5f2027cdecddf0912afb644"
+  ],
+  "assets/methods/analyst.md": [
+    "3ec9c51db52e99965ab3aef4d8bab65dad7b7be9f0ed966b8a210e2b1cc186c4"
+  ],
+  "assets/methods/architect.md": [
+    "ff35fb3c5aa68eec1bc6fcaeb004674139004f1dcda169b9ffc19a6abec1670a"
+  ],
+  "assets/methods/artist.md": [
+    "aa23c36562358f50cca424c9b11fd765642f3ac2bc90841a75573410efbbb1a6"
+  ],
+  "assets/methods/developer.md": [
+    "2d03ede84e419ab4d7754916e13432382c2a55a356980191e6b9d6bf12ebcd66"
+  ],
+  "assets/methods/editor.md": [
+    "0620dc4dd32370f2417dcb82778500dcf606ffe1cd2fb9e286587ec6221ee1e3"
+  ],
+  "assets/methods/insight.md": [
+    "bb7af89f065aadae0e3d948203ddfa75f2c1a57a318dd4c0121e1709b572ac3f"
+  ],
+  "assets/methods/integrator.md": [
+    "08442ace1f6e4e8ea2dd4372a37297884cf520b051941a004ef7535c1ea75f2a"
+  ],
+  "assets/methods/lead.md": [
+    "b0c88b4e45e8062d6543189d9e043ea4cce75d24ef3ffc883e339de1317a13de",
+    "b697e7fb5b7437dc73f7f9d58af67388ba77dbb3e71b0cc8a4b9ccd7e8a497e1",
+    "bcee76d9560588ba57b3e2860d2621c0e8eb53e67134c4cd6d7d12bba80bfd60"
+  ],
+  "assets/methods/media.md": [
+    "ff9f066b07dbe7edfe33418b925e58c2044e8e1658727e10e5018451a3627af5"
+  ],
+  "assets/methods/news.md": [
+    "1fe28efba6509ce026a02c4f40d9840690361319316162141261def1df36582b"
+  ],
+  "assets/methods/product.md": [
+    "656950486620d441a5d81c1b792937fe03ba6119b6d39115c7842a29711fd5a8"
+  ],
+  "assets/methods/reporter.md": [
+    "194fd5e9b91c4ef8e4eea5749dbafc5e08e2be0805fa40cdbf98e92bdda956e7"
+  ],
+  "assets/methods/writer.md": [
+    "131dbca2393161385af85ee500bf32ac98c1a42f6869f3c0a68ae0dd5e3be941"
+  ],
+  "assets/native/participant.md": [
+    "57c8800dd101c45a9693a5642182a9253fa97b2acdfef847131e6ea107a7406f"
+  ],
+  "assets/native/protocol.md": [
+    "01a5c1ef24df7d088c48174679c7a6ba2097f9d9fc52c68be8a30d20756303ce"
+  ],
+  "assets/native/scientific-protocol.md": [
+    "11e1924497324752d3313e6787b8e310a6142c6456518bc045edc8405675dbd2"
+  ],
+  "assets/native/state-protocol.md": [
+    "0cd62a6fcfdc8020af667181620d66619957845e7962c2f4f11897fa8e6d672c",
+    "c65b85388275caadb7e7dfd1a60d058f89a0378ae84b7f048034512fe2380747"
+  ],
+  "assets/rules/research-rules.md": [
+    "7b290479eb3f08a32b551d33ba579aae1e334b132aa2e077dff17987c7acc2cc"
+  ],
+  "assets/rules/review-protocol.md": [
+    "b517d993415308c3162f5f684158e43ace881ed29f4015db34a4bb187ed8116d"
+  ]
+}

@@ -1,0 +1,133 @@
+name: pharos-simple
+project:
+  completion:
+    goal: goal
+    material: project_status
+    where:
+      domain.kind: completion
+      record_state: active
+    writer_roles:
+    - main
+executors:
+  codex:
+    kind: codex
+    options:
+      protocol: app_server
+deployment:
+  node_id: research-node
+  instance_groups:
+    main:
+      character: main
+      count: 1
+      reasoning_effort: ultra
+    workers:
+      character: worker
+      count: 3
+      reasoning_effort: xhigh
+    workers_max:
+      character: worker
+      count: 4
+      reasoning_effort: max
+    verification:
+      character: verifier
+      max_concurrent: null
+    helpers:
+      character: helper
+      max_concurrent: 2
+    numeric_explorer:
+      character: numeric_explorer
+      max_concurrent: 1
+    numeric_checker:
+      character: numeric_checker
+      max_concurrent: 1
+    conjecture_refuter:
+      character: conjecture_refuter
+      max_concurrent: 1
+    conjecture_prover:
+      character: conjecture_prover
+      max_concurrent: 1
+    independent_researcher:
+      character: independent_researcher
+      count: 1
+    subordinate_researcher:
+      character: subordinate_researcher
+      max_concurrent: 1
+  defaults:
+    executor: codex
+    model: gpt-6.2-astra
+    reasoning_effort: max
+model_policies:
+  reviewer_models:
+    allowed_model_ids:
+    - gpt-6-astra
+    - gpt-6.2-astra
+    - YOUR_MODEL_ID
+triggers:
+  bounded_helper_task:
+    material: helper_tasks
+    where:
+      status: pending
+    roles:
+      helper: 1
+  review_pending_fact_proposals:
+    material: facts
+    where:
+      record_state: proposal
+      status: pending
+    roles:
+      verifier: 1
+  review_dependency_changes:
+    material: recheck_tasks
+    where:
+      status: pending
+    roles:
+      verifier: 1
+  review_pending_definitions:
+    material: glossary
+    where:
+      record_state: proposal
+      status: pending
+    roles:
+      verifier: 1
+  conjecture_propose:
+    material: conjecture_tasks
+    where:
+      status: pending
+      domain.stage: propose
+    roles:
+      numeric_explorer: 1
+  conjecture_check:
+    material: conjecture_tasks
+    where:
+      status: pending
+      domain.stage: check
+    roles:
+      numeric_checker: 1
+  conjecture_refute:
+    material: conjecture_tasks
+    where:
+      status: pending
+      domain.stage: refute
+    roles:
+      conjecture_refuter: 1
+  conjecture_prove:
+    material: conjecture_tasks
+    where:
+      status: pending
+      domain.stage: prove
+    roles:
+      conjecture_prover: 1
+  conjecture_subordinate:
+    material: conjecture_tasks
+    where:
+      status: pending
+      domain.stage: subordinate
+    roles:
+      subordinate_researcher: 1
+  conjecture_review:
+    material: conjecture_tasks
+    where:
+      status: pending
+      domain.stage: review
+    roles:
+      verifier: 1

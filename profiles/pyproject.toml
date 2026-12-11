@@ -1,0 +1,37 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cordate-profiles"
+version = "0.21.0"
+description = "Source-preserving, self-contained scientific configuration templates"
+requires-python = ">=3.11"
+dependencies = ["cordate-core==0.21.0", "httpx[socks]>=0.27,<1"]
+
+[project.optional-dependencies]
+sentiment = ["transformers>=4.40,<6", "torch>=2.2"]
+report = ["markdown-it-py>=3,<5"]
+film = ["Pillow>=10", "imageio-ffmpeg>=0.5"]
+
+[project.entry-points."cordate.templates"]
+aletheia = "cordate_profiles:aletheia_template"
+danus = "cordate_profiles:danus_template"
+pharos = "cordate_profiles:pharos_template"
+pharos-simple = "cordate_profiles:pharos_simple_template"
+paper-simplification = "cordate_profiles:paper_simplification_template"
+xean = "cordate_profiles:xean_template"
+virtual_lab = "cordate_profiles:virtual_lab_template"
+storm = "cordate_profiles:storm_template"
+sciagents = "cordate_profiles:sciagents_template"
+
+software_team = "cordate_profiles:software_team_template"
+film_crew = "cordate_profiles:film_crew_template"
+public_opinion = "cordate_profiles:public_opinion_template"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+cordate_profiles = ["templates/**/*"]
+

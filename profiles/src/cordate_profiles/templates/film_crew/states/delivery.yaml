@@ -1,0 +1,24 @@
+name: 项目验收
+kind: list
+initial_status: pending
+status_values:
+- pending
+- accepted
+status_requirements:
+  accepted:
+    evidence_refs: true
+domain_fields:
+  summary:
+    type: string
+    description: 交付范围和实际验收结果
+    required: true
+  review:
+    type: record_ref
+    description: 按用户的交付范围引用文字规划或完成的剪辑版本。
+    required: true
+    reference_where:
+      any_of:
+      - material: cuts
+        record_state: active
+      - material: plans
+        record_state: active

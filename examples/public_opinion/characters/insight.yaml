@@ -1,0 +1,58 @@
+name: 历史与数据分析
+tools:
+- state.describe
+- state.get
+- state.query
+- state.append
+- state.board
+- state.set_status
+- shared.read
+- search_corpus
+- classify_sentiment
+- shared.write
+- custom.read_asset
+required_assets:
+- project.yaml
+instruction_assets:
+- assets/methods/insight.md
+task_completion:
+  status_in:
+  - done
+  - blocked
+permissions:
+  read:
+    tasks:
+      records: bound_record
+    shared_files: {}
+    discussion: {}
+    sources: {}
+    reports: {}
+    delivery: {}
+    engine_reports: {}
+  write:
+    discussion:
+      actions:
+      - reply_assigned
+      - edit_own
+      fields: [record_type, thread_ref, reply_to, category, content_ref, domain.body, domain.refs, domain.stage, domain.paragraph]
+    shared_files:
+      actions:
+      - append
+      - replace
+    tasks:
+      actions:
+      - set_status
+      records: bound_record
+    sources:
+      actions:
+      - append
+    engine_reports:
+      actions:
+      - append
+reference_assets:
+- assets/upstream/InsightEngine/prompts/prompts.py
+- assets/upstream/InsightEngine/agent.py
+- assets/upstream/InsightEngine/utils/config.py
+- assets/upstream/InsightEngine/tools/search.py
+- assets/upstream/InsightEngine/tools/sentiment_analyzer.py
+- assets/upstream/InsightEngine/tools/keyword_optimizer.py

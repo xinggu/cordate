@@ -1,0 +1,12 @@
+name: 实例工作笔记模板
+kind: list
+scope: instance_private
+domain_fields:
+  content:
+    type: string
+    required: true
+    description: 当前实例的临时工作记忆、推导草稿或下一轮提醒。
+  related_refs:
+    type: array
+    description: 本实例有权读取的相关记录引用；不能据此扩大读取范围。
+    items: record_ref

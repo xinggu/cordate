@@ -1,0 +1,7 @@
+name: 共享文件夹
+kind: folder
+domain_fields:
+  path:
+    type: string
+    required: true
+    description: 文件在共享目录中的相对路径。

@@ -1,0 +1,471 @@
+{
+  "repository": "https://github.com/frenzymath/Pharos",
+  "branch": "main",
+  "commit": "aa0b72e4a7211311a3156ef7d993cd3be9f57445",
+  "license": "Apache-2.0",
+  "retrieved_at": "2026-11-11",
+  "files": [
+    {
+      "upstream_path": ".agents/skills/initialize/SKILL.md",
+      "local_path": "assets/upstream/pharos/dot-agents/skills/initialize/SKILL.md",
+      "sha256": "b79cd144d6419e750ad244c13030099713b7c7932c8ab9300946d12b69fd6d29",
+      "bytes": 3845,
+      "modified": false
+    },
+    {
+      "upstream_path": ".agents/skills/operate/SKILL.md",
+      "local_path": "assets/upstream/pharos/dot-agents/skills/operate/SKILL.md",
+      "sha256": "e1038a83c09e295f7eda4ff7bc59c42c68ac381335fd5562a508785eba4e634d",
+      "bytes": 11541,
+      "modified": false
+    },
+    {
+      "upstream_path": "AGENTS.md",
+      "local_path": "assets/upstream/pharos/AGENTS.md",
+      "sha256": "253f0d4e59a80f838e76701a6e6fa245052ae24c106ad5d97afcdf59d7baa8aa",
+      "bytes": 4786,
+      "modified": false
+    },
+    {
+      "upstream_path": "LICENSE",
+      "local_path": "assets/upstream/pharos/LICENSE.txt",
+      "sha256": "d51dbb6676bff13e23abd800608ec96bd6e637fd5b5194ef9ea8d848416d8ef3",
+      "bytes": 11340,
+      "modified": false
+    },
+    {
+      "upstream_path": "OPERATOR.md",
+      "local_path": "assets/upstream/pharos/OPERATOR.md",
+      "sha256": "2a3a3df3c3484922924e446debcf3793fbfce83f603c6daffb59c93c6499d8d7",
+      "bytes": 695,
+      "modified": false
+    },
+    {
+      "upstream_path": "README.md",
+      "local_path": "assets/upstream/pharos/README.md",
+      "sha256": "5feb7aba5763d3de2259ffa98ab45a8b1b7677ac2c5c905b4a198408b1fc9be0",
+      "bytes": 2675,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/contracts/chat.md",
+      "local_path": "assets/upstream/pharos/agents/contracts/chat.md",
+      "sha256": "879504abba57e173f2747816073a37e7cbe252082205008abbd697ae8c54cbd8",
+      "bytes": 1595,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/contracts/main_agent.md",
+      "local_path": "assets/upstream/pharos/agents/contracts/main_agent.md",
+      "sha256": "69e2e6be6d2abf01717ab3288e24cb1a97b6bca3b027d656671fb6256d758a4e",
+      "bytes": 25390,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/contracts/paper_verifier.md",
+      "local_path": "assets/upstream/pharos/agents/contracts/paper_verifier.md",
+      "sha256": "9ee2cb52942ff1ef7f7f50c783edf40525a0d58d74f69185df0b9c12fcc2f9b0",
+      "bytes": 9488,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/contracts/reporter.md",
+      "local_path": "assets/upstream/pharos/agents/contracts/reporter.md",
+      "sha256": "0c7f0c69606877aae67c7fe7bb79cdd17507656f77fafc5e31be8ff6628f6f97",
+      "bytes": 12778,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/contracts/section_writer.md",
+      "local_path": "assets/upstream/pharos/agents/contracts/section_writer.md",
+      "sha256": "a97586971e52fdc05e1b83684bb5114bbcf525da665a4107b346e04f1718d191",
+      "bytes": 11970,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/contracts/verifier.md",
+      "local_path": "assets/upstream/pharos/agents/contracts/verifier.md",
+      "sha256": "da20ccebc5ff5a54c960006f54a35001600f1630246984a5f8b76dd45911da55",
+      "bytes": 14089,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/contracts/worker.md",
+      "local_path": "assets/upstream/pharos/agents/contracts/worker.md",
+      "sha256": "5bf9c86991723adc6f4f26b299bd9af82aa8e46308d4206705f25eb6feb915f5",
+      "bytes": 21899,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/resources/default-style/README.md",
+      "local_path": "assets/upstream/pharos/agents/resources/default-style/README.md",
+      "sha256": "faa38e560c2d7bb4370bc719743e0a0e317ec1d04674c361ffbbf9dbd561b585",
+      "bytes": 3384,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/resources/default-style/STYLE.md",
+      "local_path": "assets/upstream/pharos/agents/resources/default-style/STYLE.md",
+      "sha256": "b40085d998d76e35bdad4aba76751d3731a35d936c78ebec67f8dd78dd6f8e89",
+      "bytes": 5019,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/resources/default-style/TEMPLATE.tex",
+      "local_path": "assets/upstream/pharos/agents/resources/default-style/TEMPLATE.tex",
+      "sha256": "119615283525affc5348db2f3ce0f4ba935db5770072a807685f35fdeee247f4",
+      "bytes": 12858,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/main/math/assessing-genuine-mathematical-progress/SKILL.md",
+      "local_path": "assets/upstream/pharos/agents/skills/main/math/assessing-genuine-mathematical-progress/SKILL.md",
+      "sha256": "29c133216f5a4c4b6bd57949206a1f1b26539f01a812357f41fe3a601ab398ed",
+      "bytes": 6275,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/main/math/determining-when-to-abandon-a-proof-strategy/SKILL.md",
+      "local_path": "assets/upstream/pharos/agents/skills/main/math/determining-when-to-abandon-a-proof-strategy/SKILL.md",
+      "sha256": "4c84c5e548a9df8cfc2fc59efb02dc640b9feb03da5e940a493c426379f66aa6",
+      "bytes": 3003,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/main/math/evaluating-all-proof-strategies-and-allocating-workers/SKILL.md",
+      "local_path": "assets/upstream/pharos/agents/skills/main/math/evaluating-all-proof-strategies-and-allocating-workers/SKILL.md",
+      "sha256": "c311340075ef261b854a3776b4f80cda8801fa446d15cc5398624273bda10fca",
+      "bytes": 3461,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/main/math/prior-work/SKILL.md",
+      "local_path": "assets/upstream/pharos/agents/skills/main/math/prior-work/SKILL.md",
+      "sha256": "5a2eba82d69c4e0080de26fd22cd8c311c8c2b33af42011341a546cf6f94bbcf",
+      "bytes": 9097,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/main/math/route-plans/SKILL.md",
+      "local_path": "assets/upstream/pharos/agents/skills/main/math/route-plans/SKILL.md",
+      "sha256": "893536efd4f472861a06e31f0a502d5e51908a6e39df1975ccf59416e03ffb6d",
+      "bytes": 8727,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/main/operation/allocate-workers/SKILL.md",
+      "local_path": "assets/upstream/pharos/agents/skills/main/operation/allocate-workers/SKILL.md",
+      "sha256": "6424e1bbb91286400c989b8f07bb0c34cccbf6f7b9d98d663914a41320d613f0",
+      "bytes": 7242,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/main/operation/checkpoint/SKILL.md",
+      "local_path": "assets/upstream/pharos/agents/skills/main/operation/checkpoint/SKILL.md",
+      "sha256": "2f0a8fb7b5563ea32ce90311089c18c1d1221863cbf40bc840c6004859bf4e13",
+      "bytes": 15099,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/main/operation/human-interaction/SKILL.md",
+      "local_path": "assets/upstream/pharos/agents/skills/main/operation/human-interaction/SKILL.md",
+      "sha256": "42be720c6c61a063075f43e820475bd8d3c21671893f43ce24b39fb5e990af78",
+      "bytes": 5137,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/main/paper/outline-file-writing/SKILL.md",
+      "local_path": "assets/upstream/pharos/agents/skills/main/paper/outline-file-writing/SKILL.md",
+      "sha256": "8e60f291f2593fef5b069f859185dfa40a76a48e7581a77c6a214ae5ba0944ef",
+      "bytes": 12909,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/main/paper/paper/SKILL.md",
+      "local_path": "assets/upstream/pharos/agents/skills/main/paper/paper/SKILL.md",
+      "sha256": "68cad4e67a5a0d481856273ffc41701e5c51e5e8607bd3fec01a8d28f36bf03b",
+      "bytes": 10297,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/main/paper/paper-polish/SKILL.md",
+      "local_path": "assets/upstream/pharos/agents/skills/main/paper/paper-polish/SKILL.md",
+      "sha256": "b3867af47ae95b60df04696f31f8f9f034277356b3717c9f9032b6834449bb02",
+      "bytes": 7831,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/main/paper/paper-structure-planning/SKILL.md",
+      "local_path": "assets/upstream/pharos/agents/skills/main/paper/paper-structure-planning/SKILL.md",
+      "sha256": "ea3befea1ca13d097c7e5aa190521a959b46e720f226d694ec5096b4a9bfeb7d",
+      "bytes": 7757,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/main/paper/paper-style/SKILL.md",
+      "local_path": "assets/upstream/pharos/agents/skills/main/paper/paper-style/SKILL.md",
+      "sha256": "0e4337f2b538775ab06ea014e9d4640f1c1739d6bccf68729a0953a4f19bf1ee",
+      "bytes": 2886,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/main/paper/statement-writing/SKILL.md",
+      "local_path": "assets/upstream/pharos/agents/skills/main/paper/statement-writing/SKILL.md",
+      "sha256": "5e1ea7fbfdd64d47179e8d47b87407db7851f08d6375a791faa70e7edfd2a30f",
+      "bytes": 8855,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/paper-verify/verify-sequential-statements/SKILL.md",
+      "local_path": "assets/upstream/pharos/agents/skills/paper-verify/verify-sequential-statements/SKILL.md",
+      "sha256": "3167d4616203f8d67adec221ebec0424c0f8df6abbe44518d3b5188d4d589ae6",
+      "bytes": 5657,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/reporter/identify-key-ingredients/SKILL.md",
+      "local_path": "assets/upstream/pharos/agents/skills/reporter/identify-key-ingredients/SKILL.md",
+      "sha256": "cc0155b24bb5bfadddd36b5b88bb07bb0192e79240ad7c7d646e3f0caa0c664b",
+      "bytes": 8710,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/reporter/identify-key-steps/SKILL.md",
+      "local_path": "assets/upstream/pharos/agents/skills/reporter/identify-key-steps/SKILL.md",
+      "sha256": "386ea32c03d08cc7c3b00f927e8f04188a5c369c0f651fa71715c60cacdf5432",
+      "bytes": 9781,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/verify/check-referenced-statements/SKILL.md",
+      "local_path": "assets/upstream/pharos/agents/skills/verify/check-referenced-statements/SKILL.md",
+      "sha256": "8ad6aaeedc4c8af604d54bf2dc4cd0188b42b3284fa8ec14d030f602709e4d0c",
+      "bytes": 3410,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/verify/synthesize-verification-report/SKILL.md",
+      "local_path": "assets/upstream/pharos/agents/skills/verify/synthesize-verification-report/SKILL.md",
+      "sha256": "15728a59e4e841ec7d621cd476e7fca6e21f21c9e35546e7988c3ef99e9348e4",
+      "bytes": 2495,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/verify/verify-sequential-statements/SKILL.md",
+      "local_path": "assets/upstream/pharos/agents/skills/verify/verify-sequential-statements/SKILL.md",
+      "sha256": "f9db950ccac92a6c131db011184044f46e814df24f8fb179297046c15a80f31e",
+      "bytes": 3199,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/worker/compute/SKILL.md",
+      "local_path": "assets/upstream/pharos/agents/skills/worker/compute/SKILL.md",
+      "sha256": "f48c0482ddc8798479d63a4452538d1902e88669683181d17c4c7396991dae96",
+      "bytes": 2591,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/worker/construct-counterexamples/SKILL.md",
+      "local_path": "assets/upstream/pharos/agents/skills/worker/construct-counterexamples/SKILL.md",
+      "sha256": "dac7c1207a0462d978e39f5556ac1774662ca8a068ef71d895949072d8c2316f",
+      "bytes": 3157,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/worker/construct-toy-examples/SKILL.md",
+      "local_path": "assets/upstream/pharos/agents/skills/worker/construct-toy-examples/SKILL.md",
+      "sha256": "36bd2f2f392ab98b7e62aaad75d7fa3d20c6d45ae6d3b734603e3eff488b1d51",
+      "bytes": 2163,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/worker/direct-proving/SKILL.md",
+      "local_path": "assets/upstream/pharos/agents/skills/worker/direct-proving/SKILL.md",
+      "sha256": "de2fede84c41329317e56d29da71302a28b3f6a41b8ac3018095985d392f381b",
+      "bytes": 5346,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/worker/identify-key-failures/SKILL.md",
+      "local_path": "assets/upstream/pharos/agents/skills/worker/identify-key-failures/SKILL.md",
+      "sha256": "02ec4a9d801838685d4f1566d3cf8c46c6f129ac71d9e52bde8c8cbb75bea093",
+      "bytes": 2346,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/worker/obtain-immediate-conclusions/SKILL.md",
+      "local_path": "assets/upstream/pharos/agents/skills/worker/obtain-immediate-conclusions/SKILL.md",
+      "sha256": "5d203469d2dec4b00663d3b81c0df412e5a62d98420cba8b0a63c7a904731125",
+      "bytes": 2345,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/worker/propose-subgoal-decomposition-plans/SKILL.md",
+      "local_path": "assets/upstream/pharos/agents/skills/worker/propose-subgoal-decomposition-plans/SKILL.md",
+      "sha256": "47fba96ab5cc52bd5fa6af6940e7051bd2c1a744381d2c0527465690d398508a",
+      "bytes": 2320,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/worker/query-memory/SKILL.md",
+      "local_path": "assets/upstream/pharos/agents/skills/worker/query-memory/SKILL.md",
+      "sha256": "deb7d1b3c095e979116a8ada6767384f48a2bf56babccf28efa9b645f116e971",
+      "bytes": 3715,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/worker/search-math-results/SKILL.md",
+      "local_path": "assets/upstream/pharos/agents/skills/worker/search-math-results/SKILL.md",
+      "sha256": "204020ea7b7a3b554555b4a831e4d15dc58a90e519769c52a043ef7da61951a6",
+      "bytes": 4208,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/skills/worker/verify-proof/SKILL.md",
+      "local_path": "assets/upstream/pharos/agents/skills/worker/verify-proof/SKILL.md",
+      "sha256": "657b159193675ef438aea5d0119ddbe62ea8ad6592edd45228fbc0e63fedb65d",
+      "bytes": 5649,
+      "modified": false
+    },
+    {
+      "upstream_path": "docs/architecture.md",
+      "local_path": "assets/upstream/pharos/docs/architecture.md",
+      "sha256": "8465602a1f5eefd79730ada61391b38ef8897084875a09d9d4211ebd58db4185",
+      "bytes": 3953,
+      "modified": false
+    },
+    {
+      "upstream_path": "docs/cli-and-tools.md",
+      "local_path": "assets/upstream/pharos/docs/cli-and-tools.md",
+      "sha256": "7248de50b6c6ef9eb43819ef98400a22a7384e13a89e4f8e5afc1d8a0b80e041",
+      "bytes": 3543,
+      "modified": false
+    },
+    {
+      "upstream_path": "docs/configuration.md",
+      "local_path": "assets/upstream/pharos/docs/configuration.md",
+      "sha256": "ad47c4a19475fe63fa3152e288f6a5c418d64887a69256975a06756ec10d4bd0",
+      "bytes": 3111,
+      "modified": false
+    },
+    {
+      "upstream_path": "docs/getting-started.md",
+      "local_path": "assets/upstream/pharos/docs/getting-started.md",
+      "sha256": "be6159a6ee4e38946a67c75f37b58c6c1a8b9ab7ea0d9053f79af07e5e7bd801",
+      "bytes": 2813,
+      "modified": false
+    },
+    {
+      "upstream_path": "docs/operating-guide.md",
+      "local_path": "assets/upstream/pharos/docs/operating-guide.md",
+      "sha256": "c6f70304a71ecbc4640d069dd85d69f747c8044c439cb0cda60e1d65f5f99f9a",
+      "bytes": 2892,
+      "modified": false
+    },
+    {
+      "upstream_path": "docs/operations.md",
+      "local_path": "assets/upstream/pharos/docs/operations.md",
+      "sha256": "021d3df48c5a186db23f68e12d7bdcb5a018a52871e036a2afef2bec917aacee",
+      "bytes": 3212,
+      "modified": false
+    },
+    {
+      "upstream_path": "pharos/core/bm25.py",
+      "local_path": "assets/upstream/pharos/pharos/core/bm25.py",
+      "sha256": "2b90aad24513c3c320ea970eed77f203a0d0d1297c42bfef9e0c1b0bcb0bf87a",
+      "bytes": 1666,
+      "modified": false
+    },
+    {
+      "upstream_path": "pharos/core/schema.py",
+      "local_path": "assets/upstream/pharos/pharos/core/schema.py",
+      "sha256": "2e9c4fa8e80ab38a170432605b5c351acec1ab7bb2c12e7bce57e1a2fe731038",
+      "bytes": 3099,
+      "modified": false
+    },
+    {
+      "upstream_path": "pharos/execution/scaffold.py",
+      "local_path": "assets/upstream/pharos/pharos/execution/scaffold.py",
+      "sha256": "e4528d4e5f65ce68e2f6ff2c9c05aa2158b866b232ef95fa3fe989831e38974f",
+      "bytes": 21120,
+      "modified": false
+    },
+    {
+      "upstream_path": "pharos/orchestration/subagent.py",
+      "local_path": "assets/upstream/pharos/pharos/orchestration/subagent.py",
+      "sha256": "90fd06eb4d38a4cb423f2abe3b88022b85aa466641eee1a72d3580ef583e2b46",
+      "bytes": 1754,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/contracts/main_agent.md",
+      "local_path": "prompts/main.md",
+      "sha256": "69e2e6be6d2abf01717ab3288e24cb1a97b6bca3b027d656671fb6256d758a4e",
+      "bytes": 25390,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/contracts/worker.md",
+      "local_path": "prompts/worker.md",
+      "sha256": "5bf9c86991723adc6f4f26b299bd9af82aa8e46308d4206705f25eb6feb915f5",
+      "bytes": 21899,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/contracts/verifier.md",
+      "local_path": "prompts/verifier.md",
+      "sha256": "da20ccebc5ff5a54c960006f54a35001600f1630246984a5f8b76dd45911da55",
+      "bytes": 14089,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/contracts/reporter.md",
+      "local_path": "prompts/reporter.md",
+      "sha256": "0c7f0c69606877aae67c7fe7bb79cdd17507656f77fafc5e31be8ff6628f6f97",
+      "bytes": 12778,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/contracts/paper_verifier.md",
+      "local_path": "prompts/paper_verifier.md",
+      "sha256": "9ee2cb52942ff1ef7f7f50c783edf40525a0d58d74f69185df0b9c12fcc2f9b0",
+      "bytes": 9488,
+      "modified": false
+    },
+    {
+      "upstream_path": "agents/contracts/section_writer.md",
+      "local_path": "prompts/section_writer.md",
+      "sha256": "a97586971e52fdc05e1b83684bb5114bbcf525da665a4107b346e04f1718d191",
+      "bytes": 11970,
+      "modified": false
+    },
+    {
+      "upstream_path": "OPERATOR.md",
+      "local_path": "assets/project/OPERATOR.md",
+      "sha256": "2a3a3df3c3484922924e446debcf3793fbfce83f603c6daffb59c93c6499d8d7",
+      "bytes": 695,
+      "modified": false
+    },
+    {
+      "upstream_path": "pharos/verify/prechecks.py",
+      "local_path": "assets/upstream/pharos/pharos/verify/prechecks.py",
+      "sha256": "65b0936eee46a2e5505531a653ebe67ab7cc8f899cb1bcdedce6146613397073",
+      "bytes": 3221,
+      "modified": false
+    },
+    {
+      "upstream_path": "pharos/core/factgraph.py",
+      "local_path": "assets/upstream/pharos/pharos/core/factgraph.py",
+      "sha256": "5e52988d711fa66b49859d78755e5447e1d026c79ac0c051a2b424699ede6424",
+      "bytes": 11799,
+      "modified": false
+    },
+    {
+      "upstream_path": "pharos/gateway/server.py",
+      "local_path": "assets/upstream/pharos/pharos/gateway/server.py",
+      "sha256": "2bb8f18ef1f872c06be02a5a1f6d2f265991fb12f3d325b13f05e09d76a2ec05",
+      "bytes": 17390,
+      "modified": false
+    }
+  ]
+}

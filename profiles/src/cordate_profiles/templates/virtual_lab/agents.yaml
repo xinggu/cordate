@@ -1,0 +1,64 @@
+name: Virtual Lab
+project:
+  completion:
+    goal: goal
+    material: lab_status
+    where:
+      domain.outcome: completed
+      record_state: active
+    writer_roles:
+    - coordinator
+executors:
+  pi:
+    kind: pi
+    options:
+      temperature: 0.2
+deployment:
+  node_id: research-node
+  instance_groups:
+    principal_investigator:
+      character: principal_investigator
+      max_concurrent: 2
+    scientific_critic:
+      character: scientific_critic
+      max_concurrent: 2
+    statistician:
+      character: statistician
+      max_concurrent: 2
+    signal_scientist:
+      character: signal_scientist
+      max_concurrent: 2
+    coordinator:
+      character: coordinator
+      count: 1
+  defaults:
+    model: openai/gpt-5.2
+triggers:
+  virtual_lab_principal_investigator:
+    material: turn_tasks
+    where:
+      domain.role: principal_investigator
+      status: pending
+    roles:
+      principal_investigator: 1
+  virtual_lab_scientific_critic:
+    material: turn_tasks
+    where:
+      domain.role: scientific_critic
+      status: pending
+    roles:
+      scientific_critic: 1
+  virtual_lab_signal_scientist:
+    material: turn_tasks
+    where:
+      domain.role: signal_scientist
+      status: pending
+    roles:
+      signal_scientist: 1
+  virtual_lab_statistician:
+    material: turn_tasks
+    where:
+      domain.role: statistician
+      status: pending
+    roles:
+      statistician: 1

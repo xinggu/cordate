@@ -1,0 +1,21 @@
+name: 项目验收
+kind: list
+initial_status: pending
+status_values:
+- pending
+- accepted
+status_requirements:
+  accepted:
+    evidence_refs: true
+domain_fields:
+  summary:
+    type: string
+    description: 交付范围和实际验收结果
+    required: true
+  review:
+    type: record_ref
+    description: 具体审查或交付记录
+    required: true
+    reference_where:
+      material: reports
+      record_state: active

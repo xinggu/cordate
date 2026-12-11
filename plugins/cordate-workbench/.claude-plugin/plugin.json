@@ -1,0 +1,13 @@
+{
+  "name": "cordate-workbench",
+  "version": "0.7.0",
+  "author": {"name": "Cordate"},
+  "description": "在 Claude Code 对话中创建科研课题、选择智能体方案、查看运行设置和打开本机工作台。",
+  "mcpServers": {
+    "cordate-workbench": {
+      "command": "/bin/sh",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/bin/start"],
+      "env": {"CORDATE_PLUGIN_CLIENT": "claude"}
+    }
+  }
+}

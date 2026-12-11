@@ -1,0 +1,232 @@
+{
+  "project": "STORM",
+  "repository": "https://github.com/stanford-oval/storm",
+  "commit": "fb951af7744dab086e34962e9bc6fe878e145f83",
+  "license": "MIT",
+  "retrieved_at": "2026-11-11",
+  "files": [
+    {
+      "source_path": "LICENSE",
+      "path": "assets/upstream/LICENSE",
+      "sha256": "88241386c28ff04821832762714c9ff0d22c4de6b0633d11554e69a968a718e0",
+      "bytes": 1091,
+      "modified": false
+    },
+    {
+      "source_path": "README.md",
+      "path": "assets/upstream/README.md",
+      "sha256": "711016d02ae72a43ae96198ede47ee0b36ab10029b323a76eb2d3cd87413e2a2",
+      "bytes": 20091,
+      "modified": false
+    },
+    {
+      "source_path": "setup.py",
+      "path": "assets/upstream/setup.py",
+      "sha256": "269047658954b0857e8a8bb6c6bca0c15821731dfd471d336064b7c2520ff2c7",
+      "bytes": 1267,
+      "modified": false
+    },
+    {
+      "source_path": "knowledge_storm/interface.py",
+      "path": "assets/upstream/knowledge_storm/interface.py",
+      "sha256": "d5593631bda5f3c6520181a46d44b2c4b02fbbc443dd8720a4f8e587a533d4f6",
+      "bytes": 21021,
+      "modified": false
+    },
+    {
+      "source_path": "knowledge_storm/utils.py",
+      "path": "assets/upstream/knowledge_storm/utils.py",
+      "sha256": "de70f1ab3857294e70cd82501693a431d83581697f471848217d27c406fab11b",
+      "bytes": 31781,
+      "modified": false
+    },
+    {
+      "source_path": "knowledge_storm/rm.py",
+      "path": "assets/upstream/knowledge_storm/rm.py",
+      "sha256": "b3fc194977e77a8d37aad7413b46db1af49e8f59b5ab0283ae86c43ee05a88c3",
+      "bytes": 47638,
+      "modified": false
+    },
+    {
+      "source_path": "knowledge_storm/storm_wiki/engine.py",
+      "path": "assets/upstream/knowledge_storm/storm_wiki/engine.py",
+      "sha256": "80dc4a50dbb793b28f11563909dae2a72104228bea22484b01585f362aceb011",
+      "bytes": 17988,
+      "modified": false
+    },
+    {
+      "source_path": "knowledge_storm/storm_wiki/modules/__init__.py",
+      "path": "assets/upstream/knowledge_storm/storm_wiki/modules/__init__.py",
+      "sha256": "29e566b8b2ed021b87ede018c5b54399b4b3aa4411ae3f528e28881b830dc12e",
+      "bytes": 123,
+      "modified": false
+    },
+    {
+      "source_path": "knowledge_storm/storm_wiki/modules/article_generation.py",
+      "path": "assets/upstream/knowledge_storm/storm_wiki/modules/article_generation.py",
+      "sha256": "4a720281589fb9e227526a9d5f66f03b57ae5356b3d7741c3e960d347cfcde9f",
+      "bytes": 7385,
+      "modified": false
+    },
+    {
+      "source_path": "knowledge_storm/storm_wiki/modules/article_polish.py",
+      "path": "assets/upstream/knowledge_storm/storm_wiki/modules/article_polish.py",
+      "sha256": "b45635efe7c9c14847e8a5bd784011958dd60628aa866f139f212c644b352057",
+      "bytes": 4752,
+      "modified": false
+    },
+    {
+      "source_path": "knowledge_storm/storm_wiki/modules/callback.py",
+      "path": "assets/upstream/knowledge_storm/storm_wiki/modules/callback.py",
+      "sha256": "4868e9c1a9cd4fecfb950d2ad440fbb0d5b968c134933c3b995f54654b7d7f10",
+      "bytes": 1219,
+      "modified": false
+    },
+    {
+      "source_path": "knowledge_storm/storm_wiki/modules/knowledge_curation.py",
+      "path": "assets/upstream/knowledge_storm/storm_wiki/modules/knowledge_curation.py",
+      "sha256": "c3f037dc808287631825e6e9bb4dd0b51b9ca43f1c790a713d41513b7ae2c7e0",
+      "bytes": 16320,
+      "modified": false
+    },
+    {
+      "source_path": "knowledge_storm/storm_wiki/modules/outline_generation.py",
+      "path": "assets/upstream/knowledge_storm/storm_wiki/modules/outline_generation.py",
+      "sha256": "a3bb280d0a51464e6a4a57f89293354fe59b4097e4b26dfba7f9fb5cfd367447",
+      "bytes": 7352,
+      "modified": false
+    },
+    {
+      "source_path": "knowledge_storm/storm_wiki/modules/persona_generator.py",
+      "path": "assets/upstream/knowledge_storm/storm_wiki/modules/persona_generator.py",
+      "sha256": "5c387e2428808ed6895aad0268fbd7664fcebf362e2cf2a87dde3f712762e219",
+      "bytes": 6621,
+      "modified": false
+    },
+    {
+      "source_path": "knowledge_storm/storm_wiki/modules/retriever.py",
+      "path": "assets/upstream/knowledge_storm/storm_wiki/modules/retriever.py",
+      "sha256": "df73a7fbb9baa0d61b3e1d92f9a84b0d00adada45a640439c9e6226d0eae4b12",
+      "bytes": 4973,
+      "modified": false
+    },
+    {
+      "source_path": "knowledge_storm/storm_wiki/modules/storm_dataclass.py",
+      "path": "assets/upstream/knowledge_storm/storm_wiki/modules/storm_dataclass.py",
+      "sha256": "185f8c95181ea201ff66febb8c57f1df4e89d1738ff163a0c718aa2e3b431124",
+      "bytes": 19508,
+      "modified": false
+    }
+  ],
+  "prompts": [
+    {
+      "path": "prompts/WriteSection.md",
+      "source_path": "knowledge_storm/storm_wiki/modules/article_generation.py",
+      "symbol": "WriteSection",
+      "extraction": "ast.get_docstring (the original dedented Signature instructions)",
+      "sha256": "51f363532c5753b8ba65b8290a5716455a232a29f36e46950f94ebe911ae7fce"
+    },
+    {
+      "path": "prompts/WriteLeadSection.md",
+      "source_path": "knowledge_storm/storm_wiki/modules/article_polish.py",
+      "symbol": "WriteLeadSection",
+      "extraction": "ast.get_docstring (the original dedented Signature instructions)",
+      "sha256": "1af11f2806fb724f080c4098bc79f7a5f683b3b2eac8609a0b11da9c4bbadb7f"
+    },
+    {
+      "path": "prompts/PolishPage.md",
+      "source_path": "knowledge_storm/storm_wiki/modules/article_polish.py",
+      "symbol": "PolishPage",
+      "extraction": "ast.get_docstring (the original dedented Signature instructions)",
+      "sha256": "fa7ed91ba9f2a33305c801828e399014c69272774a8953df17930a78886e3079"
+    },
+    {
+      "path": "prompts/AskQuestion.md",
+      "source_path": "knowledge_storm/storm_wiki/modules/knowledge_curation.py",
+      "symbol": "AskQuestion",
+      "extraction": "ast.get_docstring (the original dedented Signature instructions)",
+      "sha256": "7ad63816bf72709892b41195fa4c217463c80d3d86c98331c6d7da77eac9e59a"
+    },
+    {
+      "path": "prompts/AskQuestionWithPersona.md",
+      "source_path": "knowledge_storm/storm_wiki/modules/knowledge_curation.py",
+      "symbol": "AskQuestionWithPersona",
+      "extraction": "ast.get_docstring (the original dedented Signature instructions)",
+      "sha256": "b75dae97c983d27f99682b6577bfd223a7a32d23b0574ac28c723e22333fdcfd"
+    },
+    {
+      "path": "prompts/QuestionToQuery.md",
+      "source_path": "knowledge_storm/storm_wiki/modules/knowledge_curation.py",
+      "symbol": "QuestionToQuery",
+      "extraction": "ast.get_docstring (the original dedented Signature instructions)",
+      "sha256": "ff66ac8fc475baf28d33082f11019a555e56437805d9d79ae5e1f1ead21a4b28"
+    },
+    {
+      "path": "prompts/AnswerQuestion.md",
+      "source_path": "knowledge_storm/storm_wiki/modules/knowledge_curation.py",
+      "symbol": "AnswerQuestion",
+      "extraction": "ast.get_docstring (the original dedented Signature instructions)",
+      "sha256": "c5bda6d661f16adf93c57763bdaa759ecc0b7b76fea16cc1060703110561dc55"
+    },
+    {
+      "path": "prompts/WritePageOutline.md",
+      "source_path": "knowledge_storm/storm_wiki/modules/outline_generation.py",
+      "symbol": "WritePageOutline",
+      "extraction": "ast.get_docstring (the original dedented Signature instructions)",
+      "sha256": "6602527e439c13d7ff457dccd5725da0574115405ebcbaefa57a79a6c8880501"
+    },
+    {
+      "path": "prompts/WritePageOutlineFromConv.md",
+      "source_path": "knowledge_storm/storm_wiki/modules/outline_generation.py",
+      "symbol": "WritePageOutlineFromConv",
+      "extraction": "ast.get_docstring (the original dedented Signature instructions)",
+      "sha256": "2c1ca4837aadc7de8a162facb70b639c3779fd99bc05848dc106d4a7b837f985"
+    },
+    {
+      "path": "prompts/FindRelatedTopic.md",
+      "source_path": "knowledge_storm/storm_wiki/modules/persona_generator.py",
+      "symbol": "FindRelatedTopic",
+      "extraction": "ast.get_docstring (the original dedented Signature instructions)",
+      "sha256": "85ca25eca03ae037239b0e194d919ac0a66023f21cf2b27646f7bbfeb52313d4"
+    },
+    {
+      "path": "prompts/GenPersona.md",
+      "source_path": "knowledge_storm/storm_wiki/modules/persona_generator.py",
+      "symbol": "GenPersona",
+      "extraction": "ast.get_docstring (the original dedented Signature instructions)",
+      "sha256": "1b253839d4b4de315b4a540ce440a147fd4072c16f610a5c305de211bed6bda4"
+    }
+  ],
+  "pure_functions": [
+    {
+      "symbol": "ArticleTextProcessing.limit_word_count_preserve_newline",
+      "source_path": "knowledge_storm/utils.py",
+      "sha256": "9c6ab8d5e5f9b748e44ab6830795ae039cdd82322d7e099478926dac08d902ec"
+    },
+    {
+      "symbol": "ArticleTextProcessing.remove_citations",
+      "source_path": "knowledge_storm/utils.py",
+      "sha256": "d975f445c55ffa3408a320caeb3bf5dadeea4ae57dbe656dc39f801206ee1bdf"
+    },
+    {
+      "symbol": "ArticleTextProcessing.remove_uncompleted_sentences_with_citations",
+      "source_path": "knowledge_storm/utils.py",
+      "sha256": "7271f690258d4f33479b9b882750aa0b15283b64e20b62b5d1e806654a431997"
+    },
+    {
+      "symbol": "ArticleTextProcessing.clean_up_outline",
+      "source_path": "knowledge_storm/utils.py",
+      "sha256": "27fd173a5189b2a556218e375f8a75581ca58390080a11ba0ac8aebf352f9bc2"
+    },
+    {
+      "symbol": "ArticleTextProcessing.clean_up_section",
+      "source_path": "knowledge_storm/utils.py",
+      "sha256": "9a0e083f1ee2afa6188b78de3506a38a92beea99234eb0067a7eb8996b02147e"
+    },
+    {
+      "symbol": "ArticleTextProcessing.update_citation_index",
+      "source_path": "knowledge_storm/utils.py",
+      "sha256": "04250ce7cc90f24866f3b2addde1b9ed5d5a96a50277e3a51a9bff1c2a7b85f7"
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+prompt: prompts/native_requirements.md
+instruction_assets:
+- assets/native/state-protocol.md
+tools:
+- state.describe
+- state.get
+- state.query
+- state.append
+- state.set_status
+permissions:
+  checks:
+    read: true
+    write: true
+  facts:
+    read: true
+  filings:
+    read: true
+  notes:
+    read: true
+  proposals:
+    read: true
+  review_tasks:
+    read: true
+    write: true
+permission_limits: characters/permission-limits.json
+placement: master_only
+project_concurrency_limit: 1
+model_policy: reviewer_models
+task_completion:
+  status_in:
+  - done
+  - cancelled

@@ -1,0 +1,170 @@
+{
+  "project": "Xean",
+  "repository": "https://github.com/chaoxu/xean",
+  "ref": "main",
+  "commit": "26669ebb071f8fc13e8a51f66a474d7ce9af387a",
+  "version": "4.5.0",
+  "license": "MIT",
+  "retrieved_at": "2026-11-11",
+  "upstream_files": [
+    {
+      "path": "LICENSE",
+      "saved_as": "assets/upstream/LICENSE",
+      "bytes": 1064,
+      "sha256": "58289a0afef3bb9eac410fe55cb8d2c13d51a51086137cfa1ad597ebe8bf300a"
+    },
+    {
+      "path": "README.md",
+      "saved_as": "assets/upstream/README.md",
+      "bytes": 12646,
+      "sha256": "f4e92a6f93971ffad8254e35db85645ef057c2ebfd1398bd02403cbdcb94414e"
+    },
+    {
+      "path": "AGENTS.md",
+      "saved_as": "assets/upstream/AGENTS.md",
+      "bytes": 3482,
+      "sha256": "a321df127e2261bdfde63d4c20257d85b7f18bfdc9955143a02201e39fcc84e9"
+    },
+    {
+      "path": "CITATION.cff",
+      "saved_as": "assets/upstream/CITATION.cff",
+      "bytes": 183,
+      "sha256": "cac841b3b7dc3297a80713cf4bb3898d069f2aeb8f3e00d3404a49c6a9e253d0"
+    },
+    {
+      "path": "release-notes.md",
+      "saved_as": "assets/upstream/release-notes.md",
+      "bytes": 2363,
+      "sha256": "ba2b466934b7b2c1d7e20113887b2335a3ebb4fc3eb7e7b1fdd1051e870f40ea"
+    },
+    {
+      "path": "package.json",
+      "saved_as": "assets/upstream/package.json",
+      "bytes": 1695,
+      "sha256": "f14343aa580dc38ac94cf5ea9cd0f177a795cc74dfe305969d8150e90fe81e76"
+    },
+    {
+      "path": "docs/faq.md",
+      "saved_as": "assets/upstream/docs/faq.md",
+      "bytes": 8746,
+      "sha256": "9b7d68ca362e3d66a58a96c01dd6719bfd72b7384dea83c8dff581498bb0b369"
+    },
+    {
+      "path": "examples/task.json",
+      "saved_as": "assets/upstream/examples/task.json",
+      "bytes": 131,
+      "sha256": "163325eb7282260812b8528d80b6aa1424f9130969b212deb918658e53bdfed5"
+    },
+    {
+      "path": "examples/settings.json",
+      "saved_as": "assets/upstream/examples/settings.json",
+      "bytes": 651,
+      "sha256": "01bd673f44090d0c7754a8d5df4daf0118012161d271f17154f6a354d2f6b868"
+    },
+    {
+      "path": "src/policy/prompts.ts",
+      "saved_as": "assets/upstream/src/policy/prompts.ts",
+      "bytes": 27907,
+      "sha256": "4d5a92b70347ea213f17080d17941a74b82f58d9e17e898b885239972b734e3b"
+    },
+    {
+      "path": "src/policy/contracts.ts",
+      "saved_as": "assets/upstream/src/policy/contracts.ts",
+      "bytes": 13691,
+      "sha256": "6ff82e8cbafb9e226f02302887e2d371df1fbf3025b0d4ff5329906ce4894505"
+    },
+    {
+      "path": "src/policy/settings.ts",
+      "saved_as": "assets/upstream/src/policy/settings.ts",
+      "bytes": 2156,
+      "sha256": "ed687731a7d4e6b51fca937cca4dcfb0cf49560b5f76040f0cc821a466d0ee58"
+    },
+    {
+      "path": "src/policy/support.ts",
+      "saved_as": "assets/upstream/src/policy/support.ts",
+      "bytes": 2850,
+      "sha256": "336dd2e9c2206cf77efea05d4310af60919f5cc0f804499b7bf9886334c13889"
+    },
+    {
+      "path": "src/policy/verification.ts",
+      "saved_as": "assets/upstream/src/policy/verification.ts",
+      "bytes": 1271,
+      "sha256": "8598d55186c2508e9fe2832508f79068b5f4a3dcca89fba49c95836acf737ec3"
+    },
+    {
+      "path": "src/workflow.ts",
+      "saved_as": "assets/upstream/src/workflow.ts",
+      "bytes": 19281,
+      "sha256": "429d5dc5092f7faab1037dc5591debf6c8b80698f8c3ce8f9d414f4381cd87b0"
+    },
+    {
+      "path": "src/verification.ts",
+      "saved_as": "assets/upstream/src/verification.ts",
+      "bytes": 5154,
+      "sha256": "b6e9ee3b84734c7d41a99de46ee57822da0112ea1d43749ae4c66b10273129d1"
+    },
+    {
+      "path": "src/state.ts",
+      "saved_as": "assets/upstream/src/state.ts",
+      "bytes": 6195,
+      "sha256": "b4fa73e26a159c22675f9fdd2082db55eac2900974b1b02bfb0a3fb16f70a86e"
+    },
+    {
+      "path": "src/role-runtime.ts",
+      "saved_as": "assets/upstream/src/role-runtime.ts",
+      "bytes": 18115,
+      "sha256": "7a2147acec88f5a760dce6f717daa3eca2819469716336fc79a92c74a1633a1e"
+    }
+  ],
+  "rendered_system_prompts": [
+    {
+      "path": "prompts/verifier.md",
+      "source": "src/policy/prompts.ts",
+      "function": "verdictSystem",
+      "sha256": "8ecc2d3eebd590c0185990b13917ad62d831e466bdbea52a965581e9a391b4a9",
+      "changes": "none; exact upstream system string after constant interpolation and space joining"
+    },
+    {
+      "path": "prompts/explorer.md",
+      "source": "src/policy/prompts.ts",
+      "function": "explorerCall",
+      "sha256": "89074e2bbee0ba9982e89f525964f711a6bd07bb0472d4b419298655ef81d6d6",
+      "changes": "none; exact upstream system string after constant interpolation and space joining"
+    },
+    {
+      "path": "prompts/coordinator.md",
+      "source": "src/policy/prompts.ts",
+      "function": "coordinatorCall",
+      "sha256": "6600bbb5f354b0cd36ae692d1a6825b572eabd0f9b56319aa994512746230617",
+      "changes": "none; exact upstream system string after constant interpolation and space joining"
+    },
+    {
+      "path": "prompts/coordinator_verify_on_solution.md",
+      "source": "src/policy/prompts.ts",
+      "function": "coordinatorCall",
+      "sha256": "9823198d7e4f314bf147bc7c0b3e4cd046da938403bbe9ffc98dfac8b13a1334",
+      "changes": "none; exact upstream system string after constant interpolation and space joining"
+    },
+    {
+      "path": "prompts/statement.md",
+      "source": "src/policy/prompts.ts",
+      "function": "statementCall",
+      "sha256": "99a87ff4021763ddecc1f6122311136ef0f4f97265b43a719f1f6d9a461624bf",
+      "changes": "none; exact upstream system string after constant interpolation and space joining"
+    },
+    {
+      "path": "prompts/proof.md",
+      "source": "src/policy/prompts.ts",
+      "function": "proofCall",
+      "sha256": "dd95f750c72e47df01e7c972218789c3954b7ed2fcdb575c36ae11ab3ce84e93",
+      "changes": "none; exact upstream system string after constant interpolation and space joining"
+    },
+    {
+      "path": "prompts/reconstruction.md",
+      "source": "src/policy/prompts.ts",
+      "function": "reconstructionCall",
+      "sha256": "5a5b8b12f63cf0a038e954a2871dd46b4d6577934782a1b4f50514268fa6ce16",
+      "changes": "none; exact upstream system string after constant interpolation and space joining"
+    }
+  ]
+}

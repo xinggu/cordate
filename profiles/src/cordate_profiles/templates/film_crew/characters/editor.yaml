@@ -1,0 +1,49 @@
+name: 剪辑与交付
+tools:
+- state.describe
+- state.get
+- state.query
+- state.append
+- state.board
+- state.set_status
+- shared.read
+- shared.write
+- render_movie
+- custom.read_asset
+required_assets:
+- project.yaml
+instruction_assets:
+- assets/methods/editor.md
+task_completion:
+  status_in:
+  - done
+  - blocked
+permissions:
+  read:
+    tasks:
+      records: bound_record
+    shared_files: {}
+    discussion: {}
+    assets_log: {}
+    cuts: {}
+    delivery: {}
+    plans: {}
+  write:
+    discussion:
+      actions:
+      - reply_assigned
+      - edit_own
+    shared_files:
+      actions:
+      - append
+      - replace
+    tasks:
+      actions:
+      - set_status
+      records: bound_record
+    cuts:
+      actions:
+      - append
+reference_assets:
+- assets/upstream/pipelines/script2video_pipeline.py
+- assets/upstream/prompts/workflow.md

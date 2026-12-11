@@ -1,0 +1,58 @@
+name: 研究与完成提案
+kind: list
+initial_status: pending
+status_values:
+- pending
+- accepted
+- rejected
+- needs_revision
+- withdrawn
+domain_fields:
+  summary:
+    type: string
+    description: 候选结果或目标变更的摘要；具体请求保存在本记录的业务字段中。
+  action:
+    type: string
+    required: true
+    description: 请求的科研变更；审核者检查其适用性后按自身写权限执行。
+    enum:
+    - append
+    - replace
+    - invalidate
+    - set_status
+  target_material:
+    type: string
+    required: true
+    description: 此次请求希望审核者处理的材料；普通业务字段，不授予目标写权限。
+    enum:
+    - facts
+    - tasks
+  reason:
+    type: string
+    description: 撤销、重审或状态变更的具体科学理由。
+  candidate:
+    type: object
+    description: 新增或替换候选的完整 entry；正文保持不变，目标材料 schema 在正式写入时校验。
+  requested_status:
+    type: string
+    description: set_status 请求希望获得的状态；由审核者核对目标的状态转换规则。
+  target_ref:
+    type: record_ref
+    description: 非新增请求所针对的现有记录；审核者核对它与目标材料、请求动作一致。
+  evidence_refs:
+    type: array
+    description: 供审查使用的实际共享证据引用；引用存在不代表科学判断已经成立。
+    items: record_ref
+  resubmits:
+    type: record_ref
+    description: 本次修订所依据的旧提案；旧记录及意见继续保留。
+status_requirements:
+  accepted:
+    reason: true
+    evidence_refs: true
+  rejected:
+    reason: true
+    evidence_refs: true
+  needs_revision:
+    reason: true
+    evidence_refs: true

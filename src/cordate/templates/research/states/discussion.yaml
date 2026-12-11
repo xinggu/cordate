@@ -1,0 +1,11 @@
+name: 研究讨论板
+kind: message_board
+domain_fields:
+  contribution:
+    type: string
+    required: true
+    description: 围绕目标提交的思路、推导、实验结果或无效路径说明。
+  evidence_refs:
+    type: array
+    description: 支持此次讨论内容的共享证据引用；讨论目标使用核心 thread_ref。
+    items: record_ref

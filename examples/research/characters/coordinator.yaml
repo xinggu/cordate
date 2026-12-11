@@ -1,0 +1,23 @@
+name: 任务协调主控
+required_assets:
+- project.yaml
+placement: master_only
+project_concurrency_limit: 1
+tools:
+- state.set_status
+- state.describe
+- state.get
+- state.query
+- state.append
+- state.board
+required_tools:
+- state.query
+- state.append
+permissions:
+  proposals: {read: true}
+  goal: {read: true, write: true}
+  discussion: {read: true, write: true}
+  facts: {read: true}
+  tasks: {read: true, write: true}
+  user_messages: {read: true}
+permission_limits: characters/permission-limits.json

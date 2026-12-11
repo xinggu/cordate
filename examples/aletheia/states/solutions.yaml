@@ -1,0 +1,18 @@
+name: 验证通过的解答
+kind: list
+domain_fields:
+  problem_ref:
+    type: record_ref
+    required: true
+    reference_where: {material: problems, record_state: active}
+    description: 所答原题。
+  candidate_ref:
+    type: record_ref
+    required: true
+    reference_where: {material: candidates, record_state: active, status: correct}
+    description: 被核查的最终版本。
+  review_ref:
+    type: record_ref
+    required: true
+    reference_where: {material: reviews, record_state: active}
+    description: 该版本的独立核查报告。

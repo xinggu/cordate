@@ -1,0 +1,23 @@
+name: 原生研究知识图谱
+kind: graph
+domain_fields:
+  key:
+    type: string
+    required: true
+    description: 输入中的节点或边标识，用于对照输入和分批去重。
+    minLength: 1
+  label:
+    type: string
+    required: true
+    description: 概念名称或关系原文。
+    minLength: 1
+  source_refs:
+    type: array
+    required: true
+    description: 真实来源记录引用，由框架检查存在性与读取权。
+    items: record_ref
+  evidence_status:
+    type: string
+    required: true
+    description: 输入来源性质；不得在导入时升级为已证实。
+    minLength: 1

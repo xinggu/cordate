@@ -1,0 +1,24 @@
+name: 构建与测试
+kind: list
+domain_fields:
+  summary:
+    type: string
+    description: 测试范围与失败用例
+    required: true
+  command:
+    type: string
+    description: 可复验的命令和运行条件
+    required: true
+  exit_code:
+    type: integer
+    description: 实际执行退出码
+    required: true
+  tested:
+    type: array
+    description: 接受测试的具体文件版本
+    required: true
+    items: record_ref
+    reference_where:
+      material: shared_files
+      record_state: active
+    minItems: 1

@@ -1,0 +1,457 @@
+{
+  "model": "test",
+  "messages": [
+    {
+      "role": "developer",
+      "content": "## 材料目录\n\n- 科研项目根目录：/private/var/folders/1g/p7t899cs7b3d68s0kgk4m7km0000gr/T/tmplbmoomqs/aletheia。使用本轮提供的资料和文件工具访问。\n- 本会话必读资料：project.yaml、assets/limits.json\n- 智能体私有目录：/private/var/folders/1g/p7t899cs7b3d68s0kgk4m7km0000gr/T/tmplbmoomqs/aletheia/.cordate/data/实例资料/instance_4b123052885440e6984badb402c8ff27/57c1ca0dd275feabaa48ef40308dd41f02966b83143423af61f41abaeacf677c。仅当前实例及读取范围；使用目录内相对路径。可用 workspace.list、workspace.read、workspace.write。\n- artifacts 目录：本方案未启用共享文件夹。\n\n## state 材料权限\n\n通用字段含义（各操作仍按下列范围）： id 记录标识、author 框架登记的作者、created_at 创建时间、updated_at 最近更新时间、record_type 记录类别、record_state 正式、候选或作废状态、status 材料流程状态、status_note 状态变更说明与依据、domain 材料业务字段、content_ref 附件引用、category 内容类别、replaces 本记录替换的旧记录、replaced_by 后继替代记录\n\n### candidates · 待核查的候选证明（list，shared）\n\n- state.get、state.query、state.describe · 材料授权范围内\n- domain.statement（string，必填）将任务原题逐字交给独立验证者。\n- domain.solution（string，必填）自包含的自然语言证明、反例或带有准确缺口的部分进展。包含必要定义、前提及可查证的出处。\n- domain.work_ref（record_ref，必填，引用条件 {\"material\":\"work\",\"record_state\":\"active\",\"status\":\"pending\"}）产出本版本的任务。验证者无权读取任务的讨论或修订反馈。\n\n### goal · 项目目标阶段（project_goal，shared）\n\n- state.get、state.query、state.describe · 材料授权范围内\n- state.set_status · 材料授权范围内\n- 独立验证 → 生成证明\n- 结果归档 → 生成证明\n- 生成证明 → 独立验证\n- 修订证明 → 独立验证\n- 结果归档 → 独立验证\n- 独立验证 → 修订证明\n- 结果归档 → 修订证明\n- 独立验证 → 结果归档\n- 结果归档 → complete，需 evidence_refs\n\n### problems · 研究题面与尝试上限（list，shared）\n\n- state.get、state.query、state.describe · 材料授权范围内\n- state.append · 新增记录\n- state.set_status · 材料授权范围内\n- domain.statement（string，必填）本次研究的完整题面，保留原语言、符号、量词和附加要求。\n- domain.max_attempts（integer，必填）允许提交验证的候选版本数，初稿、修订和重新生成各占一次。\n- researching → finished，需 reason、evidence_refs、证据条件 {\"any_of\":[{\"material\":\"solutions\",\"record_state\":\"active\"},{\"material\":\"unresolved\",\"record_state\":\"active\"}]}\n\n### reviews · 独立数学核查（list，shared）\n\n- state.get、state.query、state.describe · 材料授权范围内\n- domain.verdict（string，必填，取值 [\"correct\",\"minor_fixes\",\"critically_flawed\"]）通过、可局部修复、或需要从头生成。\n- domain.findings（string，必填）逐项核对证明、定义、关键引理、引用版本和范围。标出缺陷的位置、影响及修订要点。\n- domain.candidate_ref（record_ref，必填，引用条件 {\"material\":\"candidates\",\"record_state\":\"active\",\"status\":\"pending\"}）本次核查所绑定的候选版本。\n\n### solutions · 验证通过的解答（list，shared）\n\n- state.get、state.query、state.describe · 材料授权范围内\n- state.append · 新增记录\n- domain.problem_ref（record_ref，必填，引用条件 {\"material\":\"problems\",\"record_state\":\"active\"}）所答原题。\n- domain.candidate_ref（record_ref，必填，引用条件 {\"material\":\"candidates\",\"record_state\":\"active\",\"status\":\"correct\"}）被核查的最终版本。\n- domain.review_ref（record_ref，必填，引用条件 {\"material\":\"reviews\",\"record_state\":\"active\"}）该版本的独立核查报告。\n\n### unresolved · 尝试耗尽仍未解决（list，shared）\n\n- state.get、state.query、state.describe · 材料授权范围内\n- state.append · 新增记录\n- domain.gap（string，必填）最后仍未补齐的论证和已查明的限制。\n- domain.problem_ref（record_ref，必填，引用条件 {\"material\":\"problems\",\"record_state\":\"active\"}）所答原题。\n- domain.candidate_ref（record_ref，必填，引用条件 {\"material\":\"candidates\",\"record_state\":\"active\"}）被核查的最终版本。\n- domain.review_ref（record_ref，必填，引用条件 {\"material\":\"reviews\",\"record_state\":\"active\"}）该版本的独立核查报告。\n\n### work · 生成或修订任务（list，shared）\n\n- state.get、state.query、state.describe · 材料授权范围内\n- state.append · 新增记录\n- state.set_status · 材料授权范围内\n- domain.statement（string，必填）逐字复制固定题面，供当前绑定角色读取。\n- domain.stage（string，必填，取值 [\"generate\",\"revise\"]）首稿及重大缺陷后的重做使用 generate，小错修复使用 revise。\n- domain.attempt（integer，必填）本题候选的序号，从 1 起。\n- domain.feedback（string）仅修订任务提供验证者的具体意见。\n- domain.previous_text（string）仅修订任务提供前版公开证明全文。\n- domain.problem_ref（record_ref，必填，引用条件 {\"material\":\"problems\",\"record_state\":\"active\"}）固定的题面与本题上限。\n- domain.previous_ref（record_ref，引用条件 {\"material\":\"candidates\"}）触发本次修订或重做的前版候选，供协调者追溯。\n- domain.review_ref（record_ref，引用条件 {\"material\":\"reviews\"}）引发本次修订或重新生成的核查报告。\n- pending → cancelled，需 reason\n- done → cancelled，需 reason\n\n## 角色提示词\n\n## 输入材料\n\nproblems 快照、work、候选与对应的审查记录。\n\n## 执行任务\n\n依据评审结果选择生成、修订或归档。\n\n## 执行方法\n\nManage one mathematical problem. Use state.query/get to recover the current chain on every round, including after a restart. If there is no problem, append one problems record containing the exact text of the problem field of project.yaml and the positive integer in assets/limits.json. Use that immutable snapshot thereafter. Never silently change a running problem when an asset is edited.\n\n1. If there is no work for the problem, append a generate work item at attempt 1. Copy the statement exactly. A work item is counted only after a candidate is submitted for scientific review. Before publishing work, check for an existing pending or correctly fulfilled item with the same problem, attempt and stage. Exclude cancelled items. Await pending work or a pending candidate by ending this round. Avoid polling within a model call.\n2. Follow the work item's done evidence to the candidate, then its status evidence to the verifier's review. Require matching work_ref, unchanged statement, matching candidate_ref and verdict, active records, and the expected author roles. A pending or failed worker execution is not a scientific attempt. Never advance on a console message. If a done item points to the wrong artifact, first recover any valid candidate already committed for the task and use its review if present. Otherwise cancel the item with a reason and issue replacement work for the same stage. Do not reuse its rejected evidence.\n3. For correct, append one solutions record with problem_ref, candidate_ref and review_ref. The referenced candidate is the full final answer. A verified counterexample answers a request to prove or disprove. Never edit the proof after review.\n4. For minor_fixes or critically_flawed, first compare the completed attempt to the problem's max_attempts. If exhausted, append an unresolved record with problem_ref, the last candidate_ref, review_ref and a precise gap. An incomplete proof or numerical observation cannot close the problem as solved.\n5. If budget remains, append work at the next attempt. For minor_fixes use revise, copy the previous solution and the verifier's findings into previous_text and feedback. For critically_flawed use generate with the original problem only. In both cases record previous_ref and review_ref for provenance. Do not forward transcripts, scratch work or hidden reasoning. \n6. For either terminal branch, look up an existing matching result before appending. Mark the problem finished with the result reference in evidence_refs and a reason indicating solved or exhausted. Recover an interrupted terminal handoff from the existing result.\n\nPreserve source versions and the scope of definitions. A bibliographic correction alone can be recorded in a review without changing a candidate's identity. If a substantive premise changes, recheck affected candidates before acceptance. Ask for a new problem snapshot for a changed mathematical question.\n\n### 项目阶段交接\n\n用 state.get 读取 goal / project_goal，state.describe 可查允许的转换。阶段与参与岗位依次为 生成证明（generator）；独立验证（verifier）；修订证明（reviser）；结果归档（协调岗位）。协调岗位在所有工作阶段可运行。阶段切换用 state.set_status，附刚读到的 expected_status。先收齐上一阶段仍在执行的交接，再切换、派发下一阶段的任务；恢复时先核对已确认记录。小修退回修订证明，再进入独立验证。重大缺陷回到生成证明。明确解决或尝试耗尽时转结果归档，先保存解答或未解记录及验证意见。 在结果归档阶段核对原结项规则后，最后提交 problems 的正式结项记录。该确认与 goal.complete 共同提交；等待回执。\n\n## 产出与完成条件\n\n以匹配引用提交 solutions 或 unresolved 并完成对应问题。\n\n## 约束\n\n原题和尝试上限以 problem 快照为准。\n\n\n<cwd>\n/private/var/folders/1g/p7t899cs7b3d68s0kgk4m7km0000gr/T/tmplbmoomqs/aletheia/.cordate/executors/instance_4b123052885440e6984badb402c8ff27\n</cwd>"
+    },
+    {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "\n# Required reference: project.yaml\n研究有限集合上的自反关系。\n\n\n# Required reference: assets/limits.json\n{\n  \"max_attempts\": 3\n}\n\n\nYour framework instance_id: instance_4b123052885440e6984badb402c8ff27"
+        }
+      ]
+    }
+  ],
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  },
+  "store": false,
+  "max_completion_tokens": 2048,
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "state__append",
+        "description": "Append an authorized new record",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "material": {
+              "type": "string",
+              "description": "Material ID"
+            },
+            "entry": {
+              "type": "object",
+              "properties": {
+                "topic_title": {
+                  "type": "string",
+                  "description": "Optional title for a message board's opening post",
+                  "minLength": 1,
+                  "maxLength": 240
+                },
+                "domain": {
+                  "type": "object",
+                  "properties": {},
+                  "required": [],
+                  "additionalProperties": true,
+                  "description": "Put all material-specific fields from state.describe.domain_fields inside this object."
+                }
+              },
+              "required": [],
+              "additionalProperties": true,
+              "description": "Record envelope, e.g. {\"domain\":{\"body\":\"...\"}}. Metadata such as record_type, status or relation belongs beside domain. Check the returned receipt is committed."
+            }
+          },
+          "required": [
+            "material",
+            "entry"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "state__describe",
+        "description": "Describe authorized material structures and operations",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "material": {
+              "type": "string",
+              "description": "Optional material ID"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "state__get",
+        "description": "Read one authorized, confirmed record",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "material": {
+              "type": "string",
+              "description": "Material ID"
+            },
+            "id": {
+              "type": "string",
+              "description": "Record ID"
+            },
+            "fields": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "description": "Allowed field path"
+              },
+              "description": "Requested fields; authorization is still applied"
+            },
+            "board_version": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Earlier board post version for an authorized author or moderator."
+            },
+            "include_revision": {
+              "type": "boolean",
+              "description": "If you can replace this record, request its confirmed revision for an expected_revision check."
+            }
+          },
+          "required": [
+            "material",
+            "id"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "state__query",
+        "description": "Query authorized confirmed records using bounded pages",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "material": {
+              "type": "string",
+              "description": "Material ID"
+            },
+            "filter": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": true,
+              "description": "Equality filters by record field"
+            },
+            "where": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": true,
+              "description": "Compatibility name for filter; conflicting values are rejected"
+            },
+            "fields": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "description": "Allowed field path"
+              },
+              "description": "Requested fields; authorization is still applied"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "description": "Maximum returned page size"
+            },
+            "cursor": {
+              "type": "string",
+              "description": "Opaque pagination cursor"
+            },
+            "include_void": {
+              "type": "boolean",
+              "description": "Include invalidated records if authorized"
+            },
+            "order_by": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "field": {
+                    "type": "string",
+                    "description": "Sort field"
+                  },
+                  "direction": {
+                    "type": "string",
+                    "description": "Direction",
+                    "enum": [
+                      "asc",
+                      "desc"
+                    ]
+                  }
+                },
+                "required": [
+                  "field"
+                ],
+                "additionalProperties": false
+              },
+              "description": "Stable sort specification",
+              "maxItems": 4
+            },
+            "sort": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "field": {
+                    "type": "string",
+                    "description": "Sort field"
+                  },
+                  "direction": {
+                    "type": "string",
+                    "description": "Direction",
+                    "enum": [
+                      "asc",
+                      "desc"
+                    ]
+                  }
+                },
+                "required": [
+                  "field"
+                ],
+                "additionalProperties": false
+              },
+              "description": "Stable sort specification",
+              "maxItems": 4
+            },
+            "relation": {
+              "type": "object",
+              "properties": {
+                "anchor": {
+                  "type": "object",
+                  "properties": {
+                    "material": {
+                      "type": "string",
+                      "description": "Shared material ID"
+                    },
+                    "id": {
+                      "type": "string",
+                      "description": "Record ID"
+                    }
+                  },
+                  "required": [
+                    "material",
+                    "id"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Explicit record reference"
+                },
+                "direction": {
+                  "type": "string",
+                  "description": "Traversal direction",
+                  "enum": [
+                    "in",
+                    "out",
+                    "both"
+                  ]
+                },
+                "types": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "description": "Relation type"
+                  },
+                  "description": "Allowed relation types"
+                },
+                "depth": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 4,
+                  "description": "Bounded traversal depth"
+                }
+              },
+              "required": [
+                "anchor"
+              ],
+              "additionalProperties": false,
+              "description": "Bounded graph relation traversal"
+            },
+            "thread_ref": {
+              "type": "object",
+              "properties": {
+                "material": {
+                  "type": "string",
+                  "description": "Shared material ID"
+                },
+                "id": {
+                  "type": "string",
+                  "description": "Record ID"
+                }
+              },
+              "required": [
+                "material",
+                "id"
+              ],
+              "additionalProperties": false,
+              "description": "Explicit record reference"
+            }
+          },
+          "required": [
+            "material"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "state__set_status",
+        "description": "Apply an authorized status transition",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "material": {
+              "type": "string",
+              "description": "Material ID"
+            },
+            "id": {
+              "type": "string",
+              "description": "Record ID"
+            },
+            "status": {
+              "type": "string",
+              "description": "New status"
+            },
+            "reason": {
+              "type": "string",
+              "description": "Reason"
+            },
+            "expected_status": {
+              "type": "string",
+              "description": "Expected old status"
+            },
+            "expected_revision": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Proposal revision actually reviewed; automatic for the bound review trigger"
+            },
+            "evidence_refs": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "material": {
+                    "type": "string",
+                    "description": "Shared material ID"
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "Record ID"
+                  }
+                },
+                "required": [
+                  "material",
+                  "id"
+                ],
+                "additionalProperties": false,
+                "description": "Explicit record reference"
+              },
+              "description": "References to supporting shared records"
+            }
+          },
+          "required": [
+            "material",
+            "id",
+            "status"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "workspace__list",
+        "description": "List this resident instance's private files. Pass after for the next page.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "Relative file or subdirectory, e.g. drafts/lemma.tex"
+            },
+            "after": {
+              "type": "string",
+              "description": "Last name on the preceding page"
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "workspace__read",
+        "description": "Read a file from this instance's private research directory.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "Relative file or subdirectory, e.g. drafts/lemma.tex"
+            },
+            "encoding": {
+              "type": "string",
+              "description": "Default utf-8. Use base64 for binary files.",
+              "enum": [
+                "utf-8",
+                "base64"
+              ]
+            }
+          },
+          "required": [
+            "path"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    {
+      "type": "function",
+      "function": {
+        "name": "workspace__write",
+        "description": "Save or replace a private research file for future rounds.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "path": {
+              "type": "string",
+              "description": "Relative file or subdirectory, e.g. drafts/lemma.tex"
+            },
+            "text": {
+              "type": "string",
+              "description": "Complete file contents in the chosen encoding"
+            },
+            "encoding": {
+              "type": "string",
+              "description": "Default utf-8. Use base64 for binary files.",
+              "enum": [
+                "utf-8",
+                "base64"
+              ]
+            }
+          },
+          "required": [
+            "path",
+            "text"
+          ],
+          "additionalProperties": false
+        }
+      }
+    }
+  ],
+  "reasoning_effort": "high"
+}

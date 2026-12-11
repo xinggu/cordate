@@ -1,0 +1,39 @@
+name: 待验证研究报告
+kind: list
+domain_fields:
+  markdown:
+    type: string
+    required: true
+    description: 按科学部分整理的完整提案；本项目网页显示状态正文，不复刻上游PDF/CSV/UI。
+    minLength: 1
+  evidence_status:
+    type: string
+    required: true
+    description: 报告是提案，不能自动成为事实。
+    enum:
+    - unverified
+  limitations:
+    type: array
+    required: true
+    description: 假说、来源、选路和无外部新颖性验证等实际限制。
+    items: string
+  demo_input:
+    type: boolean
+    required: true
+    description: 是否使用演示图。
+  hypothesis_ref:
+    type: record_ref
+    required: true
+    description: 原始七字段假说，不把扩展覆盖到原文。
+  result_refs:
+    type: array
+    required: true
+    description: 12个科学阶段的实际成果，包含scientist的hypotheses记录。
+    items: record_ref
+  path_ref:
+    type: record_ref
+    required: true
+    description: 报告采用的图路径。
+initial_status: proposed
+status_values:
+- proposed

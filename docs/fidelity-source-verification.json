@@ -1,0 +1,24 @@
+{
+  "snapshot_directory": "/var/folders/1g/p7t899cs7b3d68s0kgk4m7km0000gr/T/research-fidelity-verified-q929vgpq/research-agent-framework",
+  "test_exit_code": 0,
+  "tests_run": 563,
+  "successful": true,
+  "goal_relevant_sources_match_workspace": true,
+  "changed_goal_sources": [],
+  "goal_files_checked": 1101,
+  "goal_source_digest": "1515e702cebb03a8906a5f74df59dd1cb35c3f04e796b26ba16d95cb59cac14b",
+  "live_model_inference": false,
+  "completed_at": "2026-11-17T14:21:40.294894+00:00",
+  "upstream_files_and_raw_prompts_unchanged": true,
+  "final_review_dimensions": [
+    "original scientific instructions",
+    "actual per-stage inputs",
+    "real tools and assets",
+    "permissions and independence",
+    "failure/revision/invalidation",
+    "termination and recovery"
+  ],
+  "last_review_new_actionable_scientific_differences": [],
+  "scope": "Full source snapshot tested; this goal's configuration, core changes and tests byte-match workspace. Other independent workspace edits are not claimed to be frozen.",
+  "remaining_platform_differences": "Listed explicitly in upstream-profile-fidelity.md; no closed-model, stochastic-output or controller-algorithm equivalence claim"
+}

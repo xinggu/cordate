@@ -1,0 +1,14 @@
+{
+  "disable_perspective": false,
+  "max_perspectives": 3,
+  "max_turns": 3,
+  "max_search_queries": 3,
+  "search_top_k": 3,
+  "remove_duplicate": false,
+  "ground_truth_url": "",
+  "retrieval": {
+    "backend": "provided"
+  },
+  "related_articles": [],
+  "retrieve_top_k": 3
+}

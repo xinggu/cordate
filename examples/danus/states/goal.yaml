@@ -1,0 +1,38 @@
+name: 项目目标阶段
+kind: project_goal
+domain_fields: {}
+initial_status: 目标梳理
+status_values:
+- 目标梳理
+- 探索与核验
+- 全项目验收
+- complete
+phase_roles:
+  目标梳理:
+  - main
+  - helper
+  探索与核验:
+  - main
+  - worker
+  - helper
+  - verifier
+  全项目验收:
+  - main
+  - verifier
+status_transitions:
+- from:
+  - 探索与核验
+  to: 目标梳理
+- from:
+  - 目标梳理
+  - 全项目验收
+  to: 探索与核验
+- from:
+  - 探索与核验
+  to: 全项目验收
+- from:
+  - 全项目验收
+  to: complete
+status_requirements:
+  complete:
+    evidence_refs: true

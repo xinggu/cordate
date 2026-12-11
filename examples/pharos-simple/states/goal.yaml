@@ -1,0 +1,55 @@
+name: 项目目标阶段
+kind: project_goal
+domain_fields: {}
+initial_status: 路线规划
+status_values:
+- 路线规划
+- 多路探索与核验
+- 路线复盘
+- 全项目验收
+- complete
+phase_roles:
+  路线规划:
+  - main
+  - helper
+  多路探索与核验:
+  - main
+  - worker
+  - helper
+  - verifier
+  - numeric_explorer
+  - numeric_checker
+  - conjecture_refuter
+  - conjecture_prover
+  - independent_researcher
+  - subordinate_researcher
+  路线复盘:
+  - main
+  - helper
+  - verifier
+  全项目验收:
+  - main
+  - verifier
+status_transitions:
+- from:
+  - 多路探索与核验
+  - 路线复盘
+  to: 路线规划
+- from:
+  - 路线规划
+  - 路线复盘
+  - 全项目验收
+  to: 多路探索与核验
+- from:
+  - 多路探索与核验
+  - 全项目验收
+  to: 路线复盘
+- from:
+  - 路线复盘
+  to: 全项目验收
+- from:
+  - 全项目验收
+  to: complete
+status_requirements:
+  complete:
+    evidence_refs: true

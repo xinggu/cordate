@@ -1,0 +1,34 @@
+name: 选中的研究路径
+kind: list
+domain_fields:
+  selection_reason:
+    type: string
+    required: true
+    description: 为何选这条路径及连通性、方向和证据检查说明。
+    minLength: 1
+  node_refs:
+    type: array
+    required: true
+    description: 按研究顺序排列的原生图节点。
+    items: record_ref
+  selection:
+    type: string
+    required: true
+    description: explicit 为采用用户指定路径；researcher_selected 为角色依据研究问题选择的路径，不承诺确定性最短路。
+    enum:
+    - explicit
+    - researcher_selected
+  edge_refs:
+    type: array
+    required: true
+    description: 连接相邻节点的原生图边，保持逐条关系身份。
+    items: record_ref
+  source_refs:
+    type: array
+    required: true
+    description: 路径使用的来源记录。
+    items: record_ref
+  demo_input:
+    type: boolean
+    required: true
+    description: 是否来自演示图；该标记必须传到最终报告。

@@ -1,0 +1,32 @@
+name: 带来源引用的研究稿件
+kind: list
+domain_fields:
+  title:
+    type: string
+    required: true
+    description: 研究稿件标题。
+    minLength: 1
+  body:
+    type: string
+    required: true
+    description: 完整Markdown正文；数值引用仅是显示约定。
+    minLength: 1
+  limitations:
+    type: string
+    required: true
+    description: 材料局限、争议和未核验部分，不把报告当作同行评审成果。
+    minLength: 1
+  primary_source_ref:
+    type: record_ref
+    required: true
+    description: 至少一项实际使用的来源；协调者还须核验材料类型与科学关联。
+  reference_refs:
+    type: array
+    required: true
+    description: 按最终稿件引用顺序排列的来源记录；编号本身不是来源。
+    items: record_ref
+  section_refs:
+    type: array
+    required: true
+    description: 支撑本稿的原生分节、导言、润色结果。
+    items: record_ref

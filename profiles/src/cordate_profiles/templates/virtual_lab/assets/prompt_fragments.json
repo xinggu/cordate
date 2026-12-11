@@ -1,0 +1,32 @@
+{
+  "SYNTHESIS_PROMPT": "synthesize the points raised by each team member, make decisions regarding the agenda based on team member input, and ask follow-up questions to gather more information and feedback about how to better address the agenda",
+  "SUMMARY_PROMPT": "summarize the meeting in detail for future discussions, provide a specific recommendation regarding the agenda, and answer the agenda questions (if any) based on the discussion while strictly adhering to the agenda rules (if any)",
+  "MERGE_PROMPT": "Please read the summaries of multiple separate meetings about the same agenda. Based on the summaries, provide a single answer that merges the best components of each individual answer. Please use the same format as the individual answers. Additionally, please explain what components of your answer came from each individual answer and why you chose to include them in your answer.",
+  "REWRITE_PROMPT": "This script needs to be improved. Please rewrite the script to make the following improvements without changing anything else.",
+  "CODING_RULES": [
+    "Your code must be self-contained (with appropriate imports) and complete.",
+    "Your code may not include any undefined or unimplemented variables or functions.",
+    "Your code may not include any pseudocode; it must be fully functioning code.",
+    "Your code may not include any hard-coded examples.",
+    "If your code needs user-provided values, write code to parse those values from the command line.",
+    "Your code must be high quality, well-engineered, efficient, and well-documented (including docstrings, comments, and Python type hints if using Python)."
+  ],
+  "summary_base": [
+    "### Agenda",
+    "Restate the agenda in your own words.",
+    "### Team Member Input",
+    "Summarize all of the important points raised by each team member. This is to ensure that key details are preserved for future meetings.",
+    "### Recommendation",
+    "Provide your expert recommendation regarding the agenda. You should consider the input from each team member, but you must also use your expertise to make a final decision and choose one option among several that may have been discussed. This decision can conflict with the input of some team members as long as it is well justified. It is essential that you provide a clear, specific, and actionable recommendation. Please justify your recommendation as well."
+  ],
+  "summary_answers": [
+    "### Answers",
+    "For each agenda question, please provide the following:",
+    "Answer: A specific answer to the question based on your recommendation above.",
+    "Justification: A brief explanation of why you provided that answer."
+  ],
+  "summary_end": [
+    "### Next Steps",
+    "Outline the next steps that the team should take based on the discussion."
+  ]
+}

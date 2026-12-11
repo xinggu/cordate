@@ -1,0 +1,17 @@
+kind: list
+show_in_web: false
+domain_fields:
+  question:
+    type: string
+    description: 需要辅助分析的有界问题。
+    required: true
+  purpose:
+    type: string
+    description: 辅助分析如何服务项目目标。
+initial_status: pending
+status_values:
+- pending
+- done
+status_requirements:
+  done:
+    evidence_refs: true

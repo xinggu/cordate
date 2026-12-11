@@ -1,0 +1,18 @@
+name: 事实图
+kind: graph
+graph_links:
+  support_refs: incoming
+domain_fields:
+  statement:
+    type: string
+    required: true
+    description: 获审核者采纳的事实及其适用条件；不能省略关键前提。
+  support_refs:
+    type: array
+    required: true
+    description: 正式事实所依据的证明、计算或其它共享证据记录引用。
+    items: record_ref
+  proposal_ref:
+    type: record_ref
+    required: true
+    description: 形成此事实的候选记录；审核者核对候选与结果对应，核心只检查引用有效性。

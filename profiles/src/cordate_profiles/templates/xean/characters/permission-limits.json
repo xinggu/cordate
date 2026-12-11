@@ -1,0 +1,542 @@
+{
+  "coordinator": {
+    "read": {
+      "notes": {},
+      "facts": {},
+      "proposals": {},
+      "review_feedback": {},
+      "review_tasks": {},
+      "checks": {},
+      "filings": {},
+      "campaign": {},
+      "user_messages": {},
+      "proof_tasks": {},
+      "proofs": {},
+      "search_runs": {},
+      "exploration_tasks": {},
+      "goal": {}
+    },
+    "write": {
+      "facts": {
+        "actions": [
+          "append",
+          "invalidate"
+        ]
+      },
+      "notes": {
+        "actions": [
+          "set_status",
+          "invalidate"
+        ]
+      },
+      "proposals": {
+        "actions": [
+          "append",
+          "set_status"
+        ]
+      },
+      "review_feedback": {
+        "actions": [
+          "start_topic",
+          "reply"
+        ]
+      },
+      "review_tasks": {
+        "actions": [
+          "append",
+          "set_status"
+        ]
+      },
+      "proof_tasks": {
+        "actions": [
+          "set_status"
+        ]
+      },
+      "filings": {
+        "actions": [
+          "append"
+        ]
+      },
+      "campaign": {
+        "actions": [
+          "append"
+        ]
+      },
+      "exploration_tasks": {
+        "actions": [
+          "append",
+          "set_status"
+        ]
+      },
+      "search_runs": {
+        "actions": [
+          "append",
+          "set_status"
+        ]
+      },
+      "goal": {
+        "actions": [
+          "set_status"
+        ],
+        "transitions": [
+          {
+            "from": [
+              "独立核验",
+              "结果归档"
+            ],
+            "to": "探索"
+          },
+          {
+            "from": [
+              "探索",
+              "结果归档"
+            ],
+            "to": "独立核验"
+          },
+          {
+            "from": [
+              "探索",
+              "独立核验"
+            ],
+            "to": "结果归档"
+          },
+          {
+            "from": [
+              "结果归档"
+            ],
+            "to": "complete"
+          }
+        ]
+      }
+    }
+  },
+  "correctness": {
+    "read": {
+      "notes": {
+        "fields": [
+          "id",
+          "record_type",
+          "record_state",
+          "status",
+          "author",
+          "domain.support_refs",
+          "domain.kind"
+        ]
+      },
+      "facts": {
+        "fields": [
+          "id",
+          "record_state",
+          "status",
+          "author",
+          "domain.note_ref",
+          "domain.support_refs"
+        ]
+      },
+      "proposals": {
+        "fields": [
+          "id",
+          "record_state",
+          "status",
+          "author",
+          "domain.target_material",
+          "domain.action",
+          "domain.target_ref"
+        ]
+      },
+      "checks": {
+        "records": "own_authored"
+      },
+      "filings": {
+        "fields": [
+          "id",
+          "author",
+          "domain.note_ref"
+        ]
+      },
+      "review_tasks": {
+        "records": "bound_record"
+      }
+    },
+    "write": {
+      "checks": {
+        "actions": [
+          "append"
+        ]
+      },
+      "review_tasks": {
+        "actions": [
+          "set_status"
+        ],
+        "records": "bound_record"
+      }
+    }
+  },
+  "explorer": {
+    "read": {
+      "notes": {},
+      "facts": {},
+      "proposals": {},
+      "review_feedback": {},
+      "review_tasks": {},
+      "checks": {},
+      "filings": {},
+      "campaign": {},
+      "user_messages": {},
+      "search_runs": {},
+      "exploration_tasks": {
+        "records": "bound_record"
+      }
+    },
+    "write": {
+      "notes": {
+        "actions": [
+          "append"
+        ],
+        "fields": [
+          "record_type",
+          "relation",
+          "domain.text",
+          "domain.summary",
+          "domain.detailed_summary",
+          "domain.support_refs",
+          "domain.kind",
+          "domain.task_ref"
+        ]
+      },
+      "proposals": {
+        "actions": [
+          "append"
+        ]
+      },
+      "exploration_tasks": {
+        "actions": [
+          "set_status"
+        ],
+        "records": "bound_record",
+        "statuses": [
+          "done"
+        ]
+      }
+    }
+  },
+  "proof": {
+    "read": {
+      "proof_tasks": {
+        "records": "bound_record",
+        "fields": [
+          "id",
+          "record_type",
+          "record_state",
+          "status",
+          "domain.targets",
+          "domain.premises",
+          "domain.problem",
+          "domain.completion_criteria"
+        ]
+      },
+      "proofs": {
+        "records": "own_authored",
+        "fields": [
+          "id",
+          "domain.proof_task_ref"
+        ]
+      }
+    },
+    "write": {
+      "proofs": {
+        "actions": [
+          "append"
+        ]
+      },
+      "proof_tasks": {
+        "actions": [
+          "set_status"
+        ],
+        "records": "bound_record"
+      }
+    }
+  },
+  "reconstruction": {
+    "read": {
+      "notes": {
+        "fields": [
+          "id",
+          "record_type",
+          "record_state",
+          "status",
+          "author",
+          "domain.support_refs",
+          "domain.kind"
+        ]
+      },
+      "facts": {
+        "fields": [
+          "id",
+          "record_state",
+          "status",
+          "author",
+          "domain.note_ref",
+          "domain.support_refs"
+        ]
+      },
+      "proposals": {
+        "fields": [
+          "id",
+          "record_state",
+          "status",
+          "author",
+          "domain.target_material",
+          "domain.action",
+          "domain.target_ref"
+        ]
+      },
+      "checks": {
+        "records": "own_authored"
+      },
+      "filings": {
+        "fields": [
+          "id",
+          "author",
+          "domain.note_ref"
+        ]
+      },
+      "review_tasks": {
+        "records": "bound_record"
+      },
+      "proof_tasks": {
+        "fields": [
+          "id",
+          "record_state",
+          "status",
+          "author",
+          "domain.candidate_ref",
+          "domain.review_task_ref"
+        ]
+      },
+      "proofs": {
+        "fields": [
+          "id",
+          "record_state",
+          "status",
+          "author",
+          "domain.proof_task_ref"
+        ]
+      }
+    },
+    "write": {
+      "checks": {
+        "actions": [
+          "append"
+        ]
+      },
+      "review_tasks": {
+        "actions": [
+          "set_status"
+        ],
+        "records": "bound_record"
+      }
+    }
+  },
+  "requirements": {
+    "read": {
+      "notes": {
+        "fields": [
+          "id",
+          "record_type",
+          "record_state",
+          "status",
+          "author",
+          "domain.support_refs",
+          "domain.kind"
+        ]
+      },
+      "facts": {
+        "fields": [
+          "id",
+          "record_state",
+          "status",
+          "author",
+          "domain.note_ref",
+          "domain.support_refs"
+        ]
+      },
+      "proposals": {
+        "fields": [
+          "id",
+          "record_state",
+          "status",
+          "author",
+          "domain.target_material",
+          "domain.action",
+          "domain.target_ref"
+        ]
+      },
+      "checks": {
+        "records": "own_authored"
+      },
+      "filings": {
+        "fields": [
+          "id",
+          "author",
+          "domain.note_ref"
+        ]
+      },
+      "review_tasks": {
+        "records": "bound_record"
+      }
+    },
+    "write": {
+      "checks": {
+        "actions": [
+          "append"
+        ]
+      },
+      "review_tasks": {
+        "actions": [
+          "set_status"
+        ],
+        "records": "bound_record"
+      }
+    }
+  },
+  "source": {
+    "read": {
+      "notes": {
+        "fields": [
+          "id",
+          "record_type",
+          "record_state",
+          "status",
+          "author",
+          "domain.support_refs",
+          "domain.kind"
+        ]
+      },
+      "facts": {
+        "fields": [
+          "id",
+          "record_state",
+          "status",
+          "author",
+          "domain.note_ref",
+          "domain.support_refs"
+        ]
+      },
+      "proposals": {
+        "fields": [
+          "id",
+          "record_state",
+          "status",
+          "author",
+          "domain.target_material",
+          "domain.action",
+          "domain.target_ref"
+        ]
+      },
+      "checks": {
+        "records": "own_authored"
+      },
+      "filings": {
+        "fields": [
+          "id",
+          "author",
+          "domain.note_ref"
+        ]
+      },
+      "review_tasks": {
+        "records": "bound_record"
+      }
+    },
+    "write": {
+      "checks": {
+        "actions": [
+          "append"
+        ]
+      },
+      "review_tasks": {
+        "actions": [
+          "set_status"
+        ],
+        "records": "bound_record"
+      }
+    }
+  },
+  "statement": {
+    "read": {
+      "notes": {
+        "fields": [
+          "id",
+          "record_type",
+          "record_state",
+          "status",
+          "author",
+          "domain.support_refs",
+          "domain.kind"
+        ]
+      },
+      "facts": {
+        "fields": [
+          "id",
+          "record_state",
+          "status",
+          "author",
+          "domain.note_ref",
+          "domain.support_refs"
+        ]
+      },
+      "proposals": {
+        "fields": [
+          "id",
+          "record_state",
+          "status",
+          "author",
+          "domain.target_material",
+          "domain.action",
+          "domain.target_ref"
+        ]
+      },
+      "checks": {
+        "records": "own_authored"
+      },
+      "filings": {
+        "fields": [
+          "id",
+          "author",
+          "domain.note_ref"
+        ]
+      },
+      "review_tasks": {
+        "records": "bound_record"
+      },
+      "proof_tasks": {
+        "fields": [
+          "id",
+          "record_state",
+          "status",
+          "author",
+          "domain.candidate_ref",
+          "domain.review_task_ref"
+        ]
+      }
+    },
+    "write": {
+      "checks": {
+        "actions": [
+          "append"
+        ]
+      },
+      "review_tasks": {
+        "actions": [
+          "set_status"
+        ],
+        "records": "bound_record"
+      },
+      "proof_tasks": {
+        "actions": [
+          "append"
+        ]
+      }
+    }
+  }
+}

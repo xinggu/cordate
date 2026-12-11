@@ -1,0 +1,275 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cordate 科研工作台</title><link rel="icon" href="/static/cordate-icon.png"><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/atlas.css"><link rel="stylesheet" href="/static/chat.css"><link rel="stylesheet" href="/static/settings.css"><link rel="stylesheet" href="/static/project.css"><script defer src="/static/network-card.js"></script><script defer src="/static/folders.js"></script><script defer src="/static/client.js"></script><script defer src="/static/execution-picker.js"></script><script defer src="/static/members.js"></script><script defer src="/static/app.js"></script><script defer src="/static/explorer.js"></script><script defer src="/static/record-activity.js"></script><script defer src="/static/boards.js"></script><script defer src="/static/atlas.js"></script><script defer src="/static/conversation.js"></script><script defer src="/static/settings.js"></script><script defer src="/static/progress.js"></script><script defer src="/static/spaces.js"></script></head><body class="project-screen local-view"><a class="skip-link" href="#main-content">跳至主要内容</a><svg class="sprites" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs><symbol id="i-overview" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol><symbol id="i-graph" viewBox="0 0 24 24"><path d="m7.5 6.7 8.3 3.7m-8.5 6.4 8.7-4.2M5.4 8v7"/><circle cx="5.5" cy="5.5" r="2.6"/><circle cx="18" cy="11.5" r="2.8"/><circle cx="5.5" cy="18" r="2.6"/></symbol><symbol id="i-book" viewBox="0 0 24 24"><path d="M3 4.5c3.9-.8 6.8-.2 9 2.1 2.2-2.3 5.1-2.9 9-2.1v14c-3.9-.8-6.8-.1-9 2-2.2-2.1-5.1-2.8-9-2zM12 6.6v13"/></symbol><symbol id="i-review" viewBox="0 0 24 24"><path d="M5 4h14v13H9l-4 4z"/><path d="m8.3 10 2.3 2.3 4.7-5"/></symbol><symbol id="i-archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1.4"/><path d="M5 9v11h14V9m-10 4h6"/></symbol><symbol id="i-activity" viewBox="0 0 24 24"><path d="M2 13h5l3-8 4 14 3-8h5"/></symbol><symbol id="i-config" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="18" r="2" fill="currentColor"/></symbol><symbol id="i-layers" viewBox="0 0 24 24"><path d="m3 7 9-5 9 5-9 5zM3 12l9 5 9-5M3 17l9 5 9-5"/></symbol><symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-1.5 5M20 4v6h-6"/></symbol><symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol><symbol id="i-sync" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="m8.5 12 2.4 2.4 4.7-5"/></symbol><symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5"/></symbol><symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol><symbol id="i-time" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></symbol><symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol><symbol id="i-expand" viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6m16-10-7 7M4 20l7-7"/></symbol><symbol id="i-node" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6m-3-4v4"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h11"/></symbol><symbol id="i-file" viewBox="0 0 24 24"><path d="M5 3h9l5 5v13H5zM14 3v5h5M8 13h8M8 17h6"/></symbol><symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></symbol><symbol id="i-zoom-in" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-zoom-out" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol><symbol id="i-reset" viewBox="0 0 24 24"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></symbol><symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol><symbol id="i-pin" viewBox="0 0 24 24"><path d="m8 3 9 2-2 5 2 4-12-3 4-3zM10 12l-2 8"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol></defs></svg>
+<aside class="sidebar" id="sidebar"><a class="brand" href="/" title="返回项目列表" aria-label="Cordate 科研工作台，返回项目列表"><img class="brand-symbol" src="/static/cordate-icon.png" width="34" height="34" alt=""><b>Cordate <small>科研工作台</small></b></a>
+<button class="icon-btn menu-close" id="menu-close" aria-label="关闭导航"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button><nav aria-label="工作区导航"><p class="nav-label">项目</p><button class="nav active" data-page="overview"><svg class="icon" aria-hidden="true"><use href="#i-overview"/></svg><span>课题总览</span></button><button class="nav" data-page="inputs" hidden><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg><span>课题材料</span></button><p class="nav-label">执行与配置</p><button class="nav" data-page="config"><svg class="icon" aria-hidden="true"><use href="#i-config"/></svg><span>运行设置</span></button><button class="nav " data-page="work"><svg class="icon" aria-hidden="true"><use href="#i-activity"/></svg><span>执行实例</span></button><p class="nav-label" id="research-nav-label" hidden>研究状态</p><button class="nav " data-page="graph" hidden><svg class="icon" aria-hidden="true"><use href="#i-graph"/></svg><span>图谱</span></button><button class="nav " data-page="memory" hidden><svg class="icon" aria-hidden="true"><use href="#i-list"/></svg><span>列表</span></button><button class="nav" data-page="board" hidden><svg class="icon" aria-hidden="true"><use href="#i-review"/></svg><span>留言板</span></button><button class="nav" data-page="documents" hidden><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg><span>文档</span></button><button class="nav" data-page="files" hidden><svg class="icon" aria-hidden="true"><use href="#i-archive"/></svg><span>文件材料</span></button></nav>
+<div class="sidebar-bottom"><div class="node-icon"><svg class="icon" aria-hidden="true"><use href="#i-node"/></svg></div><div><strong id="node-name">本机节点</strong><small><i class="dot" id="connection-dot"></i><span id="connection-label">等待连接</span></small></div></div></aside>
+<button id="nav-backdrop" class="nav-backdrop hidden" aria-label="关闭导航"></button>
+<main id="main-content" tabindex="-1"><header class="topbar"><div class="crumb"><button id="menu-toggle" aria-controls="sidebar" class="icon-btn menu-toggle" aria-label="打开导航" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button><svg class="icon context-icon" aria-hidden="true"><use href="#i-layers"/></svg><strong id="project-name">当前课题</strong></div>      <div class="header-actions"><label id="space-picker-wrap" hidden>智能体 <select id="space-picker" aria-label="当前查看的智能体"></select></label><button type="button" id="run-control" class="primary operator-only" hidden>启动运行</button><button class="icon-btn" id="refresh" title="刷新当前页面" aria-label="刷新"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg></button><button class="quiet hidden" id="manage" aria-controls="login" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-config"/></svg>管理项目</button><button class="quiet hidden" id="logout">退出管理</button></div></header>
+<div class="content"><div id="notice" class="notice hidden" role="status"></div><div id="login-home"><section id="login" class="panel login hidden"><h2 id="login-title">连接项目管理</h2><button type="button" id="local-reconnect" class="secondary" hidden>使用本机身份管理</button><form id="login-form"><label for="token">操作员凭证</label><div class="inline"><input id="token" aria-describedby="login-feedback" type="password" autocomplete="off" required placeholder="粘贴操作员凭证"><button class="primary" id="login-submit">连接项目</button></div><p id="login-feedback" role="status"></p></form><p class="muted small">凭证保存在项目的 <code>.cordate/operator.token</code>。</p></section></div>
+<div id="workspace" class="hidden"><header class="page-heading"><div class="page-name"><span id="breadcrumb">课题总览</span><h1 id="page-title" tabindex="-1">课题总览</h1></div><div class="page-state"><span class="project-status" id="project-status">连接中</span><span id="execution-space-label" class="small muted"></span></div></header>
+
+<section id="inputs-page" class="page hidden">
+<article class="panel progress-panel"><div class="panel-heading"><h2>研究进展</h2><button id="refresh-progress" class="quiet">刷新</button></div><div id="progress-list"></div></article>
+</section>
+<section id="overview-page" class="page">
+  <article class="topic-panel">
+    <div id="topic-text"><div id="topic-copy"></div></div><button type="button" class="text-btn" id="topic-expand" aria-expanded="false" aria-controls="topic-text" hidden>展开题面</button>
+    <div class="topic-tools"><div class="applied-profile"><svg class="icon" aria-hidden="true"><use href="#i-config"/></svg><span>智能体</span><button class="text-btn" type="button" id="overview-profile" data-goto="config/schemes"></button></div>
+      <div class="topic-actions">
+        <button type="button" class="text-btn" id="overview-folder" hidden>打开项目文件夹</button>
+        <button type="button" class="text-btn operator-only" id="edit-topic">编辑课题</button>
+      </div>
+    </div>
+    <section id="goal-phase" hidden aria-labelledby="goal-heading">
+      <div class="panel-heading"><h3 id="goal-heading">项目目标</h3><strong id="goal-phase-name"></strong></div>
+      <p id="goal-phase-roles" class="muted"></p>
+      <div id="goal-handoff"></div>
+      <form id="goal-phase-form" hidden><label>切换到 <select id="goal-phase-next"></select></label>
+        <label id="goal-reason-label" hidden>切换理由 <input id="goal-reason"></label>
+        <label id="goal-evidence-label" hidden>依据（每行一个材料/记录编号）<textarea id="goal-evidence" rows="2"></textarea></label>
+        <button class="primary" type="submit">切换阶段</button>
+      </form>
+    </section>
+    <p id="overview-runtime" class="muted operator-only" hidden></p>
+  </article>
+  <article class="panel activity-panel"><div class="panel-heading"><h2>最近研究动态</h2><span class="small muted" id="activity-date"></span></div><div id="recent-records"></div></article>
+  <section class="material-summary"><header class="section-heading"><h2>研究状态</h2></header>
+    <div id="metrics" class="metrics"></div><p id="material-summary-empty" class="muted" hidden></p>
+    <button type="button" id="overview-list-add" class="primary operator-only" hidden>提交首条记录</button>
+  </section>
+<div class="overview-grid">
+<article class="panel map-panel"><div class="panel-heading"><h2>图谱</h2><button class="text-btn" data-goto="graph">探索图谱<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button></div><div id="map-preview" class="map-surface"></div><div id="map-caption" class="map-caption"></div></article>
+<article class="panel verdict-panel"><div class="panel-heading"><h2 id="verdict-title">材料进度</h2><button class="text-btn" id="open-status-material">查看记录<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button></div><select id="status-material" aria-label="选择材料查看进度"></select><div id="verdict-summary"></div></article>
+</div>
+<details class="panel overview-fold node-overview">
+  <summary><span class="fold-glyph"><svg class="icon" aria-hidden="true"><use href="#i-node"/></svg></span><span>项目节点</span><small id="overview-member-count" class="fold-count"></small><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+  <button type="button" id="edit-node-profile" class="text-btn operator-only" aria-label="编辑本机节点资料">编辑本机</button>
+  <div id="overview-nodes"></div>
+</details>
+<details id="shared-panel" class="panel overview-fold" hidden>
+  <summary><span class="fold-glyph"><svg class="icon" aria-hidden="true"><use href="#i-sync"/></svg></span><span>共享文件夹</span><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+  <div class="fold-content"><p id="shared-path"></p><div class="inline"><button id="shared-enable" type="button" class="quiet">启用共享文件夹</button><button id="shared-open" type="button" class="quiet">打开共享文件夹</button><button id="shared-sync" type="button" class="primary">立即同步</button></div>
+  <form id="shared-mapping"><label>本机同步目录<input id="shared-mirror" placeholder="可选，填写本机目录的绝对路径"></label><button type="button" class="quiet" id="shared-pick">选择目录</button><button class="quiet" type="submit">保存映射</button></form>
+  <details id="shared-files"><summary>浏览共享文件</summary><ul id="shared-list"></ul><button type="button" class="quiet" id="shared-more" hidden>更多文件</button></details>
+  <p id="shared-state" role="status"></p><p id="shared-feedback" role="status"></p><h3 id="shared-conflict-title" hidden></h3><ul id="shared-conflicts"></ul></div>
+</details>
+<details id="disk-inspector" class="panel overview-fold operator-only">
+  <summary><span class="fold-glyph"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg></span><span>本地实际占用</span><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></summary>
+  <div class="fold-content">
+    <div class="fold-tools disk-location"><strong id="disk-path">课题根目录</strong><div class="disk-actions"><button type="button" id="disk-up" class="quiet" hidden>上一级</button><button type="button" id="disk-reload" class="quiet" aria-label="刷新占用统计"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>刷新</button></div></div>
+    <p id="disk-total" class="muted" role="status"></p><dl id="disk-summary" class="disk-summary"></dl>
+    <div class="disk-table-wrap" role="region" aria-label="当前目录明细" tabindex="0"><table id="disk-entries"><thead><tr><th scope="col">名称</th><th scope="col">文件数</th><th scope="col">文件大小</th><th scope="col">磁盘占用</th></tr></thead><tbody></tbody></table></div>
+    <details id="disk-database"><summary><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg>当前方案的数据库明细</summary><div id="disk-tables"></div></details>
+  </div>
+</details>
+</section>
+<section id="graph-page" class="page hidden">
+  <div class="state-navigation"><div id="graph-materials" class="material-tabs" role="tablist" aria-label="图谱材料"></div><button type="button" class="quiet" data-query-page="graph">筛选与历史</button><button type="button" id="graph-export" class="quiet operator-only material-export" hidden>导出 JSON</button></div>
+  <article id="graph-content" class="atlas-panel panel" role="tabpanel">
+    <header class="atlas-toolbar">
+      <div class="atlas-modes" role="group" aria-label="图谱布局">
+        <button id="atlas-network" type="button" aria-pressed="true">关系全景</button>
+        <button id="atlas-layers" type="button" aria-pressed="false">依赖层级</button>
+      </div>
+      <label class="atlas-search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input type="search" id="atlas-search" placeholder="搜索整份图谱" aria-label="按标题或编号搜索整份图谱"></label>
+    </header>
+    <div class="atlas-body">
+      <div class="atlas-stage">
+        <span class="atlas-scope" id="atlas-scope"></span><div id="map-full" class="atlas-map"></div>
+        <div class="atlas-camera" role="group" aria-label="图谱视野">
+          <button id="zoom-out" type="button" class="icon-btn" aria-label="缩小图谱" title="缩小"><svg class="icon"><use href="#i-zoom-out"/></svg></button>
+          <output id="zoom-value" aria-label="图谱缩放比例">100%</output>
+          <button id="zoom-in" type="button" class="icon-btn" aria-label="放大图谱" title="放大"><svg class="icon"><use href="#i-zoom-in"/></svg></button>
+          <button id="graph-reset" type="button" class="icon-btn" aria-label="适应画布" title="适应画布"><svg class="icon"><use href="#i-reset"/></svg></button>
+        </div>
+      </div>
+      <aside id="atlas-inspector" class="atlas-inspector" aria-label="选中节点"></aside>
+    </div>
+    <footer class="atlas-footer"><span id="full-caption" aria-live="polite"></span><div class="atlas-load"><button id="graph-prev" type="button" class="quiet">上一页</button><button id="graph-next" type="button" class="quiet">下一页</button><button id="graph-back" type="button" class="quiet" hidden>返回图谱</button></div></footer>
+  </article>
+</section>
+<section id="memory-page" class="page hidden">
+  <div class="state-navigation"><div id="memory-materials" class="material-tabs" role="tablist" aria-label="列表材料"></div><button type="button" class="quiet" data-query-page="memory">筛选与历史</button><button type="button" id="memory-export" class="quiet operator-only material-export" hidden>导出 JSON</button><button type="button" id="memory-add" class="primary operator-only" hidden>提交记录</button></div>
+  <div id="memory-content" role="tabpanel"><div class="page-tools"><label class="record-search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input id="memory-search" type="search" aria-label="搜索已加载记录" placeholder="搜索已加载记录"></label><span id="memory-count" class="result-count" role="status"></span></div><div id="memory-filters" class="filter-bar"></div><div id="memory-list" class="panel list-panel"></div><button id="more-memory" class="secondary hidden">加载更多</button></div>
+</section>
+    <section id="work-page" class="page hidden">
+      <div class="work-controls"><div class="work-modes" role="group" aria-label="执行实例视图">
+        <button id="open-chat" type="button" aria-pressed="true">实例对话</button>
+        <button id="open-operations" type="button" aria-pressed="false">运行详情</button>
+      </div><div class="instance-page-tools">
+        <select id="instance-scope" aria-label="实例范围"><option value="current">当前实例</option><option value="closed">已结束实例</option></select>
+        <input id="rail-search" type="search" maxlength="200" placeholder="查找角色或实例编号" aria-label="按角色或实例编号查找">
+        <button type="button" class="quiet" id="instances-prev" disabled>上一页实例</button><button type="button" class="quiet" id="instances-next" disabled>下一页实例</button>
+      </div>
+      </div>
+      <div id="chat-view" class="chat-layout">
+        <aside class="chat-rail" aria-label="本机实例">
+          <div class="rail-head"><h2>本机实例</h2><span id="rail-count"></span></div>
+
+          <div id="rail-items"></div>
+        </aside>
+        <section class="chat-room" aria-labelledby="chat-name">
+          <header class="chat-head"><div><div class="chat-identity"><h2 id="chat-name" tabindex="-1">实例对话</h2><span id="chat-state"></span></div><span id="chat-identity-detail"></span></div>
+            <select id="chat-role" class="mobile-target" aria-label="选择实例角色"></select><select id="message-target" class="mobile-target" aria-label="目标实例"></select>
+            <div id="session-picker" hidden><select id="conversation-select" aria-label="选择会话记录"></select><button type="button" class="text-btn" id="sessions-newer" hidden>较新会话</button><button type="button" class="text-btn" id="sessions-older" hidden>较早会话</button></div>
+          </header>
+          <div id="chat-runtime" hidden></div>
+          <div class="chat-reading">
+            <div id="chat-empty" class="chat-empty"><span class="empty-glyph" aria-hidden="true"><svg class="icon"><use href="#i-review"/></svg></span><p id="chat-empty-text">选择一个实例</p><button type="button" id="chat-login" hidden>连接项目管理</button></div>
+            <section id="one-off-output" hidden><h3 id="live-heading">本轮输出</h3><p id="live-status" hidden></p><pre id="live-text" aria-live="off"></pre></section>
+            <div id="history-controls" hidden><div id="conversation-log" class="conversation-log" tabindex="0" aria-label="会话消息，向上滚动加载更早消息"></div><button id="older-messages" type="button" hidden>加载更早消息</button><button id="latest-message" class="quiet" type="button" hidden>回到最新消息 ↓</button></div>
+          </div>
+          <footer class="chat-foot operator-only"><div class="composer-column">
+            <p id="conversation-status" class="visually-hidden" role="status"></p>
+            <form id="message-form" class="composer">
+              <textarea id="message-content" rows="1" aria-label="消息" placeholder="给实例发消息…" required></textarea>
+              <div class="composer-bar"><select id="message-mode" aria-label="投递方式"><option value="next_round">下一轮交付</option><option value="immediate">即时交付</option></select>
+                <label id="defer-label" class="checkbox" hidden><input type="checkbox" id="allow-defer">允许延后</label>
+                <button id="send-chat" type="submit" title="发送消息" aria-label="发送消息"><svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+              </div>
+            </form>
+            <small id="chat-send-note">发送的指令会保存在项目的用户消息中</small>
+          </div></footer>
+        </section>
+      </div>
+      <div id="work-operations">
+      <div class="stats"><article class="panel stat"><span>状态服务</span><strong id="ready-value">—</strong><small id="ready-reason">等待同步</small></article><article class="panel stat"><span>执行实例</span><strong id="instance-count">0</strong><small>按本节点常驻实例槽位统计</small></article><article class="panel stat"><span>项目用量</span><strong id="usage-value">—</strong><small id="reservation-value">累计消耗与在途预留</small></article></div>
+      <details id="model-usage" class="panel diagnostics"><summary>按模型查看用量与费用</summary>
+        <div class="inline"><label>DeepSeek 官方计价币种 <select id="usage-currency"><option value="CNY">CNY 人民币</option><option value="USD">USD 美元</option></select></label><button type="button" id="refresh-model-usage" class="quiet">刷新明细</button></div>
+        <p id="model-usage-note" class="muted" role="status"></p><div class="usage-scroll"><table id="model-usage-table"><caption class="visually-hidden">本课题在本节点的模型调用与官方 API 折算</caption><thead><tr><th>模型 / 来源</th><th>执行轮数</th><th>API 请求</th><th>总 tokens</th><th>普通输入</th><th>缓存命中</th><th>缓存写入</th><th>输出</th><th>官方 API 折算</th></tr></thead><tbody></tbody></table></div>
+      </details>
+      <div class="section-title"><div><h2>执行实例</h2><p class="muted">此智能体配置在本节点的常驻实例</p></div></div>
+      <div id="instances" class="instance-grid"><div class="empty panel">当前没有实例</div></div>
+      <details class="panel diagnostics operator-only"><summary>本节点活动</summary><div id="events" class="event-list"><p class="muted">等待执行事件</p></div></details>
+      <article class="panel"><div class="panel-heading"><h2>项目节点</h2></div><div id="member-profiles"></div></article>
+      <details class="panel diagnostics" id="network-diagnostics"><summary>运行与网络详情</summary><button type="button" class="quiet" id="refresh-diagnostics">刷新诊断数据</button><pre id="status-json"></pre></details>
+      </div>
+    </section>
+    
+<section id="config-page" class="page hidden">
+
+
+      <div id="settings-login"></div>
+      <div class="settings-nav-row">
+      <nav id="settings-tabs" class="settings-tabs" aria-label="运行设置分类"></nav>
+      <button class="primary operator-only" type="button" id="switch-execution" hidden>切换为持续运行</button></div>
+      <section class="setting-sheet" id="scheme-settings" aria-labelledby="scheme-settings-title" hidden>
+        <header class="sheet-head"><span class="settings-glyph"><svg class="icon" aria-hidden="true"><use href="#i-config"/></svg></span><h2 id="scheme-settings-title">课题采用的方案</h2><button class="settings-button operator-only" type="button" id="adopt-space" hidden>添加智能体方案</button></header>
+        <article class="scheme-current"><h3 id="active-config-name"></h3><p id="active-config-description" class="muted"></p><p id="space-mode" class="muted" hidden></p></article>
+        <div id="other-project-schemes" aria-label="切换到其他已采用的方案" role="group" hidden></div>
+      </section>
+      <section class="setting-sheet startup-sheet" id="progress-setup" aria-labelledby="startup-title" hidden>
+        <header class="sheet-head"><span class="settings-glyph"><svg class="icon" aria-hidden="true"><use href="#i-archive"/></svg></span><h2 id="startup-title">研究启动材料</h2></header>
+        <fieldset id="progress-source" class="input-pills"><legend>选择带入研究的材料</legend></fieldset>
+        <div class="startup-footer">
+          <div><span class="setting-caption">已保存的输入</span><p id="bound-progress"></p></div>
+          <div class="sheet-actions"><button id="open-bound-progress" type="button" class="text-btn" hidden>查看状态材料清单</button><button id="save-progress" class="quiet" type="button">保存初始输入</button></div>
+        </div>
+      </section>
+      <p id="progress-feedback" role="status"></p>
+      <div id="settings-content"></div>
+      <section id="token-settings" aria-label="节点 Token 与权限" hidden>
+        <p id="token-eligibility" role="status"></p>
+        <div id="join-token-controls" class="operator-only hidden">
+          <section class="setting-sheet token-form">
+            <header class="sheet-head"><span class="settings-glyph"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg></span><h2 id="token-form-title">签发节点 Token</h2></header>
+            <div class="token-fields">
+              <label>参与方式<select id="join-token-mode"><option value="participant">按角色授权</option><option value="trusted">全权限节点</option></select></label>
+              <label>可加入的节点数<input id="join-token-limit" type="number" min="1" max="2147483647" step="1" value="100"></label>
+            </div>
+            <div id="join-token-policy">
+              <fieldset><legend>允许使用的角色</legend>
+                <div class="token-role-options">
+                  <label><input type="checkbox" id="join-token-all-roles" aria-controls="join-token-roles" disabled>全选</label>
+                  <div id="join-token-roles"></div>
+                </div>
+              </fieldset>
+              <fieldset><legend>材料权限预览</legend>
+                <p id="token-preview-status" role="status"></p><button type="button" id="retry-token-preview" class="text-btn" hidden>重新读取</button>
+                <div id="token-preview-table" hidden class="permission-scroll" tabindex="0" role="region" aria-label="材料授权列表">
+                  <table><thead><tr><th scope="col">材料</th><th scope="col">读</th><th scope="col">写</th><th scope="col">提案</th></tr></thead><tbody id="join-token-materials"></tbody></table>
+                </div>
+              </fieldset>
+              <p class="sheet-note">材料权限按所选角色合并。每个角色仍受自身的动作、记录和字段限制。节点同步完整共享状态。</p>
+            </div>
+            <p id="join-token-trust" class="sheet-note" hidden>此节点的智能体按智能体配置中原有的角色和材料权限运行。</p>
+            <div class="sheet-actions token-actions"><button class="primary" id="create-join-token" type="button">签发 Token</button><button type="button" class="quiet" id="cancel-token-edit" hidden>取消编辑</button></div>
+            <div id="join-token-result" class="hidden"><label>节点 Token（项目邀请码）<input id="join-token-value" type="text" readonly></label><button class="quiet" id="copy-join-token" type="button">复制邀请码</button></div>
+          </section>
+          <section class="setting-sheet issued-tokens">
+            <header class="sheet-head"><span class="settings-glyph"><svg class="icon" aria-hidden="true"><use href="#i-list"/></svg></span><h2>已签发的 Token</h2><button class="text-btn" id="refresh-tokens" type="button">刷新列表</button></header>
+            <div id="issued-token-list"></div><button class="quiet" id="more-tokens" hidden>加载更多</button>
+            <p class="sheet-note">权限修改对后续兑换生效。已取得的节点授权继续使用原权限。</p>
+          </section>
+        </div>
+      </section>
+</section>
+    <dialog id="space-adopt-dialog" aria-labelledby="space-adopt-title"><form id="space-adopt-form" class="panel"><h2 id="space-adopt-title">添加智能体方案</h2><label>选择方案<select id="adopt-template" required></select></label><div id="adopt-runtime" class="scheme-runtime" aria-live="polite"></div><div class="inline"><button type="button" id="cancel-adopt">取消</button><button class="primary">添加方案</button></div></form></dialog>
+    <dialog id="settings-dialog" aria-labelledby="settings-dialog-title">
+      <form id="settings-form">
+        <header class="settings-dialog-head"><div><p id="settings-context"></p><h2 id="settings-dialog-title"></h2></div><button id="settings-x" type="button" class="icon-btn" aria-label="关闭编辑"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+        <div id="settings-fields"></div>
+        <footer class="settings-dialog-foot"><label id="settings-scope" class="settings-scope" hidden>保存范围 <select id="settings-save-scope"><option value="local">仅本节点</option><option value="publish">发布共同配置</option></select></label><p id="settings-feedback" role="status"></p><button type="button" class="quiet" id="settings-cancel">取消</button><button type="submit" class="primary" id="settings-submit">保存更改</button></footer>
+      </form>
+    </dialog>
+
+<section id="board-page" class="page hidden">
+  <div class="state-navigation"><div id="board-materials" class="material-tabs" role="tablist" aria-label="留言板材料"></div><button type="button" class="quiet" data-query-page="board">筛选与历史</button><button type="button" id="board-export" class="quiet operator-only material-export" hidden>导出 JSON</button></div>
+  <div id="board-content" role="tabpanel"><div class="page-tools" id="board-tools"><span id="board-topic"></span><select id="board-filter" aria-label="主题目录范围" hidden><option value="current">当前主题</option><option value="archived">已归档主题</option></select><span id="board-topic-actions" class="inline"></span><button id="board-back" type="button" class="quiet" hidden>返回主题目录</button><button class="primary" type="button" id="board-compose" hidden>发起主题</button></div>
+  <p id="board-empty" class="empty panel" hidden></p>
+  <form id="board-form" class="panel board-form" hidden><header class="page-tools"><h2 id="board-form-title">写留言</h2><button type="button" class="quiet" id="board-reply-reset" hidden>取消回复</button></header><div id="board-fields"></div><div class="inline"><button type="submit" class="primary" id="board-send">发布</button><button type="button" class="quiet" id="board-cancel">收起</button><span role="status" id="board-feedback"></span></div></form>
+  <div id="board-feed"></div><button type="button" class="secondary" id="board-more" hidden>显示更多</button></div>
+</section>
+<section id="documents-page" class="page hidden"><div class="page-tools"><select id="doc-select" aria-label="文档材料"></select><button type="button" id="documents-export" class="quiet operator-only material-export" hidden>导出 JSON</button></div><div id="doc-rows" class="panel list-panel"></div><button id="doc-more" class="secondary" hidden>加载更多</button></section>
+<section id="files-page" class="page hidden">
+  <div class="page-tools"><label>文件材料 <select id="file-material-select"></select></label></div>
+  <section class="panel file-material-panel">
+    <div class="file-material-toolbar">
+      <p id="file-material-location" class="muted"></p>
+      <div class="inline">
+        <button type="button" id="file-material-open" class="quiet" hidden>打开文件夹</button>
+        <button type="button" id="file-material-sync" class="quiet" hidden>同步目录</button>
+      </div>
+    </div>
+    <div id="file-material-actions" class="file-material-actions hidden">
+      <label>目标子目录 <input id="file-material-path" placeholder="留空存到当前材料根目录"></label>
+      <div class="inline">
+        <input id="file-material-input" type="file" multiple hidden>
+        <button type="button" id="file-material-upload" class="primary">上传文件</button>
+        <button type="button" id="file-material-new-directory" class="quiet">新建子文件夹</button>
+      </div>
+    </div>
+    <form id="file-material-mkdir" class="file-material-actions hidden">
+      <label>文件夹名称 <input id="file-material-directory-name" required maxlength="120"></label>
+      <div class="inline"><button class="primary">创建</button><button type="button" id="file-material-mkdir-cancel" class="quiet">取消</button></div>
+    </form>
+    <p id="file-material-feedback" role="status"></p>
+    <ul id="file-material-conflicts" class="file-material-rows" hidden></ul>
+    <ul id="file-material-rows" class="file-material-rows"></ul>
+    <button type="button" id="file-material-more" class="quiet" hidden>加载更多</button>
+  </section>
+</section>
+</div></div></main>
+
+<dialog id="list-record-dialog" aria-labelledby="list-record-title">
+  <form id="list-record-form">
+    <h2 id="list-record-title"></h2>
+    <div id="list-record-fields"></div>
+    <p id="list-record-feedback" role="status"></p>
+    <div class="inline"><button type="button" id="list-record-close" class="quiet">关闭</button><button type="submit" id="list-record-submit" class="primary">提交记录</button></div>
+  </form>
+</dialog>
+<dialog id="board-action-dialog" aria-labelledby="board-action-title"><form id="board-action-form"><h2 id="board-action-title"></h2>
+<div id="board-action-fields"></div><p id="board-action-feedback" role="status"></p><div class="inline"><button class="quiet" type="button" id="board-action-cancel">关闭</button><button class="primary" id="board-action-submit">确认</button></div></form></dialog>
+<dialog id="reader" aria-labelledby="reader-title"><div class="reader-top"><span id="reader-type"></span><button id="close-reader" class="icon-btn" aria-label="关闭详情"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div><article id="reader-body"></article></dialog>
+<dialog id="node-profile-dialog" class="node-profile-dialog" aria-labelledby="node-profile-title"><form id="node-profile-form"><h2 id="node-profile-title">编辑本机节点资料</h2><label>节点名称<input name="display_name" maxlength="128" placeholder="例如：实验室 Mac"></label><label>节点说明<input name="description" maxlength="512" placeholder="可选，如用途或所在位置"></label><label>联系人<input name="owner_name" maxlength="128"></label><label>联系邮箱<input type="email" name="owner_email" maxlength="254"></label><label>联系电话<input type="tel" name="owner_phone" maxlength="128"></label><label>微信号<input name="owner_wechat" maxlength="128"></label><p id="node-profile-feedback" role="status"></p><div class="inline"><button type="button" class="quiet" id="cancel-node-profile">取消</button><button class="primary" type="submit">保存节点资料</button></div></form></dialog><dialog id="record-query" class="activity-dialog" aria-labelledby="record-query-title">
+<header class="page-tools"><h2 id="record-query-title">材料查询</h2><button type="button" id="record-query-close" class="quiet">关闭</button></header>
+<form id="record-query-form">
+<label>查看<select name="view"><option value="records">当前记录</option><option value="history">操作历史</option><option value="pending">未完成待办</option></select></label>
+<label><span id="query-role-label">创建角色</span><input name="role" list="query-role-names" placeholder="全部角色" autocomplete="off"></label><datalist id="query-role-names"></datalist>
+<label><span id="query-time-label">时间依据</span><select name="time"></select></label>
+<label>时间范围<select name="days"><option value="">全部时间</option><option value="1">最近 24 小时</option><option value="7">最近 7 天</option><option value="30">最近 30 天</option></select></label>
+<label>业务条件<select name="field"></select></label><label id="query-value-label" hidden>等于<input name="value"></label>
+<button type="submit" class="primary">查询</button></form>
+<p id="record-query-message" role="status"></p><div id="record-query-rows"></div><button type="button" class="quiet" id="record-query-more" hidden>显示更多</button>
+</dialog>
+</body></html>

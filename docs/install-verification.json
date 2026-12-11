@@ -1,0 +1,148 @@
+{
+  "format": "cordate-install-verification/4",
+  "version": "0.21.0",
+  "installed_versions": {
+    "cordate-core": "0.21.0",
+    "cordate-executors": "0.21.0",
+    "cordate-profiles": "0.21.0"
+  },
+  "loaded_from_installed_wheels": true,
+  "model_requests_sent": 0,
+  "live_provider_inference_tested": false,
+  "wheels": [
+    {
+      "filename": "cordate_core-0.21.0-py3-none-any.whl",
+      "bytes": 781800,
+      "sha256": "4ad7fa1336bea11ff9cc1df8cd29434bd5dc040ab5bcd33abb3451aeadfa8409"
+    },
+    {
+      "filename": "cordate_executors-0.21.0-py3-none-any.whl",
+      "bytes": 64091,
+      "sha256": "91fd9f6db5a442d4056b013fc8df05a29bd3636fd80d29dd591a5618ee25028c"
+    },
+    {
+      "filename": "cordate_profiles-0.21.0-py3-none-any.whl",
+      "bytes": 1082260,
+      "sha256": "2e7e31ad30aea5aeac06147f140029e5fe4d53ec3448dc613a6dd099ceba4a12"
+    }
+  ],
+  "profiles": {
+    "danus": {
+      "cli_initialization": true,
+      "native_state_configuration": true,
+      "runtime_extensions_loaded": 0,
+      "configuration_owned_ordinary_tools": [
+        "custom.read_asset",
+        "search_arxiv_theorems"
+      ],
+      "installed_scientific_entrypoints_available": false,
+      "original_assets_preserved": true,
+      "unchanged_template_files_checked": 123,
+      "node_closed_cleanly": true,
+      "upstream_files_verified": 90
+    },
+    "xean": {
+      "cli_initialization": true,
+      "native_state_configuration": true,
+      "runtime_extensions_loaded": 0,
+      "configuration_owned_ordinary_tools": [],
+      "installed_scientific_entrypoints_available": false,
+      "original_assets_preserved": true,
+      "unchanged_template_files_checked": 61,
+      "node_closed_cleanly": true,
+      "upstream_files_verified": 18
+    },
+    "pharos": {
+      "cli_initialization": true,
+      "native_state_configuration": true,
+      "runtime_extensions_loaded": 0,
+      "configuration_owned_ordinary_tools": [
+        "custom.polynomial_probe",
+        "custom.read_asset",
+        "search_arxiv_theorems"
+      ],
+      "installed_scientific_entrypoints_available": false,
+      "original_assets_preserved": true,
+      "unchanged_template_files_checked": 105,
+      "node_closed_cleanly": true,
+      "upstream_files_verified": 66
+    },
+    "virtual_lab": {
+      "cli_initialization": true,
+      "native_state_configuration": true,
+      "runtime_extensions_loaded": 0,
+      "configuration_owned_ordinary_tools": [
+        "pubmed_search"
+      ],
+      "installed_scientific_entrypoints_available": false,
+      "original_assets_preserved": true,
+      "unchanged_template_files_checked": 41,
+      "node_closed_cleanly": true,
+      "upstream_files_verified": 9
+    },
+    "storm": {
+      "cli_initialization": true,
+      "native_state_configuration": true,
+      "runtime_extensions_loaded": 0,
+      "configuration_owned_ordinary_tools": [
+        "custom.read_asset",
+        "searxng_search"
+      ],
+      "installed_scientific_entrypoints_available": false,
+      "original_assets_preserved": true,
+      "unchanged_template_files_checked": 72,
+      "node_closed_cleanly": true,
+      "upstream_files_verified": 16
+    },
+    "sciagents": {
+      "cli_initialization": true,
+      "native_state_configuration": true,
+      "runtime_extensions_loaded": 0,
+      "configuration_owned_ordinary_tools": [
+        "custom.read_asset"
+      ],
+      "installed_scientific_entrypoints_available": false,
+      "original_assets_preserved": true,
+      "unchanged_template_files_checked": 52,
+      "node_closed_cleanly": true,
+      "upstream_files_verified": 9
+    },
+    "aletheia": {
+      "cli_initialization": true,
+      "native_state_configuration": true,
+      "runtime_extensions_loaded": 0,
+      "configuration_owned_ordinary_tools": [
+        "read_arxiv",
+        "searxng_search"
+      ],
+      "installed_scientific_entrypoints_available": false,
+      "original_assets_preserved": true,
+      "unchanged_template_files_checked": 60,
+      "node_closed_cleanly": true,
+      "upstream_files_verified": 2
+    }
+  },
+  "demo_completed": true,
+  "demo_uses_configuration_owned_numerical_script": true,
+  "demo_budget": {
+    "execution_time_limit": 300,
+    "reserved_seconds": 0.0,
+    "reserved_tokens": 0,
+    "token_limit": 10000,
+    "used_seconds": 0.13870450103422627,
+    "used_tokens": 0
+  },
+  "dependencies": {
+    "PyYAML": "6.0.3",
+    "cryptography": "50.0.2",
+    "fastapi": "0.162.5",
+    "uvicorn": "0.54.0",
+    "httpx": "0.28.1",
+    "mcp": "1.30.0",
+    "iroh": "1.2.0",
+    "pydantic": "2.14.3",
+    "socksio": "1.0.0"
+  },
+  "optional_dependencies_absent": [],
+  "completed_at": "2026-11-25T07:01:08.846906+00:00"
+}

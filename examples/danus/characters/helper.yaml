@@ -1,0 +1,40 @@
+name: 研究助手
+prompt: prompts/native_helper.md
+tools:
+- state.describe
+- state.get
+- state.query
+- state.append
+- state.set_status
+- task.reply
+- custom.read_asset
+- search_arxiv_theorems
+required_tools:
+- state.describe
+- state.get
+- state.query
+required_assets:
+- project.yaml
+- assets/upstream/danus/danus/core/glossary_global.json
+instruction_assets:
+- assets/adapter/native-state.md
+reference_assets: []
+permissions:
+  facts:
+    read: true
+  global_memory:
+    read: true
+  glossary:
+    read: true
+  helper_results:
+    read: true
+    write: true
+  helper_tasks:
+    read: true
+    write: true
+  sources:
+    read: true
+permission_limits: characters/permission-limits.json
+task_completion:
+  status_in:
+  - done

@@ -1,0 +1,22 @@
+kind: list
+show_in_web: false
+domain_fields:
+  text:
+    type: string
+    required: true
+    minLength: 1
+    description: 指令原文或完整摘要；包括 Papers the expert named 与 Do not cite / superseded。
+  kind:
+    type: string
+    required: true
+    enum:
+    - instruction
+    - digest
+    description: instruction 保存用户原话；digest 是当前指令的忠实综合。
+  message_ref:
+    type: record_ref
+    description: 用户消息原始引用；讨论不自动变成指令。
+  refs:
+    type: array
+    items: record_ref
+    description: 真实出处、被替代指导与科研依据。

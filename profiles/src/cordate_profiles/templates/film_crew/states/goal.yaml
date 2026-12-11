@@ -1,0 +1,47 @@
+name: 项目目标阶段
+kind: project_goal
+domain_fields: {}
+initial_status: 剧本规划
+status_values:
+- 剧本规划
+- 镜头制作
+- 剪辑合成
+- 交付验收
+- complete
+phase_roles:
+  剧本规划:
+  - lead
+  - writer
+  镜头制作:
+  - lead
+  - artist
+  剪辑合成:
+  - lead
+  - editor
+  交付验收:
+  - lead
+status_transitions:
+- from:
+  - 镜头制作
+  - 剪辑合成
+  - 交付验收
+  to: 剧本规划
+- from:
+  - 剧本规划
+  - 剪辑合成
+  - 交付验收
+  to: 镜头制作
+- from:
+  - 镜头制作
+  - 交付验收
+  to: 剪辑合成
+- from:
+  - 剧本规划
+  - 剪辑合成
+  to: 交付验收
+- from:
+  - 交付验收
+  to: complete
+status_requirements:
+  complete:
+    evidence_refs: true

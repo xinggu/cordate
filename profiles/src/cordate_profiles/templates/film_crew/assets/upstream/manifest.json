@@ -1,0 +1,144 @@
+{
+  "repository": "https://github.com/HKUDS/ViMax",
+  "commit": "fd4b72e7731be6e5f88486206d25ea59849b0285",
+  "files": [
+    {
+      "path": "LICENSE",
+      "saved_as": "assets/upstream/LICENSE",
+      "bytes": 1056,
+      "sha256": "06dcddbb6908a0c6dd4a9e8ec822eea41d5a460a53089fecccc8a68049e99241"
+    },
+    {
+      "path": "prompts/workflow.md",
+      "saved_as": "assets/upstream/prompts/workflow.md",
+      "bytes": 5410,
+      "sha256": "9bf3cf83db78420d80fec5e9a52779db5c0399ab1b3fa962c60830a7232f4142"
+    },
+    {
+      "path": "prompts/agent.md",
+      "saved_as": "assets/upstream/prompts/agent.md",
+      "bytes": 296,
+      "sha256": "e2481dfb9c4b71feac848e8e68ed08a9aaf5de4d0670868d8983853581110dd2"
+    },
+    {
+      "path": "agents/storyboard_artist.py",
+      "saved_as": "assets/upstream/agents/storyboard_artist.py",
+      "bytes": 18817,
+      "sha256": "92c84362770d9123d80c5595cbf526c8d34288f69385a96e9e40c5450e83488e"
+    },
+    {
+      "path": "tools/video_generator_openrouter_api.py",
+      "saved_as": "assets/upstream/video_generator_openrouter_api.py",
+      "bytes": 8813,
+      "sha256": "49f741bfd3dd3cf24624f9320dadbb77849d7969f0d1c84a01e9341cbd20ce93"
+    },
+    {
+      "path": "agents/best_image_selector.py",
+      "saved_as": "assets/upstream/agents/best_image_selector.py",
+      "bytes": 9186,
+      "sha256": "9b782b65e719d10ffc5a51cdcaa2ebfddc74fcea2efddc8e9d7151f53c9eef27"
+    },
+    {
+      "path": "agents/camera_image_generator.py",
+      "saved_as": "assets/upstream/agents/camera_image_generator.py",
+      "bytes": 14092,
+      "sha256": "b3165016eb6942ebb3bfc3a4d93a73caad2b6d7700297642d6a2126a7c5e777c"
+    },
+    {
+      "path": "agents/character_extractor.py",
+      "saved_as": "assets/upstream/agents/character_extractor.py",
+      "bytes": 4331,
+      "sha256": "6505bd5bbffe9afd946df3ab2a597d6ad3d282f25d7b5265fe99a7f785d95d98"
+    },
+    {
+      "path": "agents/character_portraits_generator.py",
+      "saved_as": "assets/upstream/agents/character_portraits_generator.py",
+      "bytes": 3432,
+      "sha256": "3b933c455710041d2d28e43e14bc081682d739516c5ba3235140341401f6a752"
+    },
+    {
+      "path": "agents/event_extractor.py",
+      "saved_as": "assets/upstream/agents/event_extractor.py",
+      "bytes": 6678,
+      "sha256": "9ac219a8f2eb147065d2b4fd9e55ba039b9fdf8021ccffbfe7db9923e17d30c0"
+    },
+    {
+      "path": "agents/global_information_planner.py",
+      "saved_as": "assets/upstream/agents/global_information_planner.py",
+      "bytes": 18167,
+      "sha256": "3979492c268a784d858689a97c47ae724cf4e4dfc05a4ede61aeaef4b9d9adcc"
+    },
+    {
+      "path": "agents/novel_compressor.py",
+      "saved_as": "assets/upstream/agents/novel_compressor.py",
+      "bytes": 7732,
+      "sha256": "ba56b4f60facbbba4db726df32dbe0891b61bc9cae12fd36c767d32c63e973c8"
+    },
+    {
+      "path": "agents/reference_image_selector.py",
+      "saved_as": "assets/upstream/agents/reference_image_selector.py",
+      "bytes": 15762,
+      "sha256": "ba7347ab2f789b1c6b2563605a2bedda588911b9beefa33d8d1f39f2c675ea55"
+    },
+    {
+      "path": "agents/scene_extractor.py",
+      "saved_as": "assets/upstream/agents/scene_extractor.py",
+      "bytes": 5377,
+      "sha256": "9d24c771546a807f9ce8b3e7e7496e8ea1e7d8c5b3122ea6225063f4ba2bb2cd"
+    },
+    {
+      "path": "agents/screenwriter.py",
+      "saved_as": "assets/upstream/agents/screenwriter.py",
+      "bytes": 10328,
+      "sha256": "716b522c7a49275db49e7669d7d542f130f96bff88232776d807ee81cb29f67d"
+    },
+    {
+      "path": "agents/script_enhancer.py",
+      "saved_as": "assets/upstream/agents/script_enhancer.py",
+      "bytes": 5665,
+      "sha256": "29d97a1872b34cdf2fa8684dc7bbdbcc726357d33d0d16c017053999b7c17669"
+    },
+    {
+      "path": "agents/script_planner.py",
+      "saved_as": "assets/upstream/agents/script_planner.py",
+      "bytes": 26177,
+      "sha256": "083f7e38f6348f4b4c512547db77f546462108bf746f1c7504f04faf15cf07d0"
+    },
+    {
+      "path": "configs/idea2video.yaml",
+      "saved_as": "assets/upstream/configs/idea2video.yaml",
+      "bytes": 979,
+      "sha256": "59da52dad5d7950f8f5e385417a24e8c6cb9d481b2b2246ae7a51ce3a8ca4c1c"
+    },
+    {
+      "path": "configs/script2video.yaml",
+      "saved_as": "assets/upstream/configs/script2video.yaml",
+      "bytes": 981,
+      "sha256": "b7cc831b809be9543bd6441b873324618f923c1c19770dadde529046f0f6e933"
+    },
+    {
+      "path": "pipelines/idea2video_pipeline.py",
+      "saved_as": "assets/upstream/pipelines/idea2video_pipeline.py",
+      "bytes": 12107,
+      "sha256": "33f0c329e9b30584a68cf2d5a3603666e130e20422f05964e64ca896b540e174"
+    },
+    {
+      "path": "pipelines/novel2movie_pipeline.py",
+      "saved_as": "assets/upstream/pipelines/novel2movie_pipeline.py",
+      "bytes": 55151,
+      "sha256": "284a22f759cbe09cd9fc95d84d27769cc62ee766de5a7f49d07de53d78731955"
+    },
+    {
+      "path": "pipelines/script2video_pipeline.py",
+      "saved_as": "assets/upstream/pipelines/script2video_pipeline.py",
+      "bytes": 55164,
+      "sha256": "682e1c2b6f726815ac4af34a09569af5309487ff48dbaf8c326305db68bf04e7"
+    },
+    {
+      "path": "tools/image_generator_openrouter_api.py",
+      "saved_as": "assets/upstream/tools/image_generator_openrouter_api.py",
+      "bytes": 7254,
+      "sha256": "3939c2125c2cd5f438942f5cd60f768be90b7f1b104982084a4319698d1ef1e8"
+    }
+  ]
+}

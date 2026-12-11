@@ -1,0 +1,132 @@
+name: STORM
+project:
+  completion:
+    goal: goal
+    material: campaign
+    where:
+      status: completed
+      record_state: active
+    writer_roles:
+    - coordinator
+executors:
+  pi:
+    kind: pi
+deployment:
+  node_id: research-node
+  instance_groups:
+    coordinator:
+      character: coordinator
+      count: 1
+    related_topics:
+      character: related_topics
+      max_concurrent: 4
+    perspectives:
+      character: perspectives
+      max_concurrent: 4
+    interviewer:
+      character: interviewer
+      max_concurrent: 4
+    query_writer:
+      character: query_writer
+      max_concurrent: 4
+    expert:
+      character: expert
+      max_concurrent: 4
+    outline_drafter:
+      character: outline_drafter
+      max_concurrent: 4
+    outline_refiner:
+      character: outline_refiner
+      max_concurrent: 4
+    section_writer:
+      character: section_writer
+      max_concurrent: 4
+    lead_writer:
+      character: lead_writer
+      max_concurrent: 4
+    polisher:
+      character: polisher
+      max_concurrent: 4
+    interviewer_plain:
+      character: interviewer_plain
+      max_concurrent: 4
+  defaults:
+    model: YOUR_MODEL_ID
+triggers:
+  storm_expert:
+    material: work_items
+    where:
+      domain.role: expert
+      status: pending
+    roles:
+      expert: 1
+  storm_interviewer:
+    material: work_items
+    where:
+      domain.role: interviewer
+      status: pending
+    roles:
+      interviewer: 1
+  storm_lead_writer:
+    material: work_items
+    where:
+      domain.role: lead_writer
+      status: pending
+    roles:
+      lead_writer: 1
+  storm_outline_drafter:
+    material: work_items
+    where:
+      domain.role: outline_drafter
+      status: pending
+    roles:
+      outline_drafter: 1
+  storm_outline_refiner:
+    material: work_items
+    where:
+      domain.role: outline_refiner
+      status: pending
+    roles:
+      outline_refiner: 1
+  storm_perspectives:
+    material: work_items
+    where:
+      domain.role: perspectives
+      status: pending
+    roles:
+      perspectives: 1
+  storm_polisher:
+    material: work_items
+    where:
+      domain.role: polisher
+      status: pending
+    roles:
+      polisher: 1
+  storm_query_writer:
+    material: work_items
+    where:
+      domain.role: query_writer
+      status: pending
+    roles:
+      query_writer: 1
+  storm_related_topics:
+    material: work_items
+    where:
+      domain.role: related_topics
+      status: pending
+    roles:
+      related_topics: 1
+  storm_section_writer:
+    material: work_items
+    where:
+      domain.role: section_writer
+      status: pending
+    roles:
+      section_writer: 1
+  storm_interviewer_plain:
+    material: work_items
+    where:
+      domain.role: interviewer_plain
+      status: pending
+    roles:
+      interviewer_plain: 1

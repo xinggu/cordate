@@ -1,0 +1,16 @@
+- insert:
+    - id: local-cordate-node
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: cordate_node
+        transport: stdio
+        command: /bin/sh
+        args:
+          - -c
+          - >-
+            exec /usr/bin/python3 -c 'import json, os, pathlib, sys;
+            p=pathlib.Path(os.environ.get("XDG_CONFIG_HOME",str(pathlib.Path.home()/".config")))/"cordate/desktop-plugin.json";
+            exe=json.loads(p.read_text())["python"];
+            os.execv(exe,[exe,"-m","cordate.desktop_plugin",str(p)])'
+        failOnStartupError: true
+        toolCallTimeoutMs: 90000

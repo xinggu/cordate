@@ -1,0 +1,16 @@
+#!/bin/sh
+set -eu
+config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/cordate"
+plugin_dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+if [ -x "$plugin_dir/../../.venv/bin/python" ]; then
+  exec "$plugin_dir/../../.venv/bin/python" -m cordate.workbench_plugin
+fi
+if [ -r "$config_dir/workbench-python" ]; then
+  IFS= read -r runtime < "$config_dir/workbench-python"
+  if [ -x "$runtime" ]; then exec "$runtime" -m cordate.workbench_plugin; fi
+fi
+if command -v cordate >/dev/null; then exec cordate plugin; fi
+if [ -r "$config_dir/desktop-plugin.json" ]; then
+  exec /usr/bin/python3 -c 'import json,os,sys; exe=json.load(open(sys.argv[1]))["python"]; os.execv(exe,[exe,"-m","cordate.workbench_plugin"])' "$config_dir/desktop-plugin.json"
+fi
+exec python3 -m cordate.workbench_plugin

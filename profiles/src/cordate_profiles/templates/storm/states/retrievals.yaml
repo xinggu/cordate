@@ -1,0 +1,37 @@
+name: 检索事实与空结果/失败记录
+kind: list
+domain_fields:
+  queries:
+    type: array
+    required: true
+    description: 本次实际采用的查询。
+    items: string
+  outcome:
+    type: string
+    required: true
+    description: 成功、成功但无材料或请求失败必须分开。
+    enum:
+    - success
+    - empty
+    - error
+  note:
+    type: string
+    required: true
+    description: 匹配选择、检索限制或真实失败原因。
+    minLength: 1
+  backend:
+    type: string
+    required: true
+    description: 来源选择方式。
+    enum:
+    - provided
+    - searxng
+  source_refs:
+    type: array
+    required: true
+    description: 成功得到并写入sources的材料；空结果或失败不编造来源。
+    items: record_ref
+  query_result_ref:
+    type: record_ref
+    required: true
+    description: 产生查询的query_writer结果。

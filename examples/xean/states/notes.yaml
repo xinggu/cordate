@@ -1,0 +1,50 @@
+name: 数学笔记与依赖图
+kind: graph
+graph_links:
+  support_refs: incoming
+domain_fields:
+  text:
+    type: string
+    required: true
+    description: 完整数学文本；说明证明、明确缺口、失败理由或外部结果的精确来源。
+    minLength: 1
+  summary:
+    type: string
+    description: 可检索索引摘要，保留条件、量词、结论、限制及未解决部分。
+  support_refs:
+    type: array
+    required: true
+    description: 使用但不在本文重新证明的全部前提记录；由核心验证引用。
+    items: record_ref
+    reference_where:
+      material: notes
+      record_type: node
+      record_state: active
+      status:
+      - unreviewed
+      - verified
+  kind:
+    type: string
+    required: true
+    description: 笔记性质；dependency 专用于依赖关系边。
+    enum:
+    - claim
+    - source
+    - failed_path
+    - question
+    - dependency
+  task_ref:
+    type: record_ref
+    description: 产生该笔记的科学探索任务；外部输入的笔记可省略。
+  detailed_summary:
+    type: string
+    description: 上游 detailedSummary：需要更多适用条件时读取的详细索引，保留全部限制。
+    minLength: 1
+  external_verification:
+    type: object
+    description: 仅可信提交系统提供的外部核验凭据，包含 source/report；不是模型自报通过，仍受支持有效性与独立重构规则约束。
+initial_status: unreviewed
+status_values:
+- unreviewed
+- verified
+- dead

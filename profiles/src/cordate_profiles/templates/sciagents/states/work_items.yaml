@@ -1,0 +1,69 @@
+name: 绑定到一次科研阶段的任务
+kind: list
+domain_fields:
+  research_input:
+    type: string
+    required: true
+    description: 当前阶段必需的科学输入；只复制相关正文，不复制整个项目或运行历史。
+  stage:
+    type: string
+    required: true
+    description: ontologist/scientist/expand:字段/critic/modeling/experimental。
+    minLength: 1
+  role:
+    type: string
+    required: true
+    description: 能领取该任务的科研角色。
+    enum:
+    - ontologist
+    - scientist
+    - expander
+    - critic
+    - modeling
+    - experimental
+  target_field:
+    type: string
+    description: 仅expander任务使用，指定本次唯一扩展的原假说字段。
+    enum:
+    - hypothesis
+    - outcome
+    - mechanisms
+    - design_principles
+    - unexpected_properties
+    - comparison
+    - novelty
+  ordinal:
+    type: integer
+    required: true
+    description: 12个科学阶段中的一开始次序；协调/重试次数另计。
+    minimum: 1
+    maximum: 12
+  path_text:
+    type: string
+    required: true
+    description: 仅当前路径的概念和关系文本，保持原文和方向。
+    minLength: 1
+  source_summary:
+    type: string
+    required: true
+    description: 当前路径的可追溯来源及证据性质，不夹带后续研究答案。
+    minLength: 1
+  path_ref:
+    type: record_ref
+    required: true
+    description: 本次任务研究的原生路径；仅协调者读取来源链接。
+  input_refs:
+    type: array
+    required: true
+    description: 此阶段准许使用的确切前序成果引用；发言者不由此获得任意结果库权限。
+    items: record_ref
+initial_status: pending
+status_values:
+- pending
+- done
+- cancelled
+status_requirements:
+  cancelled:
+    reason: true
+  done:
+    evidence_refs: true

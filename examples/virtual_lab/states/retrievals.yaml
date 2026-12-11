@@ -1,0 +1,29 @@
+kind: list
+domain_fields:
+  query:
+    type: string
+    description: 实际检索词。
+    required: true
+    minLength: 1
+  outcome:
+    type: string
+    description: 检索结果；请求失败不能冒充空结果。
+    required: true
+    enum:
+    - results
+    - empty
+    - error
+  error:
+    type: string
+    description: 实际错误原因，仅失败时填写，不杜撰论文。
+  source_refs:
+    type: array
+    description: 已保存的逐篇文献/证据条目；合法空结果或失败可为空数组。
+    required: true
+    items: record_ref
+    reference_where:
+      material: sources
+  task_ref:
+    type: record_ref
+    description: 执行查询时绑定的发言任务。
+    required: true

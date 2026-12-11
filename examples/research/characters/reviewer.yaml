@@ -1,0 +1,25 @@
+name: 审核者
+instruction_assets:
+- assets/rules/review-protocol.md
+reference_assets:
+- assets/examples/state-examples.md
+- assets/rules/writing-rules.md
+model_policy: reviewer_models
+project_concurrency_limit: 1
+permissions:
+  goal: {read: true, write: true}
+  conjectures: {read: true, write: true}
+  discussion: {read: true, write: true}
+  facts: {read: true, write: true}
+  proposals: {read: true, write: true}
+  review_feedback: {read: true, write: true}
+  tasks: {read: true, write: true}
+  user_messages: {read: true}
+  working_notes: {read: true, write: true}
+permission_limits: characters/permission-limits.json
+task_completion:
+  status_in:
+  - accepted
+  - rejected
+  - needs_revision
+  - withdrawn
