@@ -281,7 +281,8 @@ class PublicationDiskTests(unittest.IsolatedAsyncioTestCase):
         topic = project/"project.yaml"
         original = topic.read_bytes()
         original_version = node.config.version
-        revised = {**node.config.source_document("project.yaml"),"problem":"Revised mathematical question"}
+        revised = {**node.config.source_document("project.yaml"),"problem":"Revised mathematical question",
+                   "output_language":"en"}
         settings = node.config.source_document("agents.yaml")
         settings.setdefault("project",{}).setdefault("limits",{})["token_limit"] = 2021
         replace_file = os.replace
@@ -312,6 +313,7 @@ class PublicationDiskTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("previous-project.yaml",moves)
             self.assertEqual("incoming-project.yaml",moves[-1])
         self.assertEqual(revised["problem"],load_project(node.root).problem)
+        self.assertEqual("en",node.runtime.config.output_language)
         self.assertEqual(decision["common_version"],node.runtime.config.common_version)
 
     async def test_process_exit_during_retired_directory_cleanup_keeps_valid_install(self):

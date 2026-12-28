@@ -24,7 +24,7 @@ from urllib.parse import urlsplit
 
 from ..errors import ResearchError
 from ..util import digest, file_stamp, utc_now
-from .loader import SCHEME_NAME, FILE_MATERIAL_KINDS, LEGACY_PROBLEM_PATHS, MAX_FILE_BYTES, STATE_TOOLS, TASK_TOOLS, AGENT_TOOLS, WORKSPACE_TOOLS, SHARED_TOOLS, _read_yaml, load_project, material_switches, set_material_switches, split_sources, yaml_bytes
+from .loader import SCHEME_NAME, FILE_MATERIAL_KINDS, LEGACY_PROBLEM_PATHS, MAX_FILE_BYTES, STATE_TOOLS, TASK_TOOLS, AGENT_TOOLS, WORKSPACE_TOOLS, SHARED_TOOLS, _read_yaml, load_project, material_switches, set_material_switches, split_sources, validate_output_language, yaml_bytes
 from .scheme_names import rename_scheme
 from .status_sources import simplify_status_sources
 from .publication import _write_files
@@ -66,9 +66,42 @@ def active_profile(config):
                 upstream = parsed.path.rstrip("/").split("/")[-1].removesuffix(".git")[:120] or None
         except (TypeError, KeyError, ValueError, AttributeError):
             pass
-    return {"name":name, "source":"publication" if "snapshot" in ref else "template" if template else "local",
-            "upstream":upstream, "roles":len(config.characters), "flows":len(config.flows),
-            "materials":sum(s["scope"]=="shared" for s in config.states.values())}
+    result = {"name":name, "source":"publication" if "snapshot" in ref else "template" if template else "local",
+              "upstream":upstream, "roles":len(config.characters), "flows":len(config.flows),
+              "materials":sum(s["scope"]=="shared" for s in config.states.values())}
+    if not template:
+        from ..spaces import load_spaces, location
+
+        root, key = location(config.root)
+        if key and (catalog := load_spaces(root)):
+            template = catalog["profiles"][key].get("template")
+    if isinstance(template, str) and not template.startswith(("user:", "path:")):
+        result["template"] = template
+        try:
+            source = template_directory(template)
+        except ResearchError:
+            return result
+        result["role_labels"] = _template_labels(config, source, "characters", config.characters)
+        result["material_labels"] = _template_labels(config, source, "states", config.states)
+    return result
+
+
+def _template_labels(config, source, directory, definitions):
+    """Expose matching public template captions, independently of runtime identifiers."""
+    labels = {}
+    for key in definitions:
+        paths = [f"{directory}/{key}{extension}" for extension in (".yaml", ".yml")]
+        current = next((path for path in paths if path in config._files), None)
+        original = next((source / path for path in paths if (source / path).is_file()), None)
+        if current is None or original is None:
+            continue
+        try:
+            authored = _read_yaml(_catalog_bytes(original, _catalog_version(original)), str(original)).get("name", key)
+        except (OSError, ResearchError, AttributeError):
+            continue
+        if config.source_document(current).get("name", key) == authored and isinstance(authored, str):
+            labels[key] = authored
+    return labels
 
 
 def _text(value, label, limit):
@@ -850,6 +883,8 @@ def create_task(key, data, scope=None, *, workspace=False, parent=None, node_pro
     token = _request_key(data)
     problem = _text(data.get("problem"), "研究题目", 200000)
     name = _text(data.get("name") or (problem.splitlines()[0][:80] if workspace else None), "课题名称", 160)
+    if "output_language" in data:
+        validate_output_language(data["output_language"], "output_language")
     model = data.get("model")
     if model is not None:
         model = _text(model, "模型", 256)
@@ -885,7 +920,8 @@ def create_task(key, data, scope=None, *, workspace=False, parent=None, node_pro
         return result()
     with tempfile.TemporaryDirectory(dir=parent) as temporary:
         staged = Path(temporary) / "project"
-        initialize_project(staged,template=key,project_id=project_id,project_name=name,problem=problem,model=model,
+        initialize_project(staged,template=key,project_id=project_id,project_name=name,problem=problem,
+                           output_language=data.get("output_language"),model=model,
                            participation=participation,use_config_defaults=workspace or model is None,
                            idle=workspace or model is None,node_profile=node_profile,creation=creation)
         marker = staged / ".cordate"

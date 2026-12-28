@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>外部任务</title>
+  <link rel="icon" href="/static/cordate-icon.png">
+  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/external-tasks.css">
+  <script defer src="/static/i18n.js"></script>
+  <script defer src="/static/i18n-external.js"></script>
+  <script defer src="/static/i18n-errors.js"></script>
+  <script defer src="/static/client.js"></script>
+  <script defer src="/static/external-tasks.js"></script>
+</head>
+<body class="external-page">
+  <main class="external-shell">
+    <header class="external-header">
+      <div><a href="../../project/">科研工作台</a><h1>外部任务</h1></div>
+      <div class="external-row"><a id="external-openapi" href="../../api/external/v1/openapi.json">API 文档</a><span data-language-menu></span></div>
+    </header>
+    <section class="external-access">
+      <form id="external-auth" class="external-row">
+        <label for="external-token">访问令牌</label>
+        <input id="external-token" type="password" autocomplete="off" required>
+        <button class="secondary" type="submit">连接</button>
+        <button class="quiet" id="external-disconnect" type="button" hidden>断开</button>
+      </form>
+      <span id="external-identity" aria-live="polite">公开浏览</span>
+    </section>
+    <p id="notice" class="notice hidden" role="status"></p>
+    <div class="external-grid">
+      <section class="external-card" aria-labelledby="external-list-title">
+        <header class="external-row"><h2 id="external-list-title">任务目录</h2><button id="external-refresh" class="quiet" type="button">刷新</button></header>
+        <div id="external-list" class="external-list"></div>
+        <button id="external-more" type="button" class="quiet" hidden>加载更多</button>
+      </section>
+      <section class="external-card" id="external-detail" aria-label="任务详情"></section>
+    </div>
+    <section id="external-submissions" class="external-card" aria-label="成果交付" hidden></section>
+    <section id="external-management" class="external-grid" aria-label="任务管理" hidden>
+      <form id="external-publish" class="external-card">
+        <h2>发布任务</h2>
+        <label>任务内容 <textarea name="description" rows="3" required></textarea></label>
+        <label>输入文件 <input type="file" name="inputs" multiple></label>
+        <label>执行说明 <textarea name="instructions" rows="3" required></textarea></label>
+        <label>产出格式（JSON） <textarea name="output" rows="5" required spellcheck="false">{"files":[{"path":"report.md","media_type":"text/markdown","required":true}]}</textarea></label>
+        <div class="external-row">
+          <label>可见性 <select name="visibility"><option value="restricted">项目成员</option><option value="public">公开</option></select></label>
+          <label>参与方式 <select name="mode"><option value="parallel">并行报备</option><option value="exclusive">独占领取</option></select></label>
+        </div>
+        <button class="primary" type="submit">发布任务</button>
+      </form>
+      <section class="external-card">
+        <h2>贡献者凭证</h2>
+        <form id="external-issue" class="external-stack">
+          <label>名称 <input name="name" maxlength="128" required></label>
+          <label>角色 <select name="role"><option value="contributor">贡献者</option><option value="reviewer">审核者</option></select></label>
+          <button class="primary" type="submit">签发凭证</button>
+        </form>
+        <label id="external-issued" hidden>新令牌 <input readonly autocomplete="off"></label>
+        <div id="external-credentials" class="external-list"></div>
+      </section>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,103 +1,176 @@
 # 工作台公共维护清单。新增外部依赖时，在同一变更中追加一条 item。
 instructions = "默认每周检查一次。遇到新模型、调价、弃用公告或执行端升级时，提前检查受影响的条目。可启动一个更新会话，让它按本清单检查官方来源、记录生效日期、更新相应文件并运行列出的验证。实时目录由节点查询，维护时重点检查查询方式和返回字段。完成整项核查后，在对应条目登记最近核查日期和核查依据。"
+instructions_en = "Review the entries weekly by default. Review affected entries sooner when models, prices or executors change or a provider announces a retirement. A maintenance session can follow this checklist to verify official sources, record effective dates, update files and run the listed checks. Nodes query live catalogs, so focus maintenance on query methods and response fields. Record the latest full review date and evidence in the relevant entry."
 
 [[item]]
 name = "官方 API 价格与计费规则"
+name_en = "Official API pricing and billing rules"
 interval_days = 7
 last_checked = "2026-11-24"
 evidence = "核对 OpenAI Standard 短／长上下文、Anthropic 标准与缓存写入、DeepSeek 人民币及美元分时价。旧表 15 个型号的费率与官方资料一致。根据本机 Codex 和 Claude Code 目录新增 GPT-6.2 Astra／Sol、GPT-5.6 Sol／Terra／Luna、Claude Haiku 4.5，DeepSeek Harness 目录的两个正式型号已覆盖。GPT-6.2 API 发布见 OpenAI 2026-11-17 更新日志。官方标注 GPT-5.6 Sol 优惠至 2026-11-30，工作台自北京时间 2026-12-01 起将后续费率视为待核验。test_pricing 通过，工作台实时接口与缓存命中及长上下文算例一致。"
+evidence_en = "Checked OpenAI Standard short- and long-context rates, Anthropic standard and cache-write rates, and DeepSeek peak and off-peak rates in both CNY and USD. Rates for the 15 previously listed models matched official references. The local Codex and Claude Code catalogs identified GPT-6.2 Astra and Sol, GPT-5.6 Sol, Terra and Luna, and Claude Haiku 4.5 for addition. Both production models in the DeepSeek Harness catalog were covered. See the OpenAI changelog for the GPT-6.2 API release of 2026-11-17. The official GPT-5.6 Sol promotion runs through 2026-11-30. The workbench treats subsequent rates as pending verification starting 2026-12-01 Beijing time. test_pricing passed, and the live workbench endpoint agreed with the cache-read and long-context examples."
 when = "每周；新增模型、调价、新缓存档位或上下文分档时"
+when_en = "Weekly, and when models, rates, cache tiers or context tiers change"
 check = "逐项核对输入、缓存命中、缓存写入、输出、上下文和服务等级的适用条件；保留官方币种与旧版价格。每个新增型号同时核对官方思考档位、默认值和型号文档，复核范围内的已有缺项也要补查。"
+check_en = "Verify eligibility for input, cache reads, cache writes, output, context and service tiers individually. Keep providers’ official currencies and historical prices. For each new model, check the supported reasoning levels, defaults and model documentation. Resolve existing gaps in the reviewed models when possible."
 where = "src/cordate/prices/维护说明.md；src/cordate/prices/ 下的日期快照；用户数据目录 prices/；pricing.py、catalog_updates.py、核价技能与 web/static/execution-picker.js"
+where_en = "src/cordate/prices/维护说明.md and its dated snapshots; prices/ in the user data directory; pricing.py, catalog_updates.py, the price-review skill and web/static/execution-picker.js"
 verify = "发布后按精确型号读回 models 和 effort_reference，核对价格与思考档位。缺少档位依据时在核验记录说明待核实原因。在课题运行设置中选中新增型号，核对币种、参考价格和思考程度选项。运行 test_pricing；用一次缓存命中和一次长上下文计量对照网页费用、币种与价目日期。"
-sources = [{name="OpenAI 定价",url="https://developers.openai.com/api/docs/pricing"}, {name="OpenAI API 更新日志",url="https://developers.openai.com/api/docs/changelog"}, {name="GPT-5.6 Sol 优惠",url="https://developers.openai.com/api/docs/models/gpt-5.6-sol"}, {name="Anthropic 定价",url="https://platform.claude.com/docs/en/about-claude/pricing"}, {name="DeepSeek 人民币定价",url="https://api-docs.deepseek.com/zh-cn/quick_start/pricing/"}, {name="DeepSeek 美元定价",url="https://api-docs.deepseek.com/quick_start/pricing/"}]
+verify_en = "After publishing, read back models and effort_reference using exact model IDs. Verify rates and reasoning levels. Log why any reasoning-level reference is still pending verification. In project runtime settings, select the added model and check its currency, reference price and reasoning options. Run test_pricing, then compare one cache-read and one long-context usage sample with the page’s cost, currency and price-list date."
+sources = [{name="OpenAI 定价",name_en="OpenAI pricing",url="https://developers.openai.com/api/docs/pricing"}, {name="OpenAI API 更新日志",name_en="OpenAI API changelog",url="https://developers.openai.com/api/docs/changelog"}, {name="GPT-5.6 Sol 优惠",name_en="GPT-5.6 Sol promotion",url="https://developers.openai.com/api/docs/models/gpt-5.6-sol"}, {name="Anthropic 定价",name_en="Anthropic pricing",url="https://platform.claude.com/docs/en/about-claude/pricing"}, {name="DeepSeek 人民币定价",name_en="DeepSeek CNY pricing",url="https://api-docs.deepseek.com/zh-cn/quick_start/pricing/"}, {name="DeepSeek 美元定价",name_en="DeepSeek USD pricing",url="https://api-docs.deepseek.com/quick_start/pricing/"}]
 
 [[item]]
 name = "供应商模型与思考程度"
+name_en = "Provider models and reasoning effort"
 interval_days = 7
 when = "每周；模型发布、改名、下线、默认档位或支持范围变化时"
+when_en = "Weekly, and when releases, renames, retirements, defaults or supported levels change"
 check = "分别核对 OpenAI、Anthropic、DeepSeek、Google Gemini、通义千问和 xAI 的正式模型 ID、别名、默认与支持的推理档位，区分官方发布、账号可见和本机实际支持。登记来源时注明已接入或仅供参考；新增供应商时追加其官方来源。"
+check_en = "Verify official model IDs, aliases, default and supported reasoning levels for OpenAI, Anthropic, DeepSeek, Google Gemini, Qwen and xAI. Distinguish official availability, visibility for the account and actual local support. Record whether each source is integrated or reference-only and add official references for new providers."
 where = "src/cordate/model-capabilities.json 的逐型号文档参考；executor_catalog.py 的账号目录解析；相关执行端适配器。更新参考条目时记录精确的适用协议和型号、日期及官方模型页"
+where_en = "Per-model references in src/cordate/model-capabilities.json, account-catalog parsing in executor_catalog.py and the relevant executor adapters. Record the exact protocol, model, review date and official model page for updates."
 verify = "使用目录请求核对至少一个开启推理和一个不返回档位的型号；查看网页是否显示真实默认值，以及未报告档位时是否仍可手动配置。"
-sources = [{name="OpenAI 模型",url="https://developers.openai.com/api/docs/models"}, {name="OpenAI 推理",url="https://developers.openai.com/api/docs/guides/reasoning"}, {name="Claude 模型",url="https://platform.claude.com/docs/en/models/overview"}, {name="Claude 思考程度",url="https://platform.claude.com/docs/en/build-with-claude/effort"}, {name="DeepSeek 模型目录",url="https://api-docs.deepseek.com/api/list-models/"}, {name="Gemini 型号",url="https://ai.google.dev/gemini-api/docs/models"}, {name="Gemini 思考控制",url="https://ai.google.dev/gemini-api/docs/thinking"}, {name="通义千问与百炼模型",url="https://www.alibabacloud.com/help/en/model-studio/models"}, {name="xAI 模型",url="https://docs.x.ai/developers/models"}]
+verify_en = "Query the catalog for at least one reasoning model and one model that reports no levels. Check that the web interface displays the actual default and permits manual configuration when levels are unreported."
+sources = [{name="OpenAI 模型",name_en="OpenAI models",url="https://developers.openai.com/api/docs/models"}, {name="OpenAI 推理",name_en="OpenAI reasoning",url="https://developers.openai.com/api/docs/guides/reasoning"}, {name="Claude 模型",name_en="Claude models",url="https://platform.claude.com/docs/en/models/overview"}, {name="Claude 思考程度",name_en="Claude effort",url="https://platform.claude.com/docs/en/build-with-claude/effort"}, {name="DeepSeek 模型目录",name_en="DeepSeek model catalog",url="https://api-docs.deepseek.com/api/list-models/"}, {name="Gemini 型号",name_en="Gemini models",url="https://ai.google.dev/gemini-api/docs/models"}, {name="Gemini 思考控制",name_en="Gemini thinking controls",url="https://ai.google.dev/gemini-api/docs/thinking"}, {name="通义千问与百炼模型",name_en="Qwen and Model Studio models",url="https://www.alibabacloud.com/help/en/model-studio/models"}, {name="xAI 模型",name_en="xAI models",url="https://docs.x.ai/developers/models"}]
 
 [[item]]
 name = "执行端探测与模型目录"
+name_en = "Executor detection and model catalogs"
 interval_days = 7
 last_checked = "2026-11-16"
 evidence = "Mac 工作台实测 Codex、Claude Code 和 DeepSeek Harness 目录及档位，验证模型选择保存与读回；宿主能力交集及元数据解析另有自动测试。"
+evidence_en = "Tested Codex, Claude Code and DeepSeek Harness catalogs and levels in the Mac workbench, including saving and reading back model selections. Host capability matching and metadata parsing also have automated coverage."
 when = "每周；Codex、Claude Code、DeepSeek Harness 或 SDK 更新后"
+when_en = "Weekly, and after updates to Codex, Claude Code, DeepSeek Harness or their SDKs"
 check = "检查安装路径、只读目录命令、固定模型名、默认档位和各型号支持的档位。核对宿主注册数据、Pi 模型目录格式及无凭证、离线时的行为。"
+check_en = "Check installation paths, read-only catalog commands, fixed model names, default and supported levels. Verify host registration, the Pi catalog format and behavior with missing credentials or while offline."
 where = "src/cordate/executor_catalog.py；web/static/execution-picker.js；executors/src/cordate_executors/"
+where_en = "src/cordate/executor_catalog.py, web/static/execution-picker.js and executors/src/cordate_executors/"
 verify = "运行 test_executor_catalog；用 configure_environment 检查官方 CLI 包名、Pi auth check、Goal 加载与模型目录；在课题运行设置切换执行端和型号，核对手动填写首项、价目表分组、执行端可用性、思考档位和保存结果。运行 test_workbench_plugin 核对 Codex 和 Claude 创建时的型号、审核绑定、预览和实际落盘值，无需发起推理请求。"
+verify_en = "Run test_executor_catalog. Use configure_environment to check official CLI package names, Pi auth check, Goal loading and the model catalog. Switch executor and model in project runtime settings to verify that manual entry comes first, price groups, executor availability, effort choices and the saved result. Run test_workbench_plugin to verify models, reviewer bindings, previews and persisted values for projects created through Codex and Claude without inference calls."
 sources = [{name="Codex CLI",url="https://github.com/openai/codex"}, {name="Claude Code",url="https://code.claude.com/docs/en/cli-reference"}, {name="DeepSeek Harness",url="https://github.com/deepseek-ai/deepseek-harness"}]
 
 [[item]]
 name = "执行协议、工具隔离与用量上报"
+name_en = "Execution protocols, tool isolation and usage reports"
 interval_days = 30
 when = "执行端版本变化时；每月核查"
+when_en = "Monthly, and when an executor version changes"
 check = "运行 test_shared_executors 和 test_harness_prompt_channels，以本机模拟模型核对同进程内并发轮次的 PID、独立历史、取消、工具凭据和终局。检查会话续接、工具边界、账单和用量事件。对照本地模型接口实录核验指令、任务和工具的分层，特别检查 Codex 每轮规则更新、Claude 系统提示词文件和 Harness Goal 续接的用户上下文。"
+check_en = "Run test_shared_executors and test_harness_prompt_channels with a local simulated model to verify PIDs, independent history, cancellation, tool credentials and terminal results across concurrent rounds in one process. Check resumption, tool boundaries, billing and usage events. Compare instruction, task and tool channels against recorded local provider requests, especially Codex per-round updates, Claude system-prompt files and user context on Harness Goal resume."
 where = "executors/src/cordate_executors/；docs/executors.md；requirements-tested.txt"
+where_en = "executors/src/cordate_executors/, docs/executors.md and requirements-tested.txt"
 verify = "运行 test_executors、test_codex_app、test_worker_isolation 和 test_desktop_scheduler，另运行 test_integration 的桌面断线用例，检查进程回收、用量、终局回执重放、启动前授权，以及旧线程按原工具描述恢复；对变更的原生协议执行预检，并将实测与受控测试分别记录。"
+verify_en = "Run test_executors, test_codex_app, test_worker_isolation, test_desktop_scheduler and the desktop disconnect case in test_integration. Check process reaping, usage, receipt replay, pre-launch authorization and older threads resuming with their original tool definitions. Run a preflight for modified native protocols and distinguish live runs from controlled tests in the record."
 sources = [{name="Codex App Server",url="https://github.com/openai/codex/tree/main/codex-rs/app-server"}, {name="Claude Agent SDK",url="https://platform.claude.com/docs/en/agent-sdk/overview"}, {name="DeepSeek Harness SDK",url="https://github.com/deepseek-ai/deepseek-harness/tree/master/python/sdk"}]
 
 [[item]]
 name = "时段计费与节假日"
+name_en = "Time-based pricing and public holidays"
 interval_days = 365
 last_checked = "2026-11-24"
 evidence = "核对 DeepSeek 人民币与美元价目表的时段一致，按国办发明电〔2026〕10号补齐 2027 年 29 个放假日期。DeepSeek 明确周末为非高峰，因此周末调休上班日也按非高峰报价。已验证工作日、节假日、调休周末、时段边界，以及缺少年度日历时的区间估价。"
+evidence_en = "Verified that the DeepSeek CNY and USD lists specify the same time bands. Added the 29 holiday dates for 2027 from State Council General Office notice No. 10 of 2026. DeepSeek treats weekends as off-peak, including weekends designated as make-up workdays. Verified weekdays, holidays, make-up weekends, time boundaries and interval estimates when the annual calendar is missing."
 when = "新年度安排公布、时段规则调整或年份超出覆盖范围时"
+when_en = "When the next annual schedule is published, time-band rules change or the year is outside the calendar"
 check = "核对使用分时定价的供应商、时区、节假日与缺少时段证据时的估价范围。"
+check_en = "Verify providers using time-based pricing, time zones, public holidays and the estimate range when time-band evidence is missing."
 where = "src/cordate/prices/ 的日期快照与 cn_holidays；pricing.py"
+where_en = "Dated snapshots in src/cordate/prices/, cn_holidays and pricing.py"
 verify = "在工作日、周末、节假日和时段边界分别验证计价。"
-sources = [{name="DeepSeek 定价",url="https://api-docs.deepseek.com/zh-cn/quick_start/pricing/"}, {name="国务院政策文件",url="https://www.gov.cn/zhengce/zhengcewenjianku/"}, {name="2027 年节假日安排",url="https://www.dxh.gov.cn/ZWGK/zc_zwgk/ZFWJ/TZGG/202611/t20261106_2875104.shtml"}]
+verify_en = "Check billing on weekdays, weekends, holidays and at time-band boundaries."
+sources = [{name="DeepSeek 定价",name_en="DeepSeek pricing",url="https://api-docs.deepseek.com/zh-cn/quick_start/pricing/"}, {name="国务院政策文件",name_en="State Council policy documents",url="https://www.gov.cn/zhengce/zhengcewenjianku/"}, {name="2027 年节假日安排",name_en="2027 public holiday schedule",url="https://www.dxh.gov.cn/ZWGK/zc_zwgk/ZFWJ/TZGG/202611/t20261106_2875104.shtml"}]
 
 [[item]]
 name = "科研智能体配置的上游版本"
+name_en = "Upstream versions of research agent schemes"
 interval_days = 30
 last_checked = "2026-11-17"
 evidence = "按固定源码检查实际科研传参、分支、默认参数和终止条件；原文哈希、原生权限与交接场景另有回归。"
+evidence_en = "Checked actual research inputs, branches, defaults and terminal conditions against pinned sources. Separate regressions cover source hashes, native permissions and handoffs."
 when = "适配案例、上游发布重要更新时；每月检查"
+when_en = "Monthly, and when adapting a case or after a significant upstream release"
 check = "逐个对照案例 README 登记的原项目、固定版本、原始提示词和许可证；核实方法变化是否影响材料、角色或流程，并核对默认网页材料与上游面板或进展报告；通用下载和论文阅读复用执行端原生能力，不因方案内未声明工具就重复封装。"
+check_en = "Compare each case with the upstream repository, pinned version, original prompts and license recorded in its README. Check whether method changes affect materials, roles or workflows, and compare default workbench materials with upstream dashboards or progress reports. Use the executor’s native capabilities for ordinary downloads and paper reading."
 where = "examples/ 各案例 README 与来源哈希；profiles/ 的发布模板"
+where_en = "Case READMEs and source hashes in examples/, and the published templates in profiles/"
 verify = "运行对应案例的测试与模板同步检查；更新版本或提示词时核对来源及哈希。Pharos、Danus 更新默认模型时，用 test_agent_profiles 核对创建预览、采用后的各实例组及审核模型。"
+verify_en = "Run case-specific tests and the template synchronization check. Verify sources and hashes on version or prompt updates. When model defaults change for Pharos or Danus, run test_agent_profiles to verify the creation preview, adopted instance groups and review model."
 sources = [{name="danus",url="https://github.com/frenzymath/Danus/tree/6d92e8d415933ca2ef52fd1a4da73fdfcd418f1c"}, {name="pharos",url="https://github.com/frenzymath/Pharos/tree/aa0b72e4a7211311a3156ef7d993cd3be9f57445"}, {name="xean",url="https://github.com/chaoxu/xean/tree/26669ebb071f8fc13e8a51f66a474d7ce9af387a"}, {name="virtual_lab",url="https://github.com/zou-group/virtual-lab/tree/8a3a4fd9ccc0cd297bd523751e03bc9527c91832"}, {name="storm",url="https://github.com/stanford-oval/storm/tree/fb951af7744dab086e34962e9bc6fe878e145f83"}, {name="sciagents",url="https://github.com/lamm-mit/SciAgentsDiscovery/tree/c5c30451b29cba813a11b5ce078909a214dad9f2"}, {name="aletheia",url="https://github.com/google-deepmind/superhuman/tree/9b620a92886b3a7655b30ddcfe36e725e9596509"}]
 
 [[item]]
 name = "账号授权与登录协议"
+name_en = "Account authorization and sign-in protocols"
 interval_days = 30
 when = "每月；供应商调整登录、OAuth 令牌或账户目录接口时"
+when_en = "Monthly, and when a provider changes sign-in, OAuth tokens or catalog endpoints"
 check = "核对授权与刷新接口、所需权限、回调约束以及账号目录响应。检查登录过期或凭证缺失时的提示。"
+check_en = "Verify authorization and refresh endpoints, required permissions, callback restrictions and account catalog responses. Check messaging for expired sessions and missing credentials."
 where = "executors/src/cordate_executors/ 下的 oauth.py、siwc.py、own_api.py"
+where_en = "oauth.py, siwc.py and own_api.py under executors/src/cordate_executors/"
 verify = "运行 test_auth、test_executors；需要实测时使用已授权的测试账户，记录状态和错误码，不保存密钥或令牌。"
-sources = [{name="OpenAI 开发者文档",url="https://developers.openai.com/"}, {name="Codex 源码与发行记录",url="https://github.com/openai/codex/releases"}]
+verify_en = "Run test_auth and test_executors. When live testing is needed, use an authorized test account and record status and error codes."
+sources = [{name="OpenAI 开发者文档",name_en="OpenAI developer documentation",url="https://developers.openai.com/"}, {name="Codex 源码与发行记录",name_en="Codex source code and releases",url="https://github.com/openai/codex/releases"}]
 
 [[item]]
 name = "节点通信与本机浏览器认证"
+name_en = "Node communication and local browser authentication"
 interval_days = 30
 when = "每月；iroh、浏览器或桌面客户端升级后"
+when_en = "Monthly, and after an iroh, browser or desktop client upgrade"
 check = "检查网络传输与地址发现依赖、受支持浏览器的签名身份和本机连接识别。"
+check_en = "Check network transport and address discovery, signed identities in supported browsers and local-connection detection."
 where = "src/cordate/network/；web/local_session.py；requirements-tested.txt"
+where_en = "src/cordate/network/, web/local_session.py and requirements-tested.txt"
 verify = "运行 test_node_network、test_draft_probe_lifetime、test_draft_file_lanes、test_outbox_probe_lifetime、test_offline_draft_sync、test_inherited_attachment_routes、test_attachment_revision_races、test_attachment_config_races、test_publication_cycles、test_publication_local_edits、test_publication_stage_io、test_publication_install_io、test_publication_disk、test_journal_attachment_recovery、test_certified_attachment_sources、test_checkpoint_route_variants、test_sparse_route_pages、test_member_observation_loading、test_departure_recovery、test_checkpoint_races、test_checkpoint_files、test_content_files、test_bootstrap_scope、test_transport_lifetime、test_workbench_home 和 test_integration。用临时节点验证加入、重连、同一来源的慢附件与文字分页、补交期间的心跳与回执、沿用附件时的慢源交接与重启续查、旧修订停止传输、附件授权落盘、反复发布同一配置、发布期间保存本机设置、旧附件失去共享引用后的日志追赶、当前附件主来源损坏时的补取、恢复票据与并发回源上限、日志页字节预算、新旧检查点共用基础文件、同一确认位置的地址更新、稀疏地址分页及旧仲裁端入网后补取、重开时按成员读取观测、同钥离开后再入会的已签端口、同名或同钥重入时原目录的退出边界、遗失回执与旧版投票核验、拒绝退出后继续工作、启用期间的心跳与签名包、题面写盘中断及目录扫描、副本建连时限、附件批量签发、长传输续期和中途换源，并用本机浏览器验证管理身份。运行 test_network 和 test_state，核对落后节点并发退出的同号回执、等待者取消、共同配置变更，以及其他节点的未结束执行数对成员校验成本的影响。使用 test_publication_local_edits 检查科研主节点交接后的实例组提示、重复心跳、重启、旧版仲裁和修正本机设置后的包复用。检查发布等待时仅查询暂存回执头。运行 node --test tests/workbench_recovery.test.mjs，核对断流后的保存回执、本机读回、材料目录去重和迟到回复。通过工作台发布普通文件和角色后，核对刷新、重启、暂存拒绝被下一次提交覆盖时的原号及文件原文，并复查发布记录翻页和选择性解包。分别在发布者复制、加载、签名和传输文件同步写入期间检查真实心跳与研究写入，核对并发注册、过期基线、取消和重开后的文件归属。"
-sources = [{name="iroh 发行记录",url="https://github.com/n0-computer/iroh/releases"}, {name="Apple 代码签名",url="https://developer.apple.com/documentation/security/code-signing-services"}]
+verify_en = "Run test_node_network, test_draft_probe_lifetime, test_draft_file_lanes, test_outbox_probe_lifetime, test_offline_draft_sync, test_inherited_attachment_routes, test_attachment_revision_races, test_attachment_config_races, test_publication_cycles, test_publication_local_edits, test_publication_stage_io, test_publication_install_io, test_publication_disk, test_journal_attachment_recovery, test_certified_attachment_sources, test_checkpoint_route_variants, test_sparse_route_pages, test_member_observation_loading, test_departure_recovery, test_checkpoint_races, test_checkpoint_files, test_content_files, test_bootstrap_scope, test_transport_lifetime, test_workbench_home and test_integration. With temporary nodes, verify joining, reconnecting, slow attachments and paged text from a common source, heartbeats and receipts during catch-up, slow-source handoff and restart recovery for inherited attachments, ending transfers of obsolete revisions, attachment authorization on disk, repeated publication of the same configuration, local saves during publication, catch-up after old attachments lose their shared references, fallback when an attachment’s main source is corrupt, recovery tickets and concurrent source limits, log page byte budgets, shared base files across checkpoints, address updates at the same confirmed position, sparse addresses and compatibility catch-up for an older coordinator, observation loading by member on restart, signed ports for a same-key rejoin, old-folder exit boundaries for same-name or same-key rejoins, lost receipts and old vote validation, resuming work after a rejected departure, heartbeats and signed packages during activation, interrupted topic writes and directory scanning, replica connection deadlines, batched attachment signing, long-transfer renewal and source changes in flight. Verify local browser admin identity. Run test_network and test_state to check same-number concurrent departure receipts for lagging nodes, waiter cancellation, common configuration changes and the cost of validating other nodes’ unfinished executions. Use test_publication_local_edits to check instance-group notices after coordination handoff, repeated heartbeats, restarts, old coordinators and package reuse after local fixes. During publication waits, check that status only reads the staged receipt header. Run node --test tests/workbench_recovery.test.mjs to verify truncated save responses, local read-back, material deduplication and late replies. After publishing files and roles through the workbench, check original request IDs and exact submitted bytes after refresh, restart and superseding a staged rejection, and verify pagination and selective unpacking. Check actual heartbeat and research writes while the publisher copies, loads, signs and transfers files. Verify file ownership under concurrent registration, stale baselines, cancellation and reopen."
+sources = [{name="iroh 发行记录",name_en="iroh releases",url="https://github.com/n0-computer/iroh/releases"}, {name="Apple 代码签名",name_en="Apple code signing",url="https://developer.apple.com/documentation/security/code-signing-services"}]
 
 [[item]]
 name = "Pi SDK 与 Goal 扩展"
+name_en = "Pi SDK and Goal extension"
 interval_days = 7
 last_checked = "2026-11-19"
 when = "Pi、Goal 或 Node.js 升级时"
+when_en = "When Pi, Goal or Node.js is upgraded"
 check = "核对 SDK 与 Goal 固定版本各自 package.json 的 engines.node、共同支持的 Node 正式版本范围、Pi CLI 的 HTTP 配置路径、隔离加载、授权工具名单、模型绑定与 Goal 完成事件。核对当前 Responses 传输是否仍能接收已完成的加密推理项，以及与 Xean Durable 的跨进程恢复边界。"
+check_en = "Review the pinned SDK and Goal engines.node constraints, supported Node release range, Pi CLI HTTP configuration path, isolation on load, authorized tools, model binding and Goal completion events. Check whether Responses still resumes with completed encrypted reasoning items and compare that with Xean Durable recovery across processes."
 where = "executors/src/cordate_executors/pi.py、pi_worker.mjs、pi_retry.mjs、pi_output.mjs、src/cordate/executor_catalog.py、web/static/execution-picker.js 和 docs/executors.md"
+where_en = "executors/src/cordate_executors/pi.py, pi_worker.mjs, pi_retry.mjs, pi_output.mjs, src/cordate/executor_catalog.py, web/static/execution-picker.js and docs/executors.md"
 verify = "运行 test_pi 核对 Node 版本上下界、版本管理器切换、多进程安装、父进程退出后的安装锁、下载空闲超时、离线检查及发布中断的恢复。再运行 scripts/verify_pi.py，在临时目录安装锁定版本，用回环供应商核对并发预检、启动确认、缺失计量、工具、会话续接、Responses 断流前公开正文、重试加密项去重与响应归属、Chat Completions 报错和工具返回后的停止、Responses 退避期间停止、重开会话后的请求输入、长答案完整交付、Goal 完成和受阻。线上对照分别看重试是否带回同一项、服务是否完成请求和 cached_tokens 回执。对 Xean 固定检出运行 scripts/verify_xean_durable.mjs，分别复核流中退出和断流错误已写盘后的进程接管。"
-sources = [{name="Pi SDK",url="https://docs.pi.dev/latest/sdk"}, {name="OpenAI 推理项",url="https://developers.openai.com/api/docs/guides/reasoning"}, {name="Pi 认证",url="https://docs.pi.dev/latest/providers"}, {name="Pi 固定版本",url="https://www.npmjs.com/package/@earendil-works/pi-coding-agent/v/1.5.2"}, {name="Goal 固定版本",url="https://www.npmjs.com/package/@kky42/pi-goal/v/1.0.11"}, {name="Pi Goal",url="https://github.com/kky42/pi-goal"}, {name="Xean 固定版本恢复策略",url="https://github.com/chaoxu/xean/blob/26669ebb071f8fc13e8a51f66a474d7ce9af387a/src/role-runtime.ts"}]
+verify_en = "Run test_pi for Node bounds, version-manager switching, multi-process installation, lock handling after parent exit, download idle timeout, offline checks and interrupted publication recovery. Run scripts/verify_pi.py in temporary storage with pinned versions and a loopback provider. Check concurrent preflight, launch confirmation, missing accounting, tools, resumption, visible text before a Responses disconnect, encrypted-item deduplication and ownership on retry, stopping after Chat Completions errors and tools, stopping during Responses backoff, request inputs after reopening, delivery of full long answers and Goal completion and blocking. For live comparisons, verify the same item returns on retry, that the service finishes the request and the cached_tokens receipt. Run scripts/verify_xean_durable.mjs on the pinned Xean checkout to verify process takeover after midstream exit and after a stream error is persisted."
+sources = [{name="Pi SDK",url="https://docs.pi.dev/latest/sdk"}, {name="OpenAI 推理项",name_en="OpenAI reasoning items",url="https://developers.openai.com/api/docs/guides/reasoning"}, {name="Pi 认证",name_en="Pi authentication",url="https://docs.pi.dev/latest/providers"}, {name="Pi 固定版本",name_en="Pinned Pi release",url="https://www.npmjs.com/package/@earendil-works/pi-coding-agent/v/1.5.2"}, {name="Goal 固定版本",name_en="Pinned Goal release",url="https://www.npmjs.com/package/@kky42/pi-goal/v/1.0.11"}, {name="Pi Goal",url="https://github.com/kky42/pi-goal"}, {name="Xean 固定版本恢复策略",name_en="Pinned Xean recovery strategy",url="https://github.com/chaoxu/xean/blob/26669ebb071f8fc13e8a51f66a474d7ce9af387a/src/role-runtime.ts"}]
 
 [[item]]
 name = "协作团队模板与交付工具"
+name_en = "Collaborative team templates and delivery tools"
 interval_days = 90
 last_checked = "2026-11-27"
 when = "上游更换工作流程、许可证或依赖接口时"
+when_en = "When upstream workflows, licenses or dependency interfaces change"
 check = "核对软件角色分工、短片工作流、论坛主持及证据规则，对照固定提交和原文哈希。核对 Git、容器、FFmpeg、Pillow、SearXNG、Tavily、博查、五级情绪模型、Markdown 打印以及 OpenRouter 图像、视觉与视频任务接口。"
+check_en = "Compare software team roles, film workflows, forum moderation and evidence rules against pinned commits and source hashes. Check Git, containers, FFmpeg, Pillow, SearXNG, Tavily, Bocha, the five-level sentiment model, Markdown printing and OpenRouter image, vision and video APIs."
 where = "examples/software_team、film_crew、public_opinion 及 profiles 打包模板"
+where_en = "examples/software_team, film_crew and public_opinion, and the corresponding packaged templates in profiles/"
 verify = "运行 test_team_fidelity、test_team_folders、双节点共享目录测试和 sync_reference_templates.py --check，核对归档文件及实际交付物。"
+verify_en = "Run test_team_fidelity, the two-node shared directory test and sync_reference_templates.py --check. Inspect archived inputs and actual deliverables."
 evidence = "三个模板各自 assets/upstream/manifest.json 中列出了固定版本、路径和文件校验值。"
-sources = [{name="MetaGPT",url="https://github.com/FoundationAgents/MetaGPT"},{name="ViMax",url="https://github.com/HKUDS/ViMax"},{name="BettaFish",url="https://github.com/666ghj/BettaFish"},{name="OpenRouter 图像和视频协议",url="https://openrouter.ai/openapi.json"},{name="Tavily 搜索",url="https://docs.tavily.com/documentation/api-reference/endpoint/search"},{name="博查检索",url="https://github.com/BochaAI/bocha-search-mcp"},{name="多语言情绪模型",url="https://huggingface.co/tabularisai/multilingual-sentiment-analysis"},{name="OpenRouter 视频任务",url="https://openrouter.ai/docs/guides/overview/multimodal/video-generation"}]
+evidence_en = "The three templates list pinned versions, paths and file hashes in their assets/upstream/manifest.json."
+sources = [{name="MetaGPT",url="https://github.com/FoundationAgents/MetaGPT"},{name="ViMax",url="https://github.com/HKUDS/ViMax"},{name="BettaFish",url="https://github.com/666ghj/BettaFish"},{name="OpenRouter 图像和视频协议",name_en="OpenRouter image and video APIs",url="https://openrouter.ai/openapi.json"},{name="Tavily 搜索",name_en="Tavily search",url="https://docs.tavily.com/documentation/api-reference/endpoint/search"},{name="博查检索",name_en="Bocha search",url="https://github.com/BochaAI/bocha-search-mcp"},{name="多语言情绪模型",name_en="Multilingual sentiment model",url="https://huggingface.co/tabularisai/multilingual-sentiment-analysis"},{name="OpenRouter 视频任务",name_en="OpenRouter video jobs",url="https://openrouter.ai/docs/guides/overview/multimodal/video-generation"}]
+
+[[item]]
+name = "外部任务 OpenAPI 与交付格式"
+name_en = "External task OpenAPI and artifact validation"
+interval_days = 90
+last_checked = "2026-12-11"
+when = "调整公开路由、JSON Schema 校验器或 MCP 适配时"
+when_en = "When public routes, the JSON Schema validator, or the MCP adapter changes"
+check = "核对 OpenAPI 3.1、JSON Schema Draft 2020-12 和 MCP 工具说明，复查文件格式、引用约束与幂等回执。"
+check_en = "Review OpenAPI 3.1, JSON Schema Draft 2020-12 and MCP tool descriptions. Check artifact formats, reference restrictions and idempotent receipts."
+where = "src/cordate/web/external_openapi.py、src/cordate/external_tasks.py、src/cordate/external_client.py、docs/external-tasks.md"
+where_en = "src/cordate/web/external_openapi.py, src/cordate/external_tasks.py, src/cordate/external_client.py, and docs/external-tasks.md"
+verify = "运行 test_external_tasks，核对真实 HTTP 双客户端、原始文件字节、JSON Schema、断线重试和中英文 stdio MCP。"
+verify_en = "Run test_external_tasks to verify two real HTTP clients, original file bytes, JSON Schema, disconnect retries, and English and Chinese stdio MCP."
+evidence = "核对公开规范和接入指南，使用 jsonschema 4.26.0 验证本地回环接口。"
+evidence_en = "Checked the public specifications and ran the loopback API with jsonschema 4.26.0."
+sources = [{name="OpenAPI 3.1",url="https://spec.openapis.org/oas/v3.1.2.html"}, {name="JSON Schema Draft 2020-12",url="https://json-schema.org/draft/2020-12"}, {name="jsonschema",url="https://python-jsonschema.readthedocs.io/en/stable/"}, {name="MCP tools",url="https://modelcontextprotocol.io/specification/latest/server/tools"}]

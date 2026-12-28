@@ -8,7 +8,9 @@ from starlette.responses import JSONResponse
 
 MAX_REQUEST_BYTES = 4 * 1024 * 1024
 MAX_FILE_UPLOAD_BYTES = 256 * 1024 * 1024
+MAX_EXTERNAL_UPLOAD_BYTES = 32 * 1024 * 1024
 FILE_UPLOAD_PATH = re.compile(r"(?:/s/[^/]+)?/api/file-materials/[^/]+/upload")
+EXTERNAL_UPLOAD_PATH = re.compile(r"(?:/s/[^/]+)?/api/external/v1/(?:tasks/[^/]+/)?artifacts")
 
 
 class RequestTooLarge(HTTPException):
@@ -47,7 +49,12 @@ class RequestBoundaries:
             response = JSONResponse({"error": {"code": "origin_denied", "message": "Origin is not allowed"}}, status_code=403)
             return await response(scope, receive, protected_send)
         length = headers.get("content-length")
-        maximum = MAX_FILE_UPLOAD_BYTES if scope["method"] == "POST" and FILE_UPLOAD_PATH.fullmatch(scope["path"]) else MAX_REQUEST_BYTES
+        maximum = MAX_REQUEST_BYTES
+        if scope["method"] == "POST":
+            if FILE_UPLOAD_PATH.fullmatch(scope["path"]):
+                maximum = MAX_FILE_UPLOAD_BYTES
+            elif EXTERNAL_UPLOAD_PATH.fullmatch(scope["path"]):
+                maximum = MAX_EXTERNAL_UPLOAD_BYTES
         if length is not None:
             normalized = length.lstrip("0") or "0"
             limit = str(maximum)

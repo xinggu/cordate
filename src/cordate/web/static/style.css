@@ -208,3 +208,16 @@ dialog.node-profile-dialog input,dialog.node-profile-dialog select{min-width:0;w
 dialog.node-profile-dialog::backdrop{background:var(--backdrop)}
 
 .scheme-runtime {background:var(--soft);color:var(--ink);border-radius:8px;padding:10px 14px;font-size:13px;line-height:1.6;overflow-wrap:anywhere}.scheme-runtime p {margin:3px 0}
+.cordate-language {
+  flex: 0 0 auto;
+  width: auto;
+  min-height: 32px;
+  margin: 0;
+  padding: 4px 7px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+  font-size: 13px;
+}

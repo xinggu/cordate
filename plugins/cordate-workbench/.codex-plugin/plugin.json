@@ -1,21 +1,21 @@
 {
   "name": "cordate-workbench",
   "version": "0.7.0",
-  "description": "用题目创建科研课题，从对话打开 Cordate 科研工作台，管理科研项目与方案目录、打开本机文件夹，配置联网名片、执行环境与模型价目。",
+  "description": "Create research projects, open the local workbench and folders, and manage projects, configurations, node profiles, executors, and model pricing. 创建科研课题，打开本机工作台与文件夹，管理项目、方案、节点名片、执行环境和模型价目。",
   "mcpServers": "./codex.mcp.json",
   "interface": {
-    "displayName": "Cordate 科研工作台",
-    "shortDescription": "打开工作台、管理研究项目与本机环境",
+    "displayName": "Cordate Workbench · 科研工作台",
+    "shortDescription": "Manage research projects and local executors · 管理科研项目与本机执行环境",
     "category": "Productivity",
     "composerIcon": "./assets/cordate-icon.png",
     "logo": "./assets/cordate-icon.png",
     "defaultPrompt": [
-      "打开科研工作台",
-      "查看当前运行项目和最近成果",
-      "用给出的题目创建科研课题",
-      "管理科研项目和智能体配置目录",
-      "更新 API 模型与价格",
-      "按文档配置 Pi 和 Goal"
+      "Open the workbench | 打开科研工作台",
+      "Show running projects and recent results | 查看当前运行项目和最近成果",
+      "Create a project from my research question | 用给出的题目创建科研课题",
+      "Manage project and configuration directories | 管理科研项目和智能体配置目录",
+      "Update API models and prices | 更新 API 模型与价格",
+      "Configure Pi and Goal from the docs | 按文档配置 Pi 和 Goal"
     ]
   },
   "skills": "./skills/"

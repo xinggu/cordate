@@ -33,6 +33,28 @@ class WorkbenchPluginTests(unittest.IsolatedAsyncioTestCase):
         self.env.start()
         self.addCleanup(self.env.stop)
 
+    async def test_english_onboarding_keeps_tool_names_and_node_profile_fields(self):
+        from cordate.workbench_plugin import create_server
+
+        server = create_server(language="en")
+        tools = {tool.name: tool for tool in await server.list_tools()}
+        self.assertIn("Preview with create", tools["manage_project"].description)
+        response = await server.call_tool("manage_project", {"action": "create", "problem": "Research question"})
+        result = json.loads(response[0].text)
+        self.assertEqual("needs_profile", result["status"])
+        self.assertEqual("node_profile_required", result["error"]["code"])
+        self.assertEqual(["display_name", "owner_name", "contact"], result["error"]["details"]["missing"])
+        self.assertIn("Node name", result["error"]["message"])
+        self.assertIn("Ask for fields", result["instruction"])
+        response = await server.call_tool("manage_project", {
+            "action": "continue", "continuation": result["continuation"],
+            "node_profile": {"display_name": "Test node", "owner_name": "Test user", "owner_email": "test@example.org"},
+        })
+        preview = json.loads(response[0].text)
+        research = next(item for item in preview["choices"] if item["id"] == "research")
+        self.assertEqual({"id": "research", "name": "通用研究", "display_name": "General Research"}, research)
+        self.assertIn("Runtime settings", preview["runtime_defaults"]["hint"])
+
     async def test_unbound_stdio_directories_match_web_and_report_delta(self):
         root = self.root / "plans"
         root.mkdir()

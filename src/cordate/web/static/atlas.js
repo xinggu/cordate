@@ -15,7 +15,7 @@ const atlas=(()=>{
   function model(rows,collection){
     const nodes=new Map(), paths=new Map();
     const spec=schemas.find(s=>s.material===collection);
-    if(spec?.kind!=='graph')throw Error('请选择图类型材料');
+    if(spec?.kind!=='graph')throw Error(cordateText("请选择图类型材料"));
     const linksByField=Object.entries(spec.graph_links||{});
     function endpoint(ref){return ref && nodes.get(keyOf(ref));}
     function link(a,b,label){
@@ -37,7 +37,7 @@ const atlas=(()=>{
     for(const row of rows){
       if(row.record_state==='void')continue;
       if(row.record_type==='edge'){
-        link(endpoint(row.relation?.from),endpoint(row.relation?.to),row.relation?.type||'关系');
+        link(endpoint(row.relation?.from),endpoint(row.relation?.to),row.relation?.type||cordateText("关系"));
         continue;
       }
       const owner=nodes.get(keyOf({material:collection,id:row.id}));
@@ -215,7 +215,7 @@ const atlas=(()=>{
   function makeScene(g,box,mode,preview=false){
     const index=mode==='network'?(g.index ||= spatialIndex(g)):layerNodes(g.byKey.get(selected));
     const f=index.frame;
-    const figure=svg('svg',{class:'atlas-figure',role:'group','aria-label':mode==='layers'?'所选节点的上下游':'可缩放的节点分布'});
+    const figure=svg('svg',{class:'atlas-figure',role:'group','aria-label':mode==='layers'?cordateText("所选节点的上下游"):cordateText("可缩放的节点分布")});
     const edgeLayer=svg('g',{'aria-hidden':'true'}),dotLayer=svg('g');
     const id=preview?'preview-tip':'atlas-tip';
     const defs=svg('defs'),marker=svg('marker',{id,viewBox:'0 0 8 8',refX:7,refY:4,markerWidth:6,markerHeight:6,orient:'auto',markerUnits:'userSpaceOnUse'});
@@ -305,7 +305,7 @@ const atlas=(()=>{
         // Deeper nodes and denser clusters share the leaf-to-forest scale.
         const shade=n?30+70*n.depth/Math.max(1,g.maxDepth):Math.min(85,8*Math.log2(c.count));
         dot.style.setProperty('--node-color',`color-mix(in srgb, var(--accent-hover) ${shade}%, var(--leaf))`);
-        dot.setAttribute('aria-label',n?short(labelOf(n),80):'放大查看附近 '+c.count+' 个节点');
+        dot.setAttribute('aria-label',n?short(labelOf(n),80):cordateText('放大查看附近 {count} 个节点',{count:number(c.count)}));
         const activate=()=>{
           if(preview){
             resetGraphWindow();graphQuery='';$('atlas-search').value='';if(n)graphFocus=n.id;navigate('graph');
@@ -383,7 +383,7 @@ const atlas=(()=>{
     schedule();
   }
   function expandCell(cell){
-    if(cell.members){searchPage=0;showResults(cell.members,'重合位置的节点');return;}
+    if(cell.members){searchPage=0;showResults(cell.members,cordateText("重合位置的节点"));return;}
     camera.cx=cell.cx;camera.cy=cell.cy;
     const v=viewport(picture,camera);
     magnify(Math.max(2.2,1.2*116/(cell.size*v.scale)));
@@ -418,7 +418,7 @@ const atlas=(()=>{
     const mode=layout==='layers'&&graph.byKey.has(selected)?'layers':'network';
     picture=makeScene(graph,$('map-full'),mode);camera=initialCamera(picture.frame);
     gestures(picture.figure);paint(picture,camera);
-    $('atlas-scope').textContent=mode==='layers'?'当前节点与直接上下游':'节点分布';
+    $('atlas-scope').textContent=mode==='layers'?cordateText("当前节点与直接上下游"):cordateText("节点分布");
     for(const id of ['network','layers'])$('atlas-'+id).setAttribute('aria-pressed',String(layout===id));
   }
   function choose(key,local=false){
@@ -442,7 +442,7 @@ const atlas=(()=>{
   function pager(host,total,page,limit,change){
     if(total<=limit)return;
     const nav=el('div','atlas-pager');
-    const previous=el('button','quiet','上一页'), next=el('button','quiet','下一页');
+    const previous=el('button','quiet',cordateText("上一页")), next=el('button','quiet',cordateText("下一页"));
     previous.disabled=page===0;next.disabled=(page+1)*limit>=total;
     previous.onclick=()=>change(page-1);next.onclick=()=>change(page+1);
     nav.append(previous,el('span','',page*limit+1+'–'+Math.min(total,(page+1)*limit)+' / '+total),next);
@@ -473,11 +473,11 @@ const atlas=(()=>{
     if(status)meta.append(stateTag(status));panel.append(meta);
     const heading=el('h3','atlas-statement');panel.append(heading);
     renderText(heading,short(labelOf(n),220));
-    const open=el('button','atlas-open','打开完整记录');open.type='button';open.append(icon('arrow'));open.onclick=()=>act(()=>openRecord(n.material,n.id));
-    const actions=el('div','atlas-actions');const neighbors=el('button','quiet','查看相邻节点');neighbors.onclick=()=>openNeighborhood(n.id);actions.append(open,neighbors,el('span','atlas-depth','可见层级 L'+n.depth));panel.append(actions);
-    connections(panel,'本页上游节点',n.incoming,true);
-    connections(panel,'本页下游节点',n.outgoing,false);
-    if(!n.incoming.length&&!n.outgoing.length)panel.append(el('p','atlas-muted','已加载记录中没有与此节点相连的关系。'));
+    const open=el('button','atlas-open',cordateText("打开完整记录"));open.type='button';open.append(icon('arrow'));open.onclick=()=>act(()=>openRecord(n.material,n.id));
+    const actions=el('div','atlas-actions');const neighbors=el('button','quiet',cordateText("查看相邻节点"));neighbors.onclick=()=>openNeighborhood(n.id);actions.append(open,neighbors,el('span','atlas-depth',cordateText('可见层级 L{level}',{level:number(n.depth)})));panel.append(actions);
+    connections(panel,cordateText("本页上游节点"),n.incoming,true);
+    connections(panel,cordateText("本页下游节点"),n.outgoing,false);
+    if(!n.incoming.length&&!n.outgoing.length)panel.append(el('p','atlas-muted',cordateText("已加载记录中没有与此节点相连的关系。")));
 
   }
   function showResults(results,title){
@@ -486,13 +486,13 @@ const atlas=(()=>{
     const panel=$('atlas-inspector');panel.replaceChildren(el('h3','atlas-results-title',title));
     const page=searchPage;
     for(const n of results.slice(page*searchLimit,(page+1)*searchLimit))panel.append(nodeButton(n,matName(n.material)+' · '+shortId(n.id)));
-    if(!results.length)panel.append(el('p','atlas-muted','试试其他关键词或记录编号。'));
+    if(!results.length)panel.append(el('p','atlas-muted',cordateText("试试其他关键词或记录编号。")));
     pager(panel,results.length,page,searchLimit,i=>{searchPage=i;showResults(results,title);panel.scrollTop=0;});
   }
   function browse(){
     if(!graph?.nodes.length)return;
     if(selected)inspect(graph.byKey.get(selected));
-    else if(search)showResults(searchResults,'本页匹配 '+searchResults.length+' 个节点');
+    else if(search)showResults(searchResults,cordateText('本页匹配 {count} 个节点',{count:number(searchResults.length)}));
     else inspector(false);
     schedule();
   }
@@ -510,10 +510,12 @@ const atlas=(()=>{
     keys.filter(key=>key!=='atlas-search').forEach(key=>$(key).disabled=empty);
     $('graph-reset').closest('.atlas-camera').hidden=empty;
     $('map-full').closest('.atlas-stage').classList.toggle('atlas-empty',empty);
-    $('full-caption').textContent='全图 '+number(options.total)+' 个节点 · 当前视图 '+graph.nodes.length+' 个节点、'+graph.links.length+' 组关系'+(options.sampled?'（节选）':'');
+    $('full-caption').textContent=cordateText('全图 {total} 个节点 · 当前视图 {visible} 个节点、{links} 组关系',{
+      total:number(options.total),visible:number(graph.nodes.length),links:number(graph.links.length),
+    })+(options.sampled?cordateText("（节选）"):'');
     if(empty){
-      inspector(false);$('map-full').replaceChildren(el('p','empty',search?'没有找到匹配的节点。':'这份材料还没有可见节点。'));
-      $('atlas-inspector').replaceChildren(el('p','atlas-muted','选择其他材料，或在项目产生记录后查看关系。'));
+      inspector(false);$('map-full').replaceChildren(el('p','empty',search?cordateText("没有找到匹配的节点。"):cordateText("这份材料还没有可见节点。")));
+      $('atlas-inspector').replaceChildren(el('p','atlas-muted',cordateText("选择其他材料，或在项目产生记录后查看关系。")));
       $('atlas-scope').textContent='';$('zoom-value').textContent='—';picture=null;return;
     }
     if(!selected)layout='network';mount();browse();
@@ -522,8 +524,10 @@ const atlas=(()=>{
   function preview(rows,collection){
     const g=model(rows,collection),box=$('map-preview');
     box.replaceChildren();previewScene=null;
-    $('map-caption').textContent=g.nodes.length?g.nodes.length+' 个可见节点 · '+g.links.length+' 组图内关系':'';
-    if(!g.nodes.length){addEmpty(box,'尚无图谱记录。');return;}
+    $('map-caption').textContent=g.nodes.length?cordateText('{count} 个可见节点 · {links} 组图内关系',{
+      count:number(g.nodes.length),links:number(g.links.length),
+    }):'';
+    if(!g.nodes.length){addEmpty(box,cordateText("尚无图谱记录。"));return;}
     previewScene=makeScene(g,box,'network',true);paint(previewScene,initialCamera(previewScene.frame));
   }
   const resize=new ResizeObserver(entries=>{

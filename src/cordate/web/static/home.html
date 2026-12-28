@@ -1,4 +1,4 @@
-<!doctype html><html lang="zh-CN" data-node="false"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cordate 科研工作台</title><link rel="icon" href="/static/cordate-icon.png"><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/home.css"><script defer src="/static/network-card.js"></script><script defer src="/static/folders.js"></script><script defer src="/static/client.js"></script><script defer src="/static/directories.js"></script><script defer src="/static/home.js"></script><script defer src="/static/project-actions.js"></script></head>
+<!doctype html><html lang="zh-CN" data-node="false"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cordate 科研工作台</title><link rel="icon" href="/static/cordate-icon.png"><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/home.css"><script defer src="/static/i18n.js"></script><script defer src="/static/i18n-workbench.js"></script><script defer src="/static/i18n-templates.js"></script><script defer src="/static/network-card.js"></script><script defer src="/static/folders.js"></script><script defer src="/static/i18n-errors.js"></script><script defer src="/static/client.js"></script><script defer src="/static/directories.js"></script><script defer src="/static/home.js"></script><script defer src="/static/project-actions.js"></script></head>
 <body class="home-screen workbench-home">
 <svg class="sprites" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
   <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7V5a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7z"/></symbol>
@@ -13,7 +13,7 @@
 <header class="workbench-header">
   <div class="home-wrap">
     <a class="workbench-brand" href="/" aria-label="Cordate 科研工作台首页"><img src="/static/cordate-icon.png" width="38" height="38" alt=""><strong>Cordate</strong><span>科研工作台</span></a>
-    <nav class="home-tabs" aria-label="工作台导航">
+    <nav class="home-tabs" data-language-menu aria-label="工作台导航">
       <a href="#projects" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg>项目</a>
       <a href="#agents"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg>创建智能体</a>
       <a href="#maintenance"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg>维护</a>
@@ -132,6 +132,7 @@
 </div></fieldset>
 <label>研究题目<textarea id="project-problem" rows="4" maxlength="200000" required></textarea></label>
 <label>智能体配置<select id="project-configuration" aria-label="智能体配置" required></select></label>
+<label>科研产出语言<select id="project-output-language"><option value="">沿用方案默认语言</option><option lang="zh-CN" value="zh-CN" data-keep-language>中文</option><option lang="en" value="en">English</option></select></label>
 <details class="runtime-details"><summary>查看方案运行设置</summary><div id="create-runtime" class="scheme-runtime" aria-live="polite"></div></details></fieldset>
 <fieldset id="join-fields" hidden disabled><label>项目邀请码<input id="project-invite" type="password" autocomplete="off" spellcheck="false" required></label></fieldset>
 <label id="storage-parent-field">本次项目保存位置<select id="storage-parent"></select></label>

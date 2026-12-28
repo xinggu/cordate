@@ -48,7 +48,7 @@
       url.search='';
       url.pathname='/';url.hash='open?'+params;
     }
-    return url;
+    return new URL(CordateI18n.withLang(url), location.href);
   }
   window.openResearchProject=entry=>location.assign(entryURL(new URL(entry.open_path,entry.url)).href);
   function nodeLink(url,title){
@@ -58,7 +58,7 @@
     const refresh=get('home-refresh');refresh.disabled=true;
     try{
       const response=await fetch('/api/workbench/projects');
-      if(!response.ok)throw Error(response.status===401?'需要通过节点进入课题。':'无法读取本机课题列表。');
+      if(!response.ok)throw Error(response.status===401?cordateText("需要通过节点进入课题。"):cordateText("无法读取本机课题列表。"));
       const groups=new Map();
       for(const item of (await response.json()).items){
         if(!groups.has(item.project_id))groups.set(item.project_id,[]);
@@ -73,19 +73,19 @@
         const links=element('div');links.className='home-nodes';
         for(const n of nodes){
           const nodeRow=element('div');nodeRow.className='home-node-row';links.append(nodeRow);
-          const state=element('span',n.local_key?'未运行':'节点在线');state.className=n.local_key?'node-state':'node-state online';nodeRow.append(state);
+          const state=element('span',n.local_key?cordateText("未运行"):cordateText("节点在线"));state.className=n.local_key?'node-state':'node-state online';nodeRow.append(state);
           if(n.folder_path){
             const path=element('small',n.folder_path);path.className='node-path';
             (nodes.length===1?summary:nodeRow).append(path);
           }
           if(n.folder_key)nodeRow.append(window.localFolders.button({target:'project',key:n.folder_key},status));
           if(n.local_key){
-            const b=element('button','打开 '+(n.node_name||'本地节点'));b.type='button';b.className='quiet';
+            const b=element('button',cordateText("打开 ")+(n.node_name||cordateText("本地节点")));b.type='button';b.className='quiet';
             b.onclick=()=>window.reopenResearchProject(n.local_key);
             nodeRow.prepend(b);continue;
           }
           const dest=new URL(n.open_path==='/open'?'/open':'/#overview',n.url);
-          if(['http:','https:'].includes(dest.protocol))nodeRow.prepend(nodeLink(entryURL(dest),(n.node_name||'节点')+' →'));
+          if(['http:','https:'].includes(dest.protocol))nodeRow.prepend(nodeLink(entryURL(dest),(n.node_name||cordateText("节点"))+' →'));
         }
         if(!links.firstElementChild)continue;
         const live=links.querySelector('a');
@@ -98,14 +98,14 @@
         }else heading.textContent=nodes[0].name||id;
         card.append(summary,links);list.append(card);
       }
-      status.textContent='本机项目 · '+groups.size;
+      status.textContent=cordateText("本机项目 · ")+groups.size;
       if(!groups.size){
         const empty=element('div');empty.className='projects-empty';
-        empty.append(element('strong','还没有研究项目'),element('p','创建一个项目，或使用邀请码加入已有项目。'));
-        if(onNode)empty.append(nodeLink('/open','进入此节点的课题 →'));
+        empty.append(element('strong',cordateText("还没有研究项目")),element('p',cordateText("创建一个项目，或使用邀请码加入已有项目。")));
+        if(onNode)empty.append(nodeLink('/open',cordateText("进入此节点的课题 →")));
         list.append(empty);
       }
-    }catch(e){status.textContent=e.message;list.replaceChildren();if(onNode)list.append(nodeLink('/open','进入此节点的课题 →'));}
+    }catch(e){status.textContent=e.message;list.replaceChildren();if(onNode)list.append(nodeLink('/open',cordateText("进入此节点的课题 →")));}
     finally{refresh.disabled=false;}
   }
   get('home-refresh').onclick=load;
@@ -136,7 +136,7 @@
     revision=null;
     editing(false);
     auth.hidden=true;
-    feedback.textContent='正在读取设置…';
+    feedback.textContent=cordateText("正在读取设置…");
     try {
       if(saving)await saving.catch(()=>{});
       if(!current(request))return false;
@@ -144,7 +144,7 @@
       if(!current(request))return false;
       const data = await api('/api/workbench/settings');
       if(!current(request))return false;
-      if(!complete(data))throw Error('未收到完整的工作台设置。');
+      if(!complete(data))throw Error(cordateText("未收到完整的工作台设置。"));
       revision = data.revision;
       pathsInput.value = data.paths.join('\n');
       window.discoveryDirectories?.load(data.directories||[]);window.projectDirectories?.load(data);
@@ -155,7 +155,7 @@
     } catch (e) {
       if(!current(request))return false;
       auth.hidden=e.status!==401;
-      feedback.textContent=e.details?.credential_path ? '凭证文件位于 '+e.details.credential_path : e.message;
+      feedback.textContent=e.details?.credential_path ? cordateText("凭证文件位于 ")+e.details.credential_path : e.message;
       return false;
     }
   }
@@ -176,11 +176,11 @@
     const paths=pathsInput.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
     const profile=Object.fromEntries(fields.map(k=>[k,form.elements[k].value.trim()]).filter(([,v])=>v));
     editing(false);
-    feedback.textContent='正在保存设置…';
+    feedback.textContent=cordateText("正在保存设置…");
     try {
       saving=api('/api/workbench/settings',{revision:previous,paths,profile,...window.projectDirectories?.values()});
       const data=await saving;
-      if(!complete(data) || data.revision!==previous+1)throw Error('未能确认保存结果，已保留草稿。');
+      if(!complete(data) || data.revision!==previous+1)throw Error(cordateText("未能确认保存结果，已保留草稿。"));
       if(current(request))dialog.close();
     } catch (e) {
       if(current(request))feedback.textContent=e.message;

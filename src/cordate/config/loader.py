@@ -606,6 +606,12 @@ def _legacy_instruction_digests():
 
 
 LEGACY_PROBLEM_PATHS = ("assets/project/PROBLEM.md", "assets/native/task.md", "assets/problem.md")
+OUTPUT_LANGUAGES = ("en", "zh-CN")
+
+
+def validate_output_language(value, path="project.yaml.output_language"):
+    if value not in OUTPUT_LANGUAGES:
+        _error("科研产出语言须为 en 或 zh-CN", path, "invalid_output_language")
 
 
 class TopicDumper(yaml.SafeDumper):
@@ -666,6 +672,10 @@ class ProjectConfig:
     @property
     def project(self):
         return self.raw["project"]
+
+    @property
+    def output_language(self):
+        return self.project.get("output_language")
 
     @property
     def deployment(self):
@@ -952,17 +962,19 @@ def _load_project(path, *, baseline=None) -> ProjectConfig:
     if not {"project.yaml", "agents.yaml"} <= files.keys():
         _error("Missing project.yaml or agents.yaml", str(root))
     topic = _object(_read_yaml(files["project.yaml"], "project.yaml"),
-                    {"id", "name", "problem"}, "project.yaml", {"id"})
+                    {"id", "name", "problem", "output_language"}, "project.yaml", {"id"})
     for key in ("name", "problem"):
         if key in topic and not isinstance(topic[key], str):
             _error("Expected text", "project.yaml." + key)
+    if "output_language" in topic:
+        validate_output_language(topic["output_language"])
     raw = _read_yaml(files["agents.yaml"], "agents.yaml")
     if not isinstance(raw, dict):
         _error("Expected agent configuration", "agents.yaml")
     rules = raw.get("project", {})
-    if not isinstance(rules, dict) or {"id", "name", "problem"}.intersection(rules):
+    if not isinstance(rules, dict) or {"id", "name", "problem", "output_language"}.intersection(rules):
         _error("Task identity and text belong in project.yaml", "agents.yaml.project")
-    raw["project"] = {**rules, **{k: topic[k] for k in ("id", "name") if k in topic}}
+    raw["project"] = {**rules, **{k: topic[k] for k in ("id", "name", "output_language") if k in topic}}
     _object(
         raw,
         {"name", "project", "executors", "model_policies", "triggers", "deployment"},
@@ -976,7 +988,7 @@ def _load_project(path, *, baseline=None) -> ProjectConfig:
     raw.setdefault("triggers", {})
     project = _object(
         raw["project"],
-        {"id", "master_node_id", "network", "limits", "completion", "name"},
+        {"id", "master_node_id", "network", "limits", "completion", "name", "output_language"},
         "project",
         {"id"},
     )

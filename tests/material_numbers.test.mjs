@@ -4,6 +4,7 @@ import test from 'node:test';
 import vm from 'node:vm';
 
 const context = vm.createContext({sessionStorage:{getItem:()=>null}});
+vm.runInContext(readFileSync(new URL('../src/cordate/web/static/i18n.js',import.meta.url),'utf8'),context);
 vm.runInContext(readFileSync(new URL('../src/cordate/web/static/client.js',import.meta.url),'utf8'),context);
 const codec = vm.runInContext('materialJSON',context);
 

@@ -5,6 +5,10 @@ import vm from 'node:vm';
 
 function load(name,globals){
   const context=vm.createContext(globals);
+  for(const file of ['i18n.js','i18n-errors.js']){
+    const localization=new URL('../src/cordate/web/static/'+file,import.meta.url);
+    vm.runInContext(readFileSync(localization,'utf8'),context);
+  }
   const path=new URL('../src/cordate/web/static/'+name+'.js',import.meta.url);
   vm.runInContext(readFileSync(path,'utf8'),context);
   return context;
@@ -53,6 +57,22 @@ test('roles display their actual reference name in every scheme',()=>{
   assert.equal(app.roleDisplayName('独立核验员'),'独立核验员');
   assert.equal(app.validSchemeName('观测记录'),true);
   assert.equal(app.validSchemeName('../观测记录'),false);
+});
+
+test('only exact built-in role labels gain an English display name',()=>{
+  const templates=new URL('../src/cordate/web/static/i18n-templates.js',import.meta.url);
+  function body(language){
+    const app=load('client',{navigator:{languages:[language]},sessionStorage:{getItem:()=>null}});
+    vm.runInContext(readFileSync(templates,'utf8'),app);
+    return app;
+  }
+  const profile={template:'pharos',role_labels:{worker:'数学研究员'}};
+  const english=body('en');
+  assert.equal(english.roleDisplayName('worker','worker',profile),'Mathematics Researcher · worker');
+  assert.equal(body('zh-CN').roleDisplayName('worker','worker',profile),'worker');
+  assert.equal(english.roleDisplayName('worker','数学研究员'),'worker');
+  assert.equal(english.roleDisplayName('worker','worker',{...profile,template:'user:local'}),'worker');
+  assert.equal(english.roleDisplayName('worker','worker',{...profile,role_labels:{worker:'自定义研究员'}}),'worker');
 });
 
 test('an interrupted save reads back only when allowed and never repeats the write',async()=>{

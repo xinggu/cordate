@@ -47,7 +47,7 @@ function loadLibrary(name){
   if(!libraries.has(name)){
     const result=new Promise((resolve,reject)=>{
       const script=document.createElement('script');script.src='/static/'+name+'.min.js';
-      script.onload=resolve;script.onerror=()=>{libraries.delete(name);script.remove();reject(Error('组件未能加载，请重试。'));};
+      script.onload=resolve;script.onerror=()=>{libraries.delete(name);script.remove();reject(Error(cordateText("组件未能加载，请重试。")));};
       document.head.append(script);
     });
     libraries.set(name,result);
@@ -69,7 +69,7 @@ const materialJSON={
   },
   stringify(value,space){
     const marked=JSON.stringify(value,(_,v)=>{
-      if(typeof v==='number'&&!Number.isFinite(v))throw Error('材料中的数值必须有限');
+      if(typeof v==='number'&&!Number.isFinite(v))throw Error(cordateText("材料中的数值必须有限"));
       // A large binary float can stringify to a rounded integer token. Keep
       // its exponent so a reader with exact integers still decodes it as a float.
       if(typeof v==='number'&&Number.isInteger(v)&&!Number.isSafeInteger(v))return 'i'+v.toExponential();
@@ -91,11 +91,11 @@ async function api(path,body,method,extraHeaders={},codec=JSON){
   let value;
   try{value=codec===JSON?await response.json():codec.parse(await response.text());}
   catch{
-    const error=Error('未收到服务器的完整响应。');
+    const error=Error(cordateText("未收到服务器的完整响应。"));
     error.status=response.status;error.code='incomplete_response';throw error;
   }
   if(!response.ok){
-    const error=Error(value?.error?.message||response.statusText);
+    const error=Error(cordateErrorText(value?.error,response.statusText));
     error.status=response.status;error.code=value?.error?.code;error.details=value?.error?.details;throw error;
   }
   return value;
@@ -104,8 +104,8 @@ function publicationRejection(receipt){
   const rejection=receipt.error||{};
   const detail=(rejection.code==='candidate_rejected' && Array.isArray(rejection.details)
     && rejection.details.find(reason=>reason?.code))||rejection;
-  const reason=detail.code==='config_busy'?'请等待尚在运行的执行结束后再发布。':detail.message;
-  const error=Error('共同配置发布被拒绝。'+(reason||''));
+  const reason=detail.code==='config_busy'?cordateText("请等待尚在运行的执行结束后再发布。"):cordateErrorText(detail);
+  const error=Error(reason?cordateText('共同配置发布被拒绝。{reason}',{reason}):cordateText("共同配置发布被拒绝。"));
   error.code=detail.code;error.details=detail.details;error.operationId=receipt.operation_id;
   return error;
 }
@@ -125,7 +125,7 @@ async function saveConfiguration(path,body,readCurrent){
     try{if(await readCurrent())return {status:'matches_current'};}catch{/* The read may also be offline. */}
   }
   if(failure?.code==='version_conflict')throw failure;
-  const error=Error('未能确认保存结果，已保留草稿。请核对当前配置后再提交。');
+  const error=Error(cordateText("未能确认保存结果，已保留草稿。请核对当前配置后再提交。"));
   error.operationId=receipt?.operation_id;throw error;
 }
 function materialAPI(path,body,method,headers={}){
@@ -133,38 +133,48 @@ function materialAPI(path,body,method,headers={}){
 }
 async function act(fn){hideNotice();try{await fn();}catch(e){notice(e.message,true);}}
 function saveBlob(blob,name){const url=URL.createObjectURL(blob),anchor=el('a');anchor.href=url;anchor.download=name;document.body.append(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
-async function downloadFile(path,name){const response=await scopedFetch(path,{headers:operatorHeaders()});if(!response.ok){const value=await response.json();throw Error(value.error?.message||response.statusText);}saveBlob(await response.blob(),name);}
+async function downloadFile(path,name){const response=await scopedFetch(path,{headers:operatorHeaders()});if(!response.ok){const value=await response.json();throw Error(cordateErrorText(value.error,response.statusText));}saveBlob(await response.blob(),name);}
 
-function configurationLabel(item){return item.path ? item.name+' · '+item.path : item.name;}
+function configurationLabel(item){return item.path ? item.name+' · '+item.path : globalThis.CordateI18n?.templateName?.(item) ?? item.name;}
 
-function roleDisplayName(id) { return id; }
+function translatedRoleName(id, name, profile) {
+  return globalThis.CordateI18n?.templateRoleName?.(profile?.template,id,profile?.role_labels?.[id]??name);
+}
+function roleDisplayName(id, name, profile) {
+  const translated=translatedRoleName(id,name,profile);
+  return translated ? translated+' · '+id : id;
+}
 
 function validSchemeName(name) {
   return typeof name==='string' && /^[\p{L}\p{N}][\p{L}\p{N}_.-]{0,127}$/u.test(name);
 }
 
 function runtimeDefaultsText(d){
-  return '执行端 '+(d.executor||'待选择')+' · 模型 '+(d.model||'待选择')+' · 思考程度 '+(d.reasoning_effort||'执行端默认');
+  return cordateText('执行端 {executor} · 模型 {model} · 思考程度 {effort}',{
+    executor:d.executor||cordateText('待选择'),
+    model:d.model||cordateText('待选择'),
+    effort:d.reasoning_effort||cordateText('执行端默认'),
+  });
 }
 async function showSchemeRuntime(container,base){
   if(!container)return;
   const request=Symbol();container.runtimeRequest=request;
-  container.textContent=base?'正在读取方案运行默认值…':'';
+  container.textContent=base?cordateText("正在读取方案运行默认值…"):'';
   if(!base)return;
   try{
     const d=await api('/api/agent-profiles/runtime-defaults?base='+encodeURIComponent(base));
     if(container.runtimeRequest!==request)return;
     const groups=Object.entries(d.groups).map(([name,g])=>{
-      const capacity=g.count!=null?'常驻 '+g.count:'并发 '+(g.max_concurrent??'不限');
+      const capacity=g.count!=null?cordateText("常驻 ")+g.count:cordateText("并发 ")+(g.max_concurrent??cordateText("不限"));
       return name+' '+capacity+(g.reasoning_effort?' · '+g.reasoning_effort:'');
     });
-    container.replaceChildren(el('strong','','方案运行默认值'),
+    container.replaceChildren(el('strong','',cordateText("方案运行默认值")),
       el('p','',runtimeDefaultsText(d)));
-    if(groups.length)container.append(el('p','',groups.join('，')));
-    container.append(el('p','muted',d.hint));
+    if(groups.length)container.append(el('p','',new Intl.ListFormat(CordateI18n.locale(),{style:'short'}).format(groups)));
+    container.append(el('p','muted',cordateText(d.hint||'')));
   }catch(error){
     if(container.runtimeRequest===request)container.textContent=error.status===404
-      ?'此节点尚未加载新版方案默认值。请从新版工作台首页创建课题，或在当前执行结束后重新打开此节点。'
-      :'未能读取方案运行默认值。'+error.message;
+      ?cordateText("此节点尚未加载新版方案默认值。请从新版工作台首页创建课题，或在当前执行结束后重新打开此节点。")
+      :cordateText("未能读取方案运行默认值。")+error.message;
   }
 }

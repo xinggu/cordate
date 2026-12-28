@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,15 +8,15 @@ version = "0.21.0"
 description = "Cordate: Configurable Orchestration for Research with Distributed Agents and Task-state Environments"
 readme = "README.md"
 requires-python = ">=3.11"
-license = { text = "Apache-2.0" }
-classifiers = ["License :: OSI Approved :: Apache Software License"]
+license = "LicenseRef-MITNC-1.1"
+license-files = ["LICENSE"]
 dependencies = ["PyYAML>=6.0.2,<7", "cryptography>=43,<51"]
 
 [project.optional-dependencies]
-web = ["fastapi>=0.115,<1", "uvicorn>=0.30,<1", "httpx[socks]>=0.27,<1"]
+web = ["fastapi>=0.115,<1", "uvicorn>=0.30,<1", "httpx[socks]>=0.27,<1", "jsonschema>=4.23,<5"]
 host = ["mcp>=1.20,<2", "httpx[socks]>=0.27,<1"]
 network = ["iroh==1.2.0"]
-all = ["fastapi>=0.115,<1", "uvicorn>=0.30,<1", "httpx[socks]>=0.27,<1", "mcp>=1.20,<2", "iroh==1.2.0"]
+all = ["fastapi>=0.115,<1", "uvicorn>=0.30,<1", "httpx[socks]>=0.27,<1", "jsonschema>=4.23,<5", "mcp>=1.20,<2", "iroh==1.2.0"]
 
 [project.scripts]
 cordate = "cordate.cli:main"

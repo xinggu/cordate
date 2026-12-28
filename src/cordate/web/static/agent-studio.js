@@ -2,12 +2,18 @@
 
 // The draft edits ordinary source documents. Untouched files stay byte-for-byte in the base scheme.
 const agentStudio=(()=>{
+  const i18n=globalThis.CordateI18n;
+  const t=i18n?.t??((source,values)=>values?source.replace(/\{(\w+)\}/g,(match,key)=>values[key]??match):source);
+  const templateName=item=>i18n?.templateName?.(item)??item.name;
+  const english=i18n?.locale()==='en',listSeparator=english?', ':'、';
+  const sentences=parts=>parts.join(english?'. ':'。')+(english?'.':'。');
+  const quoteName=name=>english?'“'+name+'”':'「'+name+'」';
   const apiRoot='/api/agent-profiles', storeKey='cordate-profile-draft-v1';
   const roleOutline=['输入材料','执行任务','执行方法','产出与完成条件','约束'].map(name=>'## '+name+'\n\n').join('\n');
   const catalog={templates:[],profiles:[]};
   const sections=new Map();
   const editedIdentifiers=new Map();
-  const identifierLabels={characters:'角色标识',states:'材料标识',flows:'Flow 标识',steps:'步骤标识'};
+  const identifierLabels={characters:t('角色标识'),states:t('材料标识'),flows:t('Flow 标识'),steps:t('步骤标识')};
   const previewCache=new WeakMap(),previewChoice=new Map();
   let source, docs, rights, attachments={}, base='blank', tab='create', loading=0, busy=false;
   let renderedObject=null, creatingFolder=false, onMaterialCreated=null;
@@ -46,7 +52,7 @@ const agentStudio=(()=>{
   const roleList=()=>ids('characters'),stateList=()=>ids('states'),flowList=()=>ids('flows');
   const projectGoal=()=>stateList().find(id=>doc('states',id).kind==='project_goal');
   const materialList=()=>stateList().filter(id=>doc('states',id).kind!=='project_goal');
-  const kinds={project_goal:'项目目标状态',list:'列表',graph:'图谱',message_board:'留言板',document:'文档',folder:'文件夹',other:'其他'};
+  const kinds={project_goal:t('项目目标状态'),list:t('列表'),graph:t('图谱'),message_board:t('留言板'),document:t('文档'),folder:t('文件夹'),other:t('其他')};
   const hasStatusWorkflow=material=>material.kind==='project_goal'||Boolean(material.proposal);
   const fileKind=kind=>kind==='folder'||kind==='other';
   function enableFileTools(){
@@ -83,7 +89,7 @@ const agentStudio=(()=>{
   function bar(parent,dir,list,id,choose,add,label){
     const row=el('div','studio-subhead'),s=el('select');s.setAttribute('aria-label',label);
     list.forEach(key=>{const o=el('option','',dir?nameOf(dir,key):key);o.value=key;s.append(o);});
-    s.value=id;s.onchange=()=>{choose(s.value);redraw();};row.append(s,button('添加'+label,()=>{add();changed();redraw();}));parent.append(row);
+    s.value=id;s.onchange=()=>{choose(s.value);redraw();};row.append(s,button(t('添加{label}',{label}),()=>{add();changed();redraw();}));parent.append(row);
   }
   function differences(){
     const patches={}, switches={};
@@ -135,21 +141,21 @@ const agentStudio=(()=>{
   function identifierError(kind,id,step){
     const original=step??id,value=identifierValue(kind,id,step);
     if(value===original)return '';
-    if(!validSchemeName(value))return '标识须以文字或数字开头，可包含下划线、点和短横线，最多 128 个字符。';
-    if(kind!=='steps'&&new TextEncoder().encode(value+'.yaml').length>255)return '标识超过文件名长度限制。';
-    if(kind==='states'&&value==='shared_files')return 'shared_files 是内置共享文件夹的固定标识。';
+    if(!validSchemeName(value))return t('标识须以文字或数字开头，可包含下划线、点和短横线，最多 128 个字符。');
+    if(kind!=='steps'&&new TextEncoder().encode(value+'.yaml').length>255)return t('标识超过文件名长度限制。');
+    if(kind==='states'&&value==='shared_files')return t('shared_files 是内置共享文件夹的固定标识。');
     const keys=step?doc('flows',id).steps.map(item=>item.id):ids(kind);
     if(keys.some(key=>key!==original&&identifierValue(kind,step?id:key,step?key:undefined).toLowerCase()===value.toLowerCase())){
-      return '已有同类对象使用这个标识。';
+      return t('已有同类对象使用这个标识。');
     }
     return '';
   }
   function identifierControl(parent,kind,id,step){
     if(kind==='states'&&(id==='shared_files'||id===messageMaterial&&messagesReady()))return;
     const key=identifierKey(kind,id,step),label=identifierLabels[kind];
-    const box=foldout(parent,step?'步骤标识':'配置标识');
+    const box=foldout(parent,step?t('步骤标识'):t('配置标识'));
     box.parentElement.classList.add('studio-identifier');
-    box.append(el('p','studio-hint','供配置和工具引用。更改后，保存时会同步更新方案内引用。'));
+    box.append(el('p','studio-hint',t('供配置和工具引用。更改后，保存时会同步更新方案内引用。')));
     const name=input(box,label,identifierValue(kind,id,step),value=>{
       if(value===(step??id))editedIdentifiers.delete(key);else editedIdentifiers.set(key,value);
       paint();
@@ -170,12 +176,12 @@ const agentStudio=(()=>{
   function objectNameControl(parent,label,value,object,key,update){
     const control=input(parent,label,object.name??value,name=>{
       object.name=name;
-      setNameIssue(control,name.trim()?'':'请填写'+label+'。');
+      setNameIssue(control,name.trim()?'':t('请填写{label}。',{label}));
       update?.();
     });
     control.maxLength=120;
     attachNameFeedback(control,key);
-    if(!control.value.trim())setNameIssue(control,'请填写'+label+'。');
+    if(!control.value.trim())setNameIssue(control,t('请填写{label}。',{label}));
     return control;
   }
   function draftNameIssue(){
@@ -187,14 +193,14 @@ const agentStudio=(()=>{
     for(const [dir,kind,label] of [['characters','role','角色'],['states','material','材料']]){
       for(const id of ids(dir)){
         const name=doc(dir,id).name;
-        if(name!==undefined&&!name.trim())return {issue:{kind,id,field:'name'},message:'请填写'+label+'名称。'};
+        if(name!==undefined&&!name.trim())return {issue:{kind,id,field:'name'},message:t('请填写{label}名称。',{label:t(label)})};
       }
     }
     for(const id of flowList()){
       const flow=doc('flows',id);
-      if(flow.name!==undefined&&!flow.name.trim())return {issue:{kind:'flow',id,field:'name'},message:'请填写流程名称。'};
+      if(flow.name!==undefined&&!flow.name.trim())return {issue:{kind:'flow',id,field:'name'},message:t('请填写流程名称。')};
       const invalid=flow.steps.find(step=>step.name!==undefined&&!step.name.trim());
-      if(invalid)return {issue:{kind:'flow',id,step:invalid.id,field:'name'},message:'请填写步骤名称。'};
+      if(invalid)return {issue:{kind:'flow',id,step:invalid.id,field:'name'},message:t('请填写步骤名称。')};
     }
   }
   function persist(){
@@ -204,9 +210,9 @@ const agentStudio=(()=>{
       sessionStorage.setItem(storeKey,JSON.stringify({name:pendingSave?.name??$('studio-name').value,base,version:source.version,
         ...draft,identifier_edits:[...editedIdentifiers],request_id:saveKey,editing,workspacePanel,editingExisting,selectedRole,selectedState,selectedFlow,dirty:unsaved,
         pending_save:pendingSave?.receipt}));
-      $('studio-draft').textContent=unsaved?'草稿已暂存':'';
+      $('studio-draft').textContent=unsaved?t('草稿已暂存'):'';
     }
-    catch{$('studio-feedback').textContent='浏览器无法暂存这份草稿，关闭页面前请保存智能体配置。';}
+    catch{$('studio-feedback').textContent=t('浏览器无法暂存这份草稿，关闭页面前请保存智能体配置。');}
   }
   function rememberSave(requestId, name, revision, renames, changes){
     pendingSave={name,changes,receipt:{request_id:requestId,target:revision?base:'user:'+requestId,
@@ -237,28 +243,27 @@ const agentStudio=(()=>{
   const triggeredBy=id=>Object.entries(root().triggers||{}).filter(([,rule])=>Object.hasOwn(rule.roles,id));
   const groupsFor=id=>Object.entries(groups()).filter(([,group])=>group.character===id);
   const linked=(id,side)=>stateList().filter(m=>rights[id]?.[m]?.[side]);
-  const materialNames=keys=>keys.map(m=>'「'+nameOf('states',m)+'」').join('、');
+  const materialNames=keys=>keys.map(m=>quoteName(nameOf('states',m))).join(listSeparator);
   function behavior(id){
     const triggers=triggeredBy(id), gs=groupsFor(id);
     const parts=[], resident=gs.some(([,g])=>g.count>0);
-    if(resident)parts.push('常驻运行');
-    if(triggers.length)parts.push((resident?'也可接手':'收到任务后才启动')+'。接手条件为'+
-      triggers.map(([,rule])=>'「'+taskHandoffCondition(rule,nameOf('states',rule.material))+'」').join('、'));
-    if(!parts.length)parts.push('尚未在本机安排运行');
+    if(resident)parts.push(t('常驻运行'));
+    if(triggers.length)parts.push(t('{activation}。接手条件为{conditions}',{activation:resident?t('也可接手'):t('收到任务后才启动'),conditions:triggers.map(([,rule])=>quoteName(taskHandoffCondition(rule,nameOf('states',rule.material)))).join(listSeparator)}));
+    if(!parts.length)parts.push(t('尚未在本机安排运行'));
     const read=linked(id,'read').filter(m=>!triggers.some(([,rule])=>rule.material===m)), write=linked(id,'write');
-    if(messagesReady()&&canReceiveMessage(id))parts.push('获准接收本机私信');
-    if(messagesReady()&&canSendMessage(id))parts.push('可发送本机私信');
+    if(messagesReady()&&canReceiveMessage(id))parts.push(t('获准接收本机私信'));
+    if(messagesReady()&&canSendMessage(id))parts.push(t('可发送本机私信'));
     const scientificRead=messagesReady()?read.filter(m=>m!==messageMaterial):read;
-    if(scientificRead.length)parts.push('可读取'+materialNames(scientificRead));
-    const candidates=linked(id,'propose');if(candidates.length)parts.push('可向'+materialNames(candidates)+'提交提案');
+    if(scientificRead.length)parts.push(t('可读取{materials}',{materials:materialNames(scientificRead)}));
+    const candidates=linked(id,'propose');if(candidates.length)parts.push(t('可向{materials}提交提案',{materials:materialNames(candidates)}));
     for(const m of write){
       if(m===messageMaterial&&messagesReady())continue;
       const actions=writeActions(id,m);
-      if(boundConclusionOnly(id,m))parts.push('仅可为「'+nameOf('states',m)+'」中的本次任务提交结论');
-      else if(actions.length===1&&actions[0]==='append')parts.push('可向「'+nameOf('states',m)+'」追加记录');
-      else if(actions.length)parts.push('在「'+nameOf('states',m)+'」中可执行'+actions.map(a=>boardLabels[a]||actionLabels[a]).join('、'));
+      if(boundConclusionOnly(id,m))parts.push(t('仅可为「{material}」中的本次任务提交结论',{material:nameOf('states',m)}));
+      else if(actions.length===1&&actions[0]==='append')parts.push(t('可向「{material}」追加记录',{material:nameOf('states',m)}));
+      else if(actions.length)parts.push(t('在「{material}」中可执行{actions}',{material:nameOf('states',m),actions:actions.map(a=>boardLabels[a]||actionLabels[a]).join(listSeparator)}));
     }
-    return nameOf('characters',id)+parts.join('，')+'。';
+    return english?nameOf('characters',id)+': '+sentences(parts):nameOf('characters',id)+parts.join('，')+'。';
   }
   function section(key,title,paint){
     const fold=el('details','panel studio-section'),head=el('summary','',title);
@@ -298,20 +303,20 @@ const agentStudio=(()=>{
         const material=doc('states',id);
         if(material.folder)b.classList.add('outline-material-child');
         if(fileKind(material.kind))b.append(el('small','outline-material-kind',
-          material.kind==='other'?'其他':material.scope==='node_private'?'本机文件夹':'共享文件夹'));
+          material.kind==='other'?t('其他'):material.scope==='node_private'?t('本机文件夹'):t('共享文件夹')));
       }
       if(editing===kind&&id===(role?selectedRole:selectedState))b.setAttribute('aria-current','true');
       list.append(b);
     }
-    if(!ids.length)list.append(el('p','studio-hint',role?'还没有角色':'还没有材料'));
+    if(!ids.length)list.append(el('p','studio-hint',role?t('还没有角色'):t('还没有材料')));
   }
   function renderObjectPicker(){
     const picker=$('studio-object-select');
     picker.replaceChildren();
     const goal=projectGoal();
     for(const [kind,dir,label,keys] of [
-      ['role','characters','角色',roleList()],
-      ['material','states','材料',goal?[...materialList(),goal]:materialList()],
+      ['role','characters',t('角色'),roleList()],
+      ['material','states',t('材料'),goal?[...materialList(),goal]:materialList()],
     ]){
       if(!keys.length)continue;
       const group=el('optgroup');group.label=label;
@@ -347,10 +352,10 @@ const agentStudio=(()=>{
       const obj=doc(isRole?'characters':'states',id);
       const displayName=nameOf(isRole?'characters':'states',id);
       if(!isRole&&obj.kind==='project_goal'){
-        const heading=el('h2','','项目目标');heading.tabIndex=-1;header.append(heading);
+        const heading=el('h2','',t('项目目标'));heading.tabIndex=-1;header.append(heading);
         if(displayName!=='项目目标')header.append(el('p','studio-hint',displayName));
       }else{
-        const name=objectNameControl(header,isRole?'角色名称':'材料名称',displayName,obj,'object');
+        const name=objectNameControl(header,isRole?t('角色名称'):t('材料名称'),displayName,obj,'object');
         name.classList.add('guide-name');
         if(!isRole&&id===messageMaterial&&messagesReady())name.readOnly=true;
       }
@@ -379,7 +384,7 @@ const agentStudio=(()=>{
   let templateRoles=[], selectedStarter=null, templateTarget=null, pickerGeneration=0;
   function selectStarter(row){
     selectedStarter=row;
-    $('starter-name').textContent=row?.name||'';
+    $('starter-name').textContent=row?t(row.name):'';
     $('starter-text').textContent=row?.body||'';
     $('starter-use').disabled=!row;
     for(const b of $('starter-list').children)b.setAttribute('aria-pressed',String(b.dataset.id===row?.id));
@@ -387,30 +392,30 @@ const agentStudio=(()=>{
   function filterStarters(){
     const q=$('starter-search').value.trim().toLowerCase(),category=$('starter-category').value;
     const rows=templateRoles.filter(r=>(!category||category===r.category)&&
-      [r.name,r.category,r.body].some(text=>text.toLowerCase().includes(q)));
+      [r.name,r.category,t(r.name),t(r.category),r.body].some(text=>text.toLowerCase().includes(q)));
     const list=$('starter-list');list.replaceChildren();
     for(const r of rows){
-      const b=button(r.name,()=>selectStarter(r),'starter-option');
+      const b=button(t(r.name),()=>selectStarter(r),'starter-option');
       b.dataset.id=r.id;list.append(b);
     }
-    $('starter-feedback').textContent=rows.length?'':'没有匹配的角色。';
+    $('starter-feedback').textContent=rows.length?'':t('没有匹配的角色。');
     selectStarter(rows.find(r=>r.id===selectedStarter?.id)||rows[0]||null);
   }
   async function openStarters(target=null){
     const generation=++pickerGeneration;
     templateTarget=target;templateRoles=[];selectStarter(null);
-    $('starter-list').replaceChildren();$('starter-category').replaceChildren(new Option('全部分类',''));
+    $('starter-list').replaceChildren();$('starter-category').replaceChildren(new Option(t('全部分类'),''));
     $('starter-search').value='';$('starter-blank').hidden=!!target;
-    $('starter-use').textContent=target?'套用到当前角色':'添加此角色';
-    $('starter-feedback').textContent='正在读取角色模板…';
+    $('starter-use').textContent=target?t('套用到当前角色'):t('添加此角色');
+    $('starter-feedback').textContent=t('正在读取角色模板…');
     $('starter-dialog').showModal();$('starter-search').focus();
     try{
       const result=await api(apiRoot+'/role-starters');
       if(generation!==pickerGeneration||!$('starter-dialog').open)return;
       templateRoles=result.items;
-      for(const group of new Set(templateRoles.map(r=>r.category)))$('starter-category').add(new Option(group,group));
+      for(const group of new Set(templateRoles.map(r=>r.category)))$('starter-category').add(new Option(t(group),group));
       filterStarters();
-    }catch(e){if(generation===pickerGeneration)$('starter-feedback').textContent=e.message;}
+    }catch(e){if(generation===pickerGeneration)$('starter-feedback').textContent=t(e.message);}
   }
   $('starter-search').oninput=$('starter-category').onchange=filterStarters;
   $('starter-close').onclick=()=>$('starter-dialog').close();
@@ -424,13 +429,13 @@ const agentStudio=(()=>{
     if(templateTarget){
       const prior=docs[method(templateTarget)]||'';
       if(prior.trim()&&prior.trim()!==roleOutline.trim()&&prior!==selectedStarter.body&&
-         !window.confirm('用所选模板替换当前角色的工作职责？'))return;
+         !window.confirm(t('用所选模板替换当前角色的工作职责？')))return;
       if(!prior.trim()||prior.trim()===roleOutline.trim())doc('characters',templateTarget).name=selectedStarter.name;
       writeMethod(templateTarget,selectedStarter.body);$('starter-dialog').close();redraw();changed();
     }else{$('starter-dialog').close();addRole(selectedStarter);}
   };
-  const boardLabels={start_topic:'发起主题',reply:'在全部开放主题回帖',reply_assigned:'仅在任务指定主题回帖',edit_own:'更正或撤回自己的帖子',manage_topics:'管理主题和隐藏帖子'};
-  const actionLabels={append:'追加',update:'更新业务字段',set_status:'更新状态',replace:'替换',invalidate:'作废'};
+  const boardLabels={start_topic:t('发起主题'),reply:t('在全部开放主题回帖'),reply_assigned:t('仅在任务指定主题回帖'),edit_own:t('更正或撤回自己的帖子'),manage_topics:t('管理主题和隐藏帖子')};
+  const actionLabels={append:t('追加'),update:t('更新业务字段'),set_status:t('更新状态'),replace:t('替换'),invalidate:t('作废')};
   function detailed(role){
     const value=role.permissions||{}, keys=Object.keys(value);
     if(!keys.length||keys.some(k=>!['read','write','propose'].includes(k)))return false;
@@ -448,7 +453,7 @@ const agentStudio=(()=>{
     const role=doc('characters',id);
     if(detailed(role))return role.permissions;
     if(typeof role.permission_limits==='string'){
-      if(!source.preset_limits?.[id])throw Error('请重新加载工作台以读取起始配置的权限约束。');
+      if(!source.preset_limits?.[id])throw Error(t('请重新加载工作台以读取起始配置的权限约束。'));
       role.permission_limits=clone(limitsFor(id));
     }
     return role.permission_limits??={};
@@ -460,7 +465,7 @@ const agentStudio=(()=>{
     return limitsFor(id).write?.[material]?.records==='bound_record'&&
       same(writeActions(id,material),['set_status']);
   }
-  const permissionLabel = {read:'读取', write:'写入', propose:'提案'};
+  const permissionLabel = {read:t('读取'), write:t('写入'), propose:t('提案')};
   function enableProposals(material){
     ensureProposalSchema(doc('states',material));
   }
@@ -476,18 +481,18 @@ const agentStudio=(()=>{
   function setGrant(id,m,side,on){
     const material=doc('states',m);
     if(!on&&side==='read'&&triggeredBy(id).some(([,r])=>r.material===m))
-      throw Error('请先在启动条件中取消这份材料的触发，再移除读取权限。');
+      throw Error(t('请先在启动条件中取消这份材料的触发，再移除读取权限。'));
     if(!on&&side==='write'&&triggeredBy(id).some(([,r])=>r.material===m&&r.result))
-      throw Error('这条交接需要承办者提交结论。请先在交接卡修改交付方式。');
+      throw Error(t('这条交接需要承办者提交结论。请先在交接卡修改交付方式。'));
     if(on&&side==='write'&&!limitsFor(id).write?.[m]&&!source.write_actions?.[id]?.[m]){
       const kind=material.kind,limits=editLimits(id);
       (limits.write??={})[m]={actions:kind==='project_goal'?['set_status']:kind==='message_board'?['start_topic','reply']:['append']};
     }
     const newProposal=on&&side==='propose'&&!material.proposal;
     if(on&&side==='propose'){
-      if(material.topic_workflow)throw Error('主题审核通过回帖和状态变更完成。');
-      if(material.kind==='project_goal')throw Error('项目目标通过切换阶段更新。');
-      if(fileKind(material.kind))throw Error('文件材料使用读写权限。');
+      if(material.topic_workflow)throw Error(t('主题审核通过回帖和状态变更完成。'));
+      if(material.kind==='project_goal')throw Error(t('项目目标通过切换阶段更新。'));
+      if(fileKind(material.kind))throw Error(t('文件材料使用读写权限。'));
       if(newProposal)enableProposals(m);
     }
     const bits=rights[id]??={};(bits[m]??={})[side]=on;
@@ -497,7 +502,7 @@ const agentStudio=(()=>{
   function accessToggle(id,m,side,refresh){
     const box=el('input');box.type='checkbox';box.checked=!!rights[id]?.[m]?.[side];
     box.setAttribute('aria-label',nameOf('characters',id)+' · '+permissionLabel[side]+' · '+nameOf('states',m));
-    if(side==='write'&&box.checked&&boundConclusionOnly(id,m))box.title='只允许决定本次任务的结论';
+    if(side==='write'&&box.checked&&boundConclusionOnly(id,m))box.title=t('只允许决定本次任务的结论');
     box.onchange=()=>{
       try{
         const newProposal=setGrant(id,m,side,box.checked);
@@ -507,18 +512,18 @@ const agentStudio=(()=>{
           if(section.fold.open){section.body.replaceChildren();section.paint(section.body);}
           renderCollaboration();
         }else if(m===messageMaterial)renderMessageSummary();
-      }catch(e){box.checked=!!rights[id]?.[m]?.[side];notice(e.message,true);}
+      }catch(e){box.checked=!!rights[id]?.[m]?.[side];notice(t(e.message),true);}
     };
     if(side==='propose'&&(doc('states',m).kind==='project_goal'||doc('states',m).topic_workflow||fileKind(doc('states',m).kind)))box.disabled=true;
     if(side==='read'&&triggeredBy(id).some(([,r])=>r.material===m)){
-      box.disabled=true;box.title='此角色按该材料触发，需要读取来源记录';
+      box.disabled=true;box.title=t('此角色按该材料触发，需要读取来源记录');
     }
     return box;
   }
   function paintChoices(){
     const list=$('material-choices');list.replaceChildren();
     if(!association||!stateList().length)return;
-    list.append(el('h3','','已有材料'));
+    list.append(el('h3','',t('已有材料')));
     for(const m of stateList()){
       const row=el('label','material-choice');row.append(accessToggle(association.id,m,association.side,association.refresh),
         document.createTextNode(nameOf('states',m)),el('small','muted',kinds[doc('states',m).kind]));
@@ -526,8 +531,8 @@ const agentStudio=(()=>{
     }
   }
   function fileLocations(){
-    return [['node_private','本机独立目录'],['shared','共享独立目录'],...stateList().filter(id=>doc('states',id).kind==='folder')
-      .map(id=>['folder:'+id,nameOf('states',id)+' · '+(doc('states',id).scope==='node_private'?'本机':'共享')])];
+    return [['node_private',t('本机独立目录')],['shared',t('共享独立目录')],...stateList().filter(id=>doc('states',id).kind==='folder')
+      .map(id=>['folder:'+id,nameOf('states',id)+' · '+(doc('states',id).scope==='node_private'?t('本机'):t('共享'))])];
   }
   function chooseFileLocation(state,value){
     const folder=value.startsWith('folder:')?value.slice(7):'';
@@ -539,9 +544,9 @@ const agentStudio=(()=>{
     const show=creatingFolder||kind==='other';
     $('new-file-location-label').hidden=!show;
     $('new-material-disclosure-label').hidden=creatingFolder||kind!=='list';
-    $('new-file-location-title').textContent=creatingFolder?'文件夹类型':'存放位置';
+    $('new-file-location-title').textContent=creatingFolder?t('文件夹类型'):t('存放位置');
     if(!show)return;
-    const options=creatingFolder?[['node_private','本机文件夹'],['shared','共享文件夹']]:fileLocations();
+    const options=creatingFolder?[['node_private',t('本机文件夹')],['shared',t('共享文件夹')]]:fileLocations();
     $('new-file-location').replaceChildren(...options.map(([value,label])=>new Option(label,value)));
   }
   function materialDialog(side,addFolder=false,refresh,afterCreate=null){
@@ -551,12 +556,12 @@ const agentStudio=(()=>{
     $('new-material-kind').querySelector('option[value="other"]').disabled=side==='propose';
     if(afterCreate)$('new-material-kind').querySelector('option[value="other"]').disabled=true;
     $('new-material-kind-label').hidden=creatingFolder;
-    $('new-material-legend').textContent=creatingFolder?'新建文件夹':'新建材料';
-    $('new-material-name-title').textContent=creatingFolder?'文件夹名称':'材料名称';
-    $('new-material-name').placeholder=creatingFolder?'例如：原始资料':'例如：实验记录';
-    $('material-dialog-title').textContent=creatingFolder?'添加文件夹':side?('选择'+permissionLabel[side]+'材料'):'添加材料';
-    $('material-dialog-submit').textContent=creatingFolder?'创建文件夹':side?'新建并关联':'新建材料';
-    $('material-dialog-close').textContent=side?'完成':'取消';
+    $('new-material-legend').textContent=creatingFolder?t('新建文件夹'):t('新建材料');
+    $('new-material-name-title').textContent=creatingFolder?t('文件夹名称'):t('材料名称');
+    $('new-material-name').placeholder=creatingFolder?t('例如：原始资料'):t('例如：实验记录');
+    $('material-dialog-title').textContent=creatingFolder?t('添加文件夹'):side?(t('选择{permission}材料',{permission:permissionLabel[side]})):t('添加材料');
+    $('material-dialog-submit').textContent=creatingFolder?t('创建文件夹'):side?t('新建并关联'):t('新建材料');
+    $('material-dialog-close').textContent=side?t('完成'):t('取消');
     materialLocationOptions();
     paintChoices();$('studio-material-dialog').showModal();
     if(!side||!stateList().length)$('new-material-name').focus();
@@ -569,10 +574,10 @@ const agentStudio=(()=>{
   function createMaterial(e){
     e.preventDefault();const name=$('new-material-name').value.trim(), kind=creatingFolder?'folder':$('new-material-kind').value;
     if(kind==='project_goal'){
-      $('material-dialog-feedback').textContent='请从「项目目标」配置阶段。';return;
+      $('material-dialog-feedback').textContent=t('请从「项目目标」配置阶段。');return;
     }
     if(!name||stateList().some(m=>nameOf('states',m).toLowerCase()===name.toLowerCase())){
-      $('material-dialog-feedback').textContent=name?'已有同名材料，请选择已有材料或更换名称。':'请填写材料名称。';return;
+      $('material-dialog-feedback').textContent=name?t('已有同名材料，请选择已有材料或更换名称。'):t('请填写材料名称。');return;
     }
     const m=materialIdentifier(name);
     const state={kind,domain_fields:fileKind(kind)?{}:{正文:{type:'string',description:'正文',required:true}}};
@@ -619,17 +624,17 @@ const agentStudio=(()=>{
     }
     openProjectGoal();
   }
-  const fieldLabels={id:'记录编号',record_type:'记录类型',record_state:'有效性',author:'作者',
-    created_at:'创建时间',updated_at:'更新时间',updated_by:'最近更新者',status:'状态',status_note:'状态备注',domain:'所有业务字段',
-    replaces:'替换来源',replacement_ref:'替换引用',relation:'图关系',thread_ref:'话题',reply_to:'回复对象',
-    topic_title:'主题标题',topic_status:'主题状态',board_version:'帖子版本',board_event:'最近处理记录',board_removed:'撤回或隐藏',content_ref:'附件',category:'类别'};
+  const fieldLabels={id:t('记录编号'),record_type:t('记录类型'),record_state:t('有效性'),author:t('作者'),
+    created_at:t('创建时间'),updated_at:t('更新时间'),updated_by:t('最近更新者'),status:t('状态'),status_note:t('状态备注'),domain:t('所有业务字段'),
+    replaces:t('替换来源'),replacement_ref:t('替换引用'),relation:t('图关系'),thread_ref:t('话题'),reply_to:t('回复对象'),
+    topic_title:t('主题标题'),topic_status:t('主题状态'),board_version:t('帖子版本'),board_event:t('最近处理记录'),board_removed:t('撤回或隐藏'),content_ref:t('附件'),category:t('类别')};
   function permissionDialog(id,m,side){
     const dialog=$('studio-permission-dialog'), host=$('permission-controls');
     const roleName=nameOf('characters',id), material=nameOf('states',m);
     const schema=doc('states',m), values=schema.status_values||[];
     const statuses=el('div'), fields=el('div');
-    $('permission-dialog-title').textContent=material+' · '+(side==='read'?'读取权限':'写入权限');
-    $('permission-role').textContent='角色：'+roleName;
+    $('permission-dialog-title').textContent=material+' · '+(side==='read'?t('读取权限'):t('写入权限'));
+    $('permission-role').textContent=t('角色：{name}',{name:roleName});
     host.replaceChildren();
     const grant=()=>limitsFor(id)[side]?.[m]||{};
     const canLimitStatuses=!hasStatusWorkflow(schema)||Boolean(grant().statuses);
@@ -647,10 +652,10 @@ const agentStudio=(()=>{
         choices.replaceChildren();
         const selected=grant().statuses;
         if(!selected)return;
-        const fieldset=el('fieldset');fieldset.append(el('legend','','允许写入的状态'));
+        const fieldset=el('fieldset');fieldset.append(el('legend','',t('允许写入的状态')));
         for(const value of values){
           const label=el('label','material-choice');
-          label.append(tick('可写状态 · '+value,selected.includes(value),on=>{
+          label.append(tick(t('可写状态 · {status}',{status:value}),selected.includes(value),on=>{
             const chosen=new Set(rule().statuses);
             if(on)chosen.add(value);else chosen.delete(value);
             rule().statuses=values.filter(status=>chosen.has(status));
@@ -658,15 +663,15 @@ const agentStudio=(()=>{
         }
         choices.append(fieldset);
       }
-      select(statuses,'可写状态',grant().statuses?'some':'all',[['all','所有已声明状态'],['some','指定状态']],v=>{
+      select(statuses,t('可写状态'),grant().statuses?'some':'all',[['all',t('所有已声明状态')],['some',t('指定状态')]],v=>{
         if(v==='some')rule().statuses=[...values];else delete rule().statuses;
         renderChoices();
       });
       statuses.append(choices);renderChoices();
     }
     if(side==='write'&&schema.kind==='message_board'){
-      const group=el('fieldset');group.append(el('legend','','留言板权限'));
-      const legacy=el('p','studio-hint','此旧配置另有通用替换或作废权限。修改板内权限后将按这里选择的动作执行。');
+      const group=el('fieldset');group.append(el('legend','',t('留言板权限')));
+      const legacy=el('p','studio-hint',t('此旧配置另有通用替换或作废权限。修改板内权限后将按这里选择的动作执行。'));
       legacy.hidden=!writeActions(id,m).some(action=>action==='replace'||action==='invalidate');
       function explicit(){
         const actions=new Set(writeActions(id,m));
@@ -678,19 +683,19 @@ const agentStudio=(()=>{
       const codes=['start_topic','edit_own','manage_topics'];
       if(schema.topic_workflow)codes.push('set_status');
       for(const code of codes){
-        const label=boardLabels[code]||'更新主题科研状态',item=el('label','material-choice');
+        const label=boardLabels[code]||t('更新主题科研状态'),item=el('label','material-choice');
         item.append(tick(label,explicit().has(code),on=>{
           const actions=explicit();if(on)actions.add(code);else actions.delete(code);saveActions(actions);
         }),document.createTextNode(label));group.append(item);
       }
       const actions=explicit();
-      select(group,'回帖范围',actions.has('reply')?'reply':actions.has('reply_assigned')?'reply_assigned':'none',
-        [['none','不可回帖'],['reply','全部开放主题'],['reply_assigned','仅任务指定的主题']],v=>{
+      select(group,t('回帖范围'),actions.has('reply')?'reply':actions.has('reply_assigned')?'reply_assigned':'none',
+        [['none',t('不可回帖')],['reply',t('全部开放主题')],['reply_assigned',t('仅任务指定的主题')]],v=>{
           const next=explicit();next.delete('reply');next.delete('reply_assigned');if(v!=='none')next.add(v);saveActions(next);
         });
       group.append(legacy);host.append(group);
     }else if(side==='write'){
-      const group=el('fieldset');group.append(el('legend','','允许的写入动作'));
+      const group=el('fieldset');group.append(el('legend','',t('允许的写入动作')));
       for(const [action,label] of Object.entries(actionLabels)){
         if(action==='update'&&(schema.kind!=='list'||schema.proposal))continue;
         if(schema.kind==='project_goal'&&action!=='set_status')continue;
@@ -705,11 +710,11 @@ const agentStudio=(()=>{
       host.append(group);
     }
     host.append(statuses);renderStatusControls();
-    select(host,'可操作的记录',grant().records||'all',
-      [['all','全部获准记录'],['own_authored','本角色当前实例创建的记录'],['bound_record','当前任务绑定的记录']],
+    select(host,t('可操作的记录'),grant().records||'all',
+      [['all',t('全部获准记录')],['own_authored',t('本角色当前实例创建的记录')],['bound_record',t('当前任务绑定的记录')]],
       value=>{rule().records=value;});
-    select(host,'可操作的字段',Array.isArray(grant().fields)?'some':'all',
-      [['all','全部字段'],['some','指定字段']],value=>{
+    select(host,t('可操作的字段'),Array.isArray(grant().fields)?'some':'all',
+      [['all',t('全部字段')],['some',t('指定字段')]],value=>{
         if(value==='some')rule().fields=[];else delete rule().fields;
         renderFields();
       });
@@ -726,8 +731,8 @@ const agentStudio=(()=>{
       system.push('replaces','replacement_ref','category');
       for(const key of system)options.set(key,fieldLabels[key]||key);
       for(const key of selected)if(!options.has(key))options.set(key,key);
-      const group=el('fieldset','guide-fields');group.append(el('legend','','允许的字段'));
-      const meta=el('details','guide-details');meta.append(el('summary','','系统字段'));
+      const group=el('fieldset','guide-fields');group.append(el('legend','',t('允许的字段')));
+      const meta=el('details','guide-details');meta.append(el('summary','',t('系统字段')));
       const boxes=new Map();
       function syncFields(){
         const paths=grant().fields;
@@ -754,17 +759,17 @@ const agentStudio=(()=>{
       chips.replaceChildren();
       const materials=linked(id,side);
       for(const m of materials){
-        const label=nameOf('states',m)+(side==='write'&&boundConclusionOnly(id,m)?' · 仅结论':'');
+        const label=nameOf('states',m)+(side==='write'&&boundConclusionOnly(id,m)?t(' · 仅结论'):'');
         const link=button(label,()=>choose('material',m),'guide-chip');
         const chip=el('span','permission-chip'), settings=button('⋯',()=>permissionDialog(id,m,side),'chip-options');
-        settings.setAttribute('aria-label',permissionLabel[side]+'「'+nameOf('states',m)+'」的权限细节');
-        settings.title='权限细节';chip.append(link,settings);chips.append(chip);
+        settings.setAttribute('aria-label',t('{permission}「{material}」的权限细节',{permission:permissionLabel[side],material:nameOf('states',m)}));
+        settings.title=t('权限细节');chip.append(link,settings);chips.append(chip);
       }
-      if(!materials.length)chips.append(el('span','studio-hint','尚未选择'));
+      if(!materials.length)chips.append(el('span','studio-hint',t('尚未选择')));
     }
-    head.append(el('h3','',permissionLabel[side]+'材料'),
-      button('选择或新建',()=>materialDialog(side,false,refresh),'guide-action'));
-    head.lastChild.setAttribute('aria-label','选择或新建'+permissionLabel[side]+'材料');
+    head.append(el('h3','',t('{permission}材料',{permission:permissionLabel[side]})),
+      button(t('选择或新建'),()=>materialDialog(side,false,refresh),'guide-action'));
+    head.lastChild.setAttribute('aria-label',t('选择或新建{permission}材料',{permission:permissionLabel[side]}));
     section.append(head,chips);refresh();
     parent.append(section);
   }
@@ -776,9 +781,9 @@ const agentStudio=(()=>{
   }
   function schedule(parent,id){
     for(const [key,rule] of triggeredBy(id)){
-      parent.append(button('编辑「'+nameOf('states',rule.material)+'」交接',()=>openHandoff(key)));
+      parent.append(button(t('编辑「{material}」交接',{material:nameOf('states',rule.material)}),()=>openHandoff(key)));
     }
-    parent.append(button('为此角色添加交接',()=>openHandoff('',{role:id})));
+    parent.append(button(t('为此角色添加交接'),()=>openHandoff('',{role:id})));
   }
   // Offsets from the runtime count Unicode code points. Use the trusted section
   // boundaries, so a heading inside an authored prompt never becomes framework UI.
@@ -806,19 +811,20 @@ const agentStudio=(()=>{
       if(!line.trim())continue;
       if(line.startsWith('## '))host.append(el('h5','',line.slice(3)));
       else if(line.startsWith('### '))host.append(el('h6','',line.slice(4)));
-      else host.append(el('p',line==='字段说明'||line==='提交结果'?'prompt-subtitle':'',line));
+      else if(line==='字段说明'||line==='提交结果')host.append(el('p','prompt-subtitle',t(line)));
+      else host.append(el('p','',line));
     }
   }
   function showPromptText(body,row){
     if(row.system_prompt){
-      body.append(el('h4','',row.unbound?'步骤指令':'系统指令'));
+      body.append(el('h4','',row.unbound?t('步骤指令'):t('系统指令')));
       const layout=row.instruction_layout;
       if(!layout?.length)body.append(el('pre','studio-prompt-text',row.system_prompt));
       else for(const part of promptSections(row.system_prompt,layout)){
         const section=el('section','prompt-section');
         if(!part.source&&['材料目录','state 材料权限'].includes(part.title)){
           const split=part.text.indexOf('\n');
-          section.append(el('h5','',part.text.slice(0,split).replace(/^## /,'')));
+          section.append(el('h5','',t(part.text.slice(0,split).replace(/^## /,''))));
           promptProse(section,part.text.slice(split+1));
         }else{
           // Display the complete authored section verbatim.
@@ -828,7 +834,7 @@ const agentStudio=(()=>{
       }
     }
     if(row.prompt){
-      body.append(el('h4','','本轮任务输入'));
+      body.append(el('h4','',t('本轮任务输入')));
       const input=el('section','prompt-section prompt-input');
       if(row.input_layout?.length){
         for(const part of promptSections(row.prompt,row.input_layout)){
@@ -839,10 +845,10 @@ const agentStudio=(()=>{
       body.append(input);
     }
     const raw=el('details','prompt-original');
-    raw.append(el('summary','','查看提示词原文'));
+    raw.append(el('summary','',t('查看提示词原文')));
     raw.ontoggle=()=>{
       if(raw.open&&!raw.querySelector('pre')){
-        for(const [label,value] of [['系统指令',row.system_prompt],['本轮任务输入',row.prompt]]){
+        for(const [label,value] of [[t('系统指令'),row.system_prompt],[t('本轮任务输入'),row.prompt]]){
           if(value)raw.append(el('h5','',label),el('pre','studio-prompt-text',value));
         }
       }
@@ -850,7 +856,7 @@ const agentStudio=(()=>{
     body.append(raw);
   }
   function savedPromptPanel(parent,target){
-    const block=foldout(parent,'完整提示词（已保存）');
+    const block=foldout(parent,t('完整提示词（已保存）'));
     block.classList.add('studio-prompt-preview');
     block.parentElement.open=true;
     block.dataset.target=JSON.stringify(target);
@@ -863,7 +869,7 @@ const agentStudio=(()=>{
       !Object.entries(saved.documents).some(([p,d])=>p.startsWith('flows/')&&idOf(p)===target.flow&&d.steps.some(s=>s.id===target.step)));
     host.replaceChildren();
     const status=el('p','studio-hint');status.setAttribute('role','status');host.append(status);
-    if(pending){status.textContent='保存配置后显示完整提示词。';return;}
+    if(pending){status.textContent=t('保存配置后显示完整提示词。');return;}
     const key=JSON.stringify(target);
     let cache=previewCache.get(saved);
     if(!cache){cache=new Map();previewCache.set(saved,cache);}
@@ -874,33 +880,33 @@ const agentStudio=(()=>{
       if(choice)query.set('variant',choice);
       request=api(apiRoot+'/prompt-preview?'+query);cache.set(requestKey,request);
     }
-    status.textContent='正在读取已保存的提示词…';
+    status.textContent=t('正在读取已保存的提示词…');
     try{
       const response=await request;
       if(source!==saved||!host.isConnected||!host.contains(status))return;
-      if(response.version!==saved.version)throw Error('提示词版本与当前编辑版本不一致。');
+      if(response.version!==saved.version)throw Error(t('提示词版本与当前编辑版本不一致。'));
       status.remove();
       const row=response.item,body=el('div','studio-prompt-body');
       if(response.variants.length>1){
         const picker=el('select');
         for(const v of response.variants){
-          const label=[v.role,v.group&&v.group!==v.role?v.group:null,v.flow,v.step,v.trigger?'触发 '+v.trigger:null,v.feedback?'反馈 '+v.feedback:null].filter(Boolean).join(' / ');
+          const label=[v.role,v.group&&v.group!==v.role?v.group:null,v.flow,v.step,v.trigger?t('触发 {id}',{id:v.trigger}):null,v.feedback?t('反馈 {id}',{id:v.feedback}):null].filter(Boolean).join(' / ');
           picker.add(new Option(label,v.key));
         }
         picker.value=row.key;picker.onchange=()=>{previewChoice.set(key,picker.value);loadSavedPrompt(host);};
-        field(host,'查看执行提示词',picker);
+        field(host,t('查看执行提示词'),picker);
       }
       host.append(body);
-      if(row.unbound)body.append(el('p','studio-hint','此流程尚未绑定角色。这里显示已保存的步骤说明和资料，绑定角色后会一并显示目录、权限和角色指令。'));
-      else if(row.after_feedback)body.append(el('p','studio-hint','此提示词用于收到反馈后启动的单轮。'));
-      if(row.trigger)body.append(el('p','studio-hint','材料触发 · '+row.trigger+'。本次绑定记录使用任务编号占位。'));
-      if(row.session?.action==='resume')body.append(el('p','studio-hint','续接会话。这里展示完整配置，实际续接会沿用已传入的资料。'));
-      if(row.selected_only)body.append(el('p','studio-hint','本步按前序选材运行，具体可读记录及字段在运行时确定。'));
-      if(row.runtime_extensions)body.append(el('p','studio-hint','运行扩展还可以在启动时提供消息。'));
+      if(row.unbound)body.append(el('p','studio-hint',t('此流程尚未绑定角色。这里显示已保存的步骤说明和资料，绑定角色后会一并显示目录、权限和角色指令。')));
+      else if(row.after_feedback)body.append(el('p','studio-hint',t('此提示词用于收到反馈后启动的单轮。')));
+      if(row.trigger)body.append(el('p','studio-hint',t('材料触发 · {trigger}。本次绑定记录使用任务编号占位。',{trigger:row.trigger})));
+      if(row.session?.action==='resume')body.append(el('p','studio-hint',t('续接会话。这里展示完整配置，实际续接会沿用已传入的资料。')));
+      if(row.selected_only)body.append(el('p','studio-hint',t('本步按前序选材运行，具体可读记录及字段在运行时确定。')));
+      if(row.runtime_extensions)body.append(el('p','studio-hint',t('运行扩展还可以在启动时提供消息。')));
       showPromptText(body,row);
       if(row.tools.length){
         const details=el('details','studio-prompt-tools');
-        details.append(el('summary','','配置工具（'+row.tools.length+'）'));
+        details.append(el('summary','',t('配置工具（{count}）',{count:row.tools.length})));
         details.ontoggle=()=>{
           if(!details.open||details.querySelector('.prompt-tool-entry'))return;
           for(const tool of row.tools){
@@ -908,10 +914,10 @@ const agentStudio=(()=>{
             const first=tool.description.split(/。|\.\s/)[0];
             entry.append(el('summary','',tool.name+' · '+(first.length>68?first.slice(0,68)+'…':first)));
             const props=tool.input_schema.properties||{},required=tool.input_schema.required||[];
-            if(required.length)entry.append(el('p','','必填参数：'+required.join('、')));
+            if(required.length)entry.append(el('p','',t('必填参数：{parameters}',{parameters:required.join(listSeparator)})));
             const extra=Object.keys(props).filter(k=>!required.includes(k));
-            if(extra.length)entry.append(el('p','','可选参数：'+extra.join('、')));
-            const raw=el('details');raw.append(el('summary','','完整接口定义'));
+            if(extra.length)entry.append(el('p','',t('可选参数：{parameters}',{parameters:extra.join(listSeparator)})));
+            const raw=el('details');raw.append(el('summary','',t('完整接口定义')));
             raw.ontoggle=()=>{if(raw.open&&!raw.querySelector('pre'))raw.append(el('pre','studio-prompt-text',JSON.stringify(tool,null,2)));};
             entry.append(raw);details.append(entry);
           }
@@ -921,8 +927,8 @@ const agentStudio=(()=>{
     }catch(e){
       if(cache.get(requestKey)===request)cache.delete(requestKey);
       if(source!==saved||!host.isConnected||!host.contains(status))return;
-      status.textContent='提示词读取失败：'+e.message;
-      host.append(button('重新读取',()=>loadSavedPrompt(host)));
+      status.textContent=t('提示词读取失败：{error}',{error:e.message});
+      host.append(button(t('重新读取'),()=>loadSavedPrompt(host)));
     }
   }
   function plannedExecutionRoute(role,group,step={}){
@@ -932,11 +938,11 @@ const agentStudio=(()=>{
     const executor=route.executor||(bindings.length===1?bindings[0]:null);
     const binding=executors[executor],options=binding?.options;
     const kind=deployment.execution_source==='host'?'host':binding?.kind;
-    const backend=executionPicker.names[kind]||(kind==='custom_api'?'自定义 API':kind)||executor;
+    const backend=executionPicker.names[kind]||(kind==='custom_api'?t('自定义 API'):kind)||executor;
     const model=route.model==='YOUR_MODEL_ID'?null:route.model;
     const bindingEffort=kind==='custom_api'?options?.reasoning?.effort:
       ['pi','deepseek_harness'].includes(kind)?options?.reasoning_effort:null;
-    return [backend,model||(kind==='host'?'由宿主提供':'采用时选择模型'),route.reasoning_effort||bindingEffort].filter(Boolean).join(' · ');
+    return [backend,model||(kind==='host'?t('由宿主提供'):t('采用时选择模型')),route.reasoning_effort||bindingEffort].filter(Boolean).join(' · ');
   }
   function plannedGroupRuntime(role,group){
     const execution={...role.execution,...group.execution};
@@ -945,9 +951,9 @@ const agentStudio=(()=>{
     const route=step=>plannedExecutionRoute(role,group,step);
     const models=[...new Set(flow?.steps?.map(route)||[route()])];
     return {
-      mode:mode==='flow'?(execution.flow?'流程「'+nameOf('flows',execution.flow)+'」':'流程待选择'):
-        mode==='goal'?'目标模式':'单轮',
-      model:models.length>1?'流程步骤：'+models.join(' / '):models[0],
+      mode:mode==='flow'?(execution.flow?t('流程「{name}」',{name:nameOf('flows',execution.flow)}):t('流程待选择')):
+        mode==='goal'?t('目标模式'):t('单轮'),
+      model:models.length>1?t('流程步骤：{models}',{models:models.join(' / ')}):models[0],
     };
   }
   function renderRoleOverview(host,id){
@@ -955,32 +961,32 @@ const agentStudio=(()=>{
     const active=groupsFor(id).filter(([,group])=>group.count>0||Object.hasOwn(group,'max_concurrent')&&group.max_concurrent!==0);
     const residents=active.reduce((sum,[,group])=>sum+(group.count||0),0);
     const workers=active.filter(([,group])=>Object.hasOwn(group,'max_concurrent'));
-    const capacity=workers.some(([,group])=>group.max_concurrent===null)?'不限':
+    const capacity=workers.some(([,group])=>group.max_concurrent===null)?t('不限'):
       String(workers.reduce((sum,[,group])=>sum+group.max_concurrent,0));
     const starts=[];
-    if(residents)starts.push('随课题启动');
-    if(workers.length&&triggeredBy(id).length)starts.push('收到任务时启动');
+    if(residents)starts.push(t('随课题启动'));
+    if(workers.length&&triggeredBy(id).length)starts.push(t('收到任务时启动'));
     const planned=(active.length?active:[['',{}]]).map(([name,group])=>[name,plannedGroupRuntime(role,group)]);
     const describe=key=>{
       const labels=new Set(planned.map(([,runtime])=>runtime[key]));
       return labels.size===1?[...labels][0]:planned.map(([name,runtime])=>name+'：'+runtime[key]).join(' / ');
     };
     renderHandoffSummary(host,[
-      ['启动',starts.join('、')||'尚未安排启动'],
-      ['容量',['常驻 '+residents,workers.length?'按需并发 '+capacity:null].filter(Boolean).join(' · ')],
-      ['模型与执行端',describe('model')],
-      ['运行模式',describe('mode')],
+      [t('启动'),starts.join(listSeparator)||t('尚未安排启动')],
+      [t('容量'),[t('常驻 {count}',{count:residents}),workers.length?t('按需并发 {count}',{count:capacity}):null].filter(Boolean).join(' · ')],
+      [t('模型与执行端'),describe('model')],
+      [t('运行模式'),describe('mode')],
     ]);
   }
   function rolePanel(parent){
     const id=selectedRole,role=doc('characters',id);
     const overview=el('dl','studio-role-overview');overview.id='studio-role-overview';
-    overview.setAttribute('aria-label','角色运行概况');parent.append(overview);
-    const execution=foldout(parent,'运行方式');
+    overview.setAttribute('aria-label',t('角色运行概况'));parent.append(overview);
+    const execution=foldout(parent,t('运行方式'));
     execution.parentElement.classList.add('guide-execution');
     const form=pair(execution);
-    executionMode(form,role,'运行模式');
-    input(form,'默认运行轮次',role.execution?.loop?.max_cycles,value=>{
+    executionMode(form,role,t('运行模式'));
+    input(form,t('默认运行轮次'),role.execution?.loop?.max_cycles,value=>{
       if(value===''){
         if(!role.execution?.loop)return;
         delete role.execution.loop.max_cycles;
@@ -989,28 +995,28 @@ const agentStudio=(()=>{
       }else{
         ((role.execution??={}).loop??={}).max_cycles=value;
       }
-    },{type:'number',min:1,placeholder:'不限'});
-    execution.append(el('p','studio-hint','实例组、容量和运行参数可在课题的「运行设置 → 模型与实例」调整。'));
+    },{type:'number',min:1,placeholder:t('不限')});
+    execution.append(el('p','studio-hint',t('实例组、容量和运行参数可在课题的「运行设置 → 模型与实例」调整。')));
     schedule(execution,id);
     const preview=el('p','guide-preview');preview.id='studio-behavior';execution.append(preview);
-    const duty=input(parent,'工作职责',docs[method(id)],v=>writeMethod(id,v),{multi:true,placeholder:'描述角色负责的工作、使用的材料和完成标准'});
+    const duty=input(parent,t('工作职责'),docs[method(id)],v=>writeMethod(id,v),{multi:true,placeholder:t('描述角色负责的工作、使用的材料和完成标准')});
     duty.classList.add('guide-duty');duty.rows=6;
-    const actions=el('div','duty-actions'), expand=button('展开工作职责',()=>{
-      const large=duty.classList.toggle('expanded');expand.textContent=large?'收起工作职责':'展开工作职责';
+    const actions=el('div','duty-actions'), expand=button(t('展开工作职责'),()=>{
+      const large=duty.classList.toggle('expanded');expand.textContent=large?t('收起工作职责'):t('展开工作职责');
       expand.setAttribute('aria-expanded',String(large));duty.focus();
     },'guide-action');
-    expand.setAttribute('aria-expanded','false');actions.append(expand,button('套用角色模板',()=>openStarters(id),'guide-action'));parent.append(actions);
+    expand.setAttribute('aria-expanded','false');actions.append(expand,button(t('套用角色模板'),()=>openStarters(id),'guide-action'));parent.append(actions);
     const cards=el('div','guide-access');materialLinks(cards,id,'read');materialLinks(cards,id,'write');materialLinks(cards,id,'propose');parent.append(cards);
     savedPromptPanel(parent,{role:id});
-    const tools=foldout(parent,'参考工具');
+    const tools=foldout(parent,t('参考工具'));
     tools.parentElement.ontoggle=()=>{if(tools.parentElement.open&&!tools.hasChildNodes())roleTools(tools,role);};
-    const assets=foldout(parent,'参考资料');
+    const assets=foldout(parent,t('参考资料'));
     roleAssets(assets,role);
     removeNewRole(parent,id);
   }
   function runtimeDefaultsPanel(parent){
     if(!source.runtime_defaults){
-      parent.append(el('p','studio-hint','此节点仍在使用旧版方案编辑器。请从新版科研工作台首页打开智能体配置库，以保存运行默认值。'));
+      parent.append(el('p','studio-hint',t('此节点仍在使用旧版方案编辑器。请从新版科研工作台首页打开智能体配置库，以保存运行默认值。')));
       return;
     }
     const agent=root(), dep=agent.deployment, defs=()=>dep.defaults||{};
@@ -1019,7 +1025,7 @@ const agentStudio=(()=>{
       else if(dep.defaults){delete dep.defaults[key];if(!Object.keys(dep.defaults).length)delete dep.defaults;}
     };
     const kind=()=>dep.execution_source==='host'?'host':agent.executors?.[defs().executor]?.kind||'';
-    const picker=select(parent,'默认执行端',kind(),[['','自动选择'],...Object.entries(executionPicker.names)],v=>{
+    const picker=select(parent,t('默认执行端'),kind(),[['',t('自动选择')],...Object.entries(executionPicker.names)],v=>{
       const referenced=new Set(roleList().map(id=>doc('characters',id).executor).filter(Boolean));
       const bindings=Object.fromEntries(Object.entries(agent.executors||{}).filter(([id])=>referenced.has(id)));
       delete agent.executors;delete dep.execution_source;write('executor','');
@@ -1036,10 +1042,10 @@ const agentStudio=(()=>{
       if(Object.keys(bindings).length)agent.executors=bindings;
     });
     const reload=executionPicker.models(parent,{scheme:true,backend:()=>({kind:kind()}),
-      modelTitle:'默认模型',effortTitle:'默认思考程度',model:()=>defs().model,effort:()=>defs().reasoning_effort,
+      modelTitle:t('默认模型'),effortTitle:t('默认思考程度'),model:()=>defs().model,effort:()=>defs().reasoning_effort,
       setModel:v=>{write('model',v);changed();},setEffort:v=>{write('reasoning_effort',v);changed();}});
     picker.addEventListener('change',()=>reload());
-    parent.append(el('p','studio-hint','采用方案时使用这些执行端和模型初始值。实例组在课题运行设置中管理。'));
+    parent.append(el('p','studio-hint',t('采用方案时使用这些执行端和模型初始值。实例组在课题运行设置中管理。')));
   }
   function roleTools(parent,role){
     const tools=el('div','studio-tool-list');parent.append(tools);
@@ -1055,14 +1061,14 @@ const agentStudio=(()=>{
   }
   function roleAssets(parent,role){
     const assetList=el('p','studio-hint',(role.reference_assets||[]).join(' · '));parent.append(assetList);
-    const upload=el('input');upload.type='file';field(parent,'附加角色参考资料',upload);
+    const upload=el('input');upload.type='file';field(parent,t('附加角色参考资料'),upload);
     upload.onchange=()=>act(async()=>{
       const file=upload.files[0];if(!file)return;
-      if(file.size>3*1024*1024)throw Error('资料较大，请通过「我的智能体配置 → 导入原生智能体配置 ZIP」携带此文件。');
+      if(file.size>3*1024*1024)throw Error(t('资料较大，请通过「我的智能体配置 → 导入原生智能体配置 ZIP」携带此文件。'));
       const path='assets/resources/'+file.name;
-      if(source.assets.includes(path)||Object.hasOwn(attachments,path))throw Error('资料文件名已存在，请更换文件名。');
+      if(source.assets.includes(path)||Object.hasOwn(attachments,path))throw Error(t('资料文件名已存在，请更换文件名。'));
       const reader=new FileReader();
-      const encoded=await new Promise((resolve,reject)=>{reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=()=>reject(Error('读取资料失败'));reader.readAsDataURL(file);});
+      const encoded=await new Promise((resolve,reject)=>{reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=()=>reject(Error(t('读取资料失败')));reader.readAsDataURL(file);});
       attachments[path]=encoded;(role.reference_assets??=[]).push(path);
       if(!source.tools.includes(source.asset_reader))source.tools.push(source.asset_reader);
       if(Array.isArray(role.tools)&&!role.tools.includes(source.asset_reader))role.tools.push(source.asset_reader);
@@ -1071,9 +1077,9 @@ const agentStudio=(()=>{
   }
   function removeNewRole(parent,id){
     if(!source.documents['characters/'+id+'.yaml']&&!source.documents['characters/'+id+'.yml']){
-      parent.append(button('移除此新增角色',()=>{
+      parent.append(button(t('移除此新增角色'),()=>{
         if(Object.values(root().triggers||{}).some(rule=>Object.hasOwn(rule.roles,id))||
-            root().project?.completion?.writer_roles?.includes(id))throw Error('请先移除该角色的触发名额或完成权限。');
+            root().project?.completion?.writer_roles?.includes(id))throw Error(t('请先移除该角色的触发名额或完成权限。'));
         for(const [k,g] of Object.entries(groups()))if(g.character===id)delete groups()[k];
         for(const m of stateList()){
           const phases=doc('states',m).phase_roles;
@@ -1086,41 +1092,41 @@ const agentStudio=(()=>{
 
   }
   const materialFieldTypes=[
-    ['string','文字'],['integer','整数'],['number','数值'],['boolean','是／否'],['object','对象'],['record_ref','记录引用'],
-    ['array/string','文字列表'],['array/integer','整数列表'],['array/number','数值列表'],
-    ['array/boolean','是／否列表'],['array/object','对象列表'],['array/record_ref','引用列表'],
+    ['string',t('文字')],['integer',t('整数')],['number',t('数值')],['boolean',t('是／否')],['object',t('对象')],['record_ref',t('记录引用')],
+    ['array/string',t('文字列表')],['array/integer',t('整数列表')],['array/number',t('数值列表')],
+    ['array/boolean',t('是／否列表')],['array/object',t('对象列表')],['array/record_ref',t('引用列表')],
   ];
   function fieldPathMatches(path,key){
     return path==='domain.'+key||path.startsWith('domain.'+key+'.');
   }
   function fieldRemovalDependency(material,key){
-    if(doc('states',material).kind==='folder'&&key==='path')return '共享文件夹需要用 path 记录文件路径。';
+    if(doc('states',material).kind==='folder'&&key==='path')return t('共享文件夹需要用 path 记录文件路径。');
     const state=doc('states',material);
-    if(Object.values(state.domain_fields||{}).some(f=>f.requires?.includes(key)))return '其他字段需要同时提交此字段。';
-    if(Object.values(state.status_requirements||{}).some(r=>Object.keys(r.where||{}).some(p=>fieldPathMatches(p,key))))return '某个结果的业务条件使用此字段。';
-    if(roleList().some(id=>{const c=doc('characters',id).task_completion;return c?.material===material&&c.field===key;}))return '角色任务完成条件使用此字段。';
+    if(Object.values(state.domain_fields||{}).some(f=>f.requires?.includes(key)))return t('其他字段需要同时提交此字段。');
+    if(Object.values(state.status_requirements||{}).some(r=>Object.keys(r.where||{}).some(p=>fieldPathMatches(p,key))))return t('某个结果的业务条件使用此字段。');
+    if(roleList().some(id=>{const c=doc('characters',id).task_completion;return c?.material===material&&c.field===key;}))return t('角色任务完成条件使用此字段。');
     for(const id of flowList())for(const step of doc('flows',id).steps){
       const w=step.wait_for;
-      if(w&&root().triggers?.[w.trigger]?.material===material&&[...(w.repeat_on||[]),...(w.finish_on||[])].some(x=>x&&typeof x==='object'&&(Object.hasOwn(x,key)||Object.hasOwn(x,'domain.'+key))))return '等待反馈的步骤使用此字段。';
+      if(w&&root().triggers?.[w.trigger]?.material===material&&[...(w.repeat_on||[]),...(w.finish_on||[])].some(x=>x&&typeof x==='object'&&(Object.hasOwn(x,key)||Object.hasOwn(x,'domain.'+key))))return t('等待反馈的步骤使用此字段。');
     }
     const usesCondition=rule=>rule?.material===material&&Object.keys(rule.where||{}).some(path=>fieldPathMatches(path,key));
     const trigger=Object.entries(root().triggers||{}).find(([,rule])=>usesCondition(rule));
-    if(trigger)return '触发规则「'+trigger[0]+'」使用此字段。请先在「材料触发」中调整该规则。';
+    if(trigger)return t('触发规则「{trigger}」使用此字段。请先在「材料触发」中调整该规则。',{trigger:trigger[0]});
     const completion=root().project?.completion, receipt=completion?.receipt;
-    if(usesCondition(completion))return '项目完成条件使用此字段。请先在「结束条件与限额」中调整。';
+    if(usesCondition(completion))return t('项目完成条件使用此字段。请先在「结束条件与限额」中调整。');
     if(usesCondition(receipt)||(receipt?.material===material&&receipt.result_ref==='domain.'+key))
-      return '结案回执使用此字段。请先调整结案回执的配置。';
+      return t('结案回执使用此字段。请先调整结案回执的配置。');
     const usesReference=where=>(where?.any_of||(where?[where]:[])).some(rule=>
       rule.material===material&&Object.hasOwn(rule,'domain.'+key));
     for(const owner of stateList()){
       const state=doc('states',owner);
       const ref=Object.entries(state.domain_fields).find(([id,field])=>
         (owner!==material||id!==key)&&usesReference(field.reference_where));
-      if(ref)return '「'+nameOf('states',owner)+'」的字段 '+ref[0]+' 使用此字段作为引用条件。请先调整该引用条件。';
+      if(ref)return t('「{material}」的字段 {field} 使用此字段作为引用条件。请先调整该引用条件。',{material:nameOf('states',owner),field:ref[0]});
       for(const [status,rule] of Object.entries(state.status_requirements||{})){
         const where=rule.evidence_where;
         if(usesReference(where)||(where?.material===material&&rule.evidence_subject===key))
-          return '「'+nameOf('states',owner)+'」的「'+status+'」状态规则使用此字段。请先调整该状态规则。';
+          return t('「{material}」的「{status}」状态规则使用此字段。请先调整该状态规则。',{material:nameOf('states',owner),status});
       }
     }
   }
@@ -1134,8 +1140,8 @@ const agentStudio=(()=>{
       ...Object.values(groups()).map(group=>group.permissions),
       ...flowList().flatMap(id=>doc('flows',id).steps.map(step=>step.permissions)),
     ].flatMap(permissions=>fieldGrants(permissions,material,key));
-    const permissionNote=roles.length||otherPermissions.length?' 此字段也会从相应权限的字段清单中移除。':'';
-    if(!window.confirm('从当前草稿移除字段「'+key+'」？保存配置后生效。'+permissionNote))return false;
+    const permissionNote=roles.length||otherPermissions.length?t(' 此字段也会从相应权限的字段清单中移除。'):'';
+    if(!window.confirm(t('从当前草稿移除字段「{field}」？保存配置后生效。{notice}',{field:key,notice:permissionNote})))return false;
     for(const grant of [...otherPermissions,...roles.flatMap(id=>fieldGrants(editLimits(id),material,key))]){
       grant.fields=grant.fields.filter(path=>!fieldPathMatches(path,key));
     }
@@ -1149,15 +1155,15 @@ const agentStudio=(()=>{
   }
   function materialFields(parent,material,state){
     const section=el('section','material-fields'), header=el('header','material-fields-heading');
-    const title=el('h3','','字段'),count=el('small','material-field-count');
+    const title=el('h3','',t('字段')),count=el('small','material-field-count');
     const list=el('ol','material-field-list'), feedback=el('p','material-field-feedback');
     const composer=el('div','material-field-composer');
-    const name=el('input');name.placeholder='例如：实验温度';name.setAttribute('aria-label','新字段名称');
+    const name=el('input');name.placeholder=t('例如：实验温度');name.setAttribute('aria-label',t('新字段名称'));
     let active=null;
     section.setAttribute('aria-labelledby','material-fields-title');title.id='material-fields-title';
     composer.hidden=true;composer.id='material-field-composer';
     feedback.setAttribute('role','status');
-    const add=button('添加字段',()=>{
+    const add=button(t('添加字段'),()=>{
       composer.hidden=!composer.hidden;
       add.setAttribute('aria-expanded',String(!composer.hidden));
       if(!composer.hidden)name.focus();
@@ -1166,78 +1172,78 @@ const agentStudio=(()=>{
     const composerFeedback=el('p','material-field-feedback');composerFeedback.setAttribute('role','status');
     function addField(){
       const label=name.value.trim(),fields=state.domain_fields;
-      if(!label){composerFeedback.textContent='请输入字段名称。';name.focus();return;}
-      if(!validSchemeName(label)||label.includes('.')){composerFeedback.textContent='字段名请用文字、数字、下划线或短横线。';name.focus();return;}
+      if(!label){composerFeedback.textContent=t('请输入字段名称。');name.focus();return;}
+      if(!validSchemeName(label)||label.includes('.')){composerFeedback.textContent=t('字段名请用文字、数字、下划线或短横线。');name.focus();return;}
       const key=label;
       if(Object.hasOwn(fields,key)){
-        composerFeedback.textContent='已有同名字段。';name.focus();return;
+        composerFeedback.textContent=t('已有同名字段。');name.focus();return;
       }
       fields[key]={type:'string',description:label};
       name.value='';composerFeedback.textContent='';composer.hidden=true;add.setAttribute('aria-expanded','false');
       active=key;changed();paint(key,'description');
-      feedback.textContent='已添加字段 '+key+'。';
+      feedback.textContent=t('已添加字段 {field}。',{field:key});
     }
     name.addEventListener('keydown',event=>{
       if(event.key==='Enter'&&!event.isComposing){event.preventDefault();addField();}
     });
     const composerActions=el('div','material-field-actions');
-    composerActions.append(button('添加',addField,'primary'),button('取消',()=>{
+    composerActions.append(button(t('添加'),addField,'primary'),button(t('取消'),()=>{
       composer.hidden=true;name.value='';composerFeedback.textContent='';add.setAttribute('aria-expanded','false');add.focus();
     }));
-    field(composer,'字段名称',name);
+    field(composer,t('字段名称'),name);
     composer.append(composerActions,composerFeedback);
     header.append(title,count,add);
     section.append(header,composer,list,feedback);parent.append(section);
     function paint(focusKey,focusAction){
       const fields=state.domain_fields, entries=Object.entries(fields);
-      count.textContent=entries.length+' 个';
+      count.textContent=t('{count} 个',{count:entries.length});
       list.replaceChildren();
-      if(!entries.length)list.append(el('li','material-field-empty','还没有字段'));
+      if(!entries.length)list.append(el('li','material-field-empty',t('还没有字段')));
       let focusTarget;
       for(const [index,[key,f]] of entries.entries()){
         const row=el('li','material-field'), line=el('div','material-field-row');
         const copy=el('div','material-field-copy'),description=el('p','material-field-description',f.description);
         const type=f.type==='array'?'array/'+f.items:f.type;
         const kind=el('span','material-field-type',materialFieldTypes.find(([value])=>value===type)?.[1]||type);
-        const required=el('span',f.required?'material-field-required':'material-field-optional',f.required?'必填':'选填');
+        const required=el('span',f.required?'material-field-required':'material-field-optional',f.required?t('必填'):t('选填'));
         const actions=el('div','material-field-actions');
         const move=(label,symbol,delta)=>{
           const control=button(symbol,()=>{
             [entries[index],entries[index+delta]]=[entries[index+delta],entries[index]];
             state.domain_fields=Object.fromEntries(entries);changed();paint(key,label);
-            feedback.textContent='已将 '+key+' 移到第 '+(index+delta+1)+' 位。';
+            feedback.textContent=t('已将 {field} 移到第 {position} 位。',{field:key,position:index+delta+1});
           });
           control.title=label;control.setAttribute('aria-label',label+' '+key);
           control.disabled=index+delta<0||index+delta>=entries.length;
           if(key===focusKey&&focusAction===label&&!control.disabled)focusTarget=control;
           return control;
         };
-        const edit=button(active===key?'收起':'编辑',()=>{
+        const edit=button(active===key?t('收起'):t('编辑'),()=>{
           active=active===key?null:key;paint(key,active?'description':'edit');
         });
-        edit.setAttribute('aria-label',(active===key?'收起':'编辑')+' '+key);
+        edit.setAttribute('aria-label',active===key?t('收起 {field}',{field:key}):t('编辑 {field}',{field:key}));
         edit.setAttribute('aria-expanded',String(active===key));
         if(key===focusKey&&focusAction!=='description'&&focusAction!=='type'&&!focusTarget)focusTarget=edit;
         const problem=el('p','material-field-error');problem.setAttribute('role','status');
-        const remove=button('移除',()=>{
+        const remove=button(t('移除'),()=>{
           const reason=fieldRemovalDependency(material,key);
           if(reason){problem.textContent=reason;return;}
           if(!removeMaterialField(material,state,key))return;
           if(active===key)active=null;
           const remaining=Object.keys(state.domain_fields);
           paint(remaining[index]||remaining[index-1],'edit');
-          feedback.textContent='已移除字段 '+key+'。';
+          feedback.textContent=t('已移除字段 {field}。',{field:key});
         },'quiet material-field-remove');
-        remove.setAttribute('aria-label','移除 '+key);
+        remove.setAttribute('aria-label',t('移除 {field}',{field:key}));
         copy.append(el('code','material-field-key',key),description);
-        actions.append(move('上移','↑',-1),move('下移','↓',1),edit,remove);
+        actions.append(move(t('上移'),'↑',-1),move(t('下移'),'↓',1),edit,remove);
         line.append(copy,kind,required,actions);row.append(line,problem);list.append(row);
         if(active!==key)continue;
         const editor=el('div','material-field-editor');
-        const desc=input(editor,'字段说明',f.description,v=>{set(f,'description',v);description.textContent=v;},{multi:true});
+        const desc=input(editor,t('字段说明'),f.description,v=>{set(f,'description',v);description.textContent=v;},{multi:true});
         desc.rows=2;
         const options=pair(editor);options.classList.add('material-field-options');
-        const typeSelect=select(options,'字段类型',type,materialFieldTypes,v=>{
+        const typeSelect=select(options,t('字段类型'),type,materialFieldTypes,v=>{
           const [t,items]=v.split('/');f.type=t;if(items)f.items=items;else delete f.items;
           if(t!=='array'){delete f.uniqueItems;delete f.minItems;delete f.maxItems;}
           if(t!=='record_ref'&&items!=='record_ref'){delete f.reference_where;delete f.same_topic;if(state.graph_links)delete state.graph_links[key];}
@@ -1246,18 +1252,18 @@ const agentStudio=(()=>{
         const fixedPath=state.kind==='folder'&&key==='path';
         typeSelect.disabled=fixedPath;
         if(state.kind!=='project_goal'){
-          const box=tick('必填',!!f.required,v=>{if(v)f.required=true;else delete f.required;required.textContent=v?'必填':'选填';required.className=v?'material-field-required':'material-field-optional';});
+          const box=tick(t('必填'),!!f.required,v=>{if(v)f.required=true;else delete f.required;required.textContent=v?t('必填'):t('选填');required.className=v?'material-field-required':'material-field-optional';});
           box.disabled=fixedPath;
-          const label=el('label','material-field-checkbox');label.append(box,document.createTextNode('必填'));options.append(label);
+          const label=el('label','material-field-checkbox');label.append(box,document.createTextNode(t('必填')));options.append(label);
         }
         if(f.type==='record_ref'||f.items==='record_ref'){
           if(f.reference_where?.any_of){
-            editor.append(el('p','studio-hint','引用条件 · '+f.reference_where.any_of.map(b=>Object.entries(b).map(([k,v])=>k==='material'?nameOf('states',v):k+'='+v).join('，')).join(' 或 ')));
-          }else select(options,'引用材料',f.reference_where?.material,[['','任意可读材料'],...stateList().map(m=>[m,nameOf('states',m)])],v=>{
+            editor.append(el('p','studio-hint',t('引用条件 · {condition}',{condition:f.reference_where.any_of.map(b=>Object.entries(b).map(([k,v])=>k==='material'?nameOf('states',v):k+'='+v).join('，')).join(' 或 ')})));
+          }else select(options,t('引用材料'),f.reference_where?.material,[['',t('任意可读材料')],...stateList().map(m=>[m,nameOf('states',m)])],v=>{
             set((f.reference_where??={}), 'material',v);if(!Object.keys(f.reference_where).length)delete f.reference_where;
           });
-          if(state.kind==='graph')select(options,'图中关系方向',state.graph_links?.[key],
-            [['','普通引用'],['incoming','来自所引节点'],['outgoing','指向所引节点']],v=>set((state.graph_links??={}),key,v));
+          if(state.kind==='graph')select(options,t('图中关系方向'),state.graph_links?.[key],
+            [['',t('普通引用')],['incoming',t('来自所引节点')],['outgoing',t('指向所引节点')]],v=>set((state.graph_links??={}),key,v));
         }
         row.append(editor);
         if(key===focusKey&&focusAction==='description')focusTarget=desc;
@@ -1269,28 +1275,28 @@ const agentStudio=(()=>{
   }
   function materialPanel(parent){
     const m=selectedState, s=doc('states',m), grid=pair(parent);
-    if(s.kind!=='project_goal')select(grid,'材料类型',s.kind,Object.entries(kinds).filter(([k])=>k===s.kind||(!fileKind(s.kind)&&!['document','folder','other','project_goal'].includes(k))),v=>{
-      if(v!=='graph'&&Object.keys(s.graph_links||{}).length){redraw();notice('请先在字段设置中解除图关系方向。',true);return;}
+    if(s.kind!=='project_goal')select(grid,t('材料类型'),s.kind,Object.entries(kinds).filter(([k])=>k===s.kind||(!fileKind(s.kind)&&!['document','folder','other','project_goal'].includes(k))),v=>{
+      if(v!=='graph'&&Object.keys(s.graph_links||{}).length){redraw();notice(t('请先在字段设置中解除图关系方向。'),true);return;}
       s.kind=v;redraw();
     });
-    field(grid,'在课题网页展示',tick('在课题网页展示',s.show_in_web!==false,on=>set(s,'show_in_web',on?'':false)));
+    field(grid,t('在课题网页展示'),tick(t('在课题网页展示'),s.show_in_web!==false,on=>set(s,'show_in_web',on?'':false)));
     if(s.kind==='other'){
-      select(grid,'存放位置',s.folder?'folder:'+s.folder:s.scope||'shared',fileLocations(),value=>{
+      select(grid,t('存放位置'),s.folder?'folder:'+s.folder:s.scope||'shared',fileLocations(),value=>{
         const next={};chooseFileLocation(next,value);
         if(next.scope==='node_private'&&(root().project?.completion?.material===m||
             Object.values(root().triggers||{}).some(rule=>rule.material===m))){
-          redraw();notice('请先调整使用此材料的触发规则或完成条件。',true);return;
+          redraw();notice(t('请先调整使用此材料的触发规则或完成条件。'),true);return;
         }
         chooseFileLocation(s,value);redraw();
       });
-      parent.append(el('p','studio-hint','可存放任意格式的文件。采用配置后，在课题的「文件材料」中上传或打开目录。'));
+      parent.append(el('p','studio-hint',t('可存放任意格式的文件。采用配置后，在课题的「文件材料」中上传或打开目录。')));
     }else if(s.kind==='folder'){
-      parent.append(el('p','studio-hint',s.scope==='node_private'?'本机文件夹 · 文件仅在当前节点保存。':'共享文件夹 · 获权节点可以同步其中的文件。'));
+      parent.append(el('p','studio-hint',s.scope==='node_private'?t('本机文件夹 · 文件仅在当前节点保存。'):t('共享文件夹 · 获权节点可以同步其中的文件。')));
       if(Object.keys(s.domain_fields).some(key=>key!=='path'))materialFields(parent,m,s);
     }else materialFields(parent,m,s);
-    const relations=el('section','guide-relations');relations.append(el('h3','','角色权限'));
+    const relations=el('section','guide-relations');relations.append(el('h3','',t('角色权限')));
     const table=el('table','studio-checks'), head=table.createTHead().insertRow();
-    for(const label of ['角色','读取','写入','提案',...(s.kind==='message_board'?['板内权限']:[])])head.append(el('th','',label));
+    for(const label of [t('角色'),t('读取'),t('写入'),t('提案'),...(s.kind==='message_board'?[t('板内权限')]:[])])head.append(el('th','',label));
     const targets=Object.values(root().triggers||{}).filter(rule=>rule.material===m)
       .flatMap(rule=>Object.keys(rule.roles)).filter((r,i,all)=>all.indexOf(r)===i);
     const settingsHost=el('div');
@@ -1312,34 +1318,34 @@ const agentStudio=(()=>{
         }));
       }
       if(s.kind==='message_board'){
-        boardSettings=button('设置',()=>permissionDialog(r,m,'write'));
-        boardSettings.setAttribute('aria-label',nameOf('characters',r)+'的板内权限');
+        boardSettings=button(t('设置'),()=>permissionDialog(r,m,'write'));
+        boardSettings.setAttribute('aria-label',t('{role}的板内权限',{role:nameOf('characters',r)}));
         boardSettings.hidden=!rights[r]?.[m]?.write;row.insertCell().append(boardSettings);
       }
     }
     if(s.kind==='project_goal')parent.append(settingsHost);
     relations.append(table);parent.append(relations);
-    if(targets.length)relations.append(el('p','studio-hint','由此材料触发：'+targets.map(r=>nameOf('characters',r)).join('、')));
+    if(targets.length)relations.append(el('p','studio-hint',t('由此材料触发：{roles}',{roles:targets.map(r=>nameOf('characters',r)).join(listSeparator)})));
     if(s.kind!=='project_goal')parent.append(settingsHost);
     refreshSettings();
   }
   function materialSettings(parent,m,s,targets){
     if(fileKind(s.kind)&&(source.documents['states/'+m+'.yaml']||source.documents['states/'+m+'.yml']))return;
-    const settings=foldout(parent,s.kind==='project_goal'?'目标阶段与运行角色':fileKind(s.kind)?'材料管理':s.proposal?'可见范围与提案状态规则':'可见范围与状态'), settingsGrid=pair(settings);
+    const settings=foldout(parent,s.kind==='project_goal'?t('目标阶段与运行角色'):fileKind(s.kind)?t('材料管理'):s.proposal?t('可见范围与提案状态规则'):t('可见范围与状态')), settingsGrid=pair(settings);
     if(s.kind==='project_goal')settings.closest('details').open=true;
     if(!fileKind(s.kind)&&s.kind!=='project_goal'){
       const label=el('label','studio-inline');
-      label.append(tick('向提交者显示可填写字段',Boolean(s.disclose_submission_schema),on=>set(s,'disclose_submission_schema',on?true:'')),
-        document.createTextNode('向提交者显示可填写字段'));
-      label.title='只显示获准填写的字段与要求。读取记录仍由角色权限控制。';
+      label.append(tick(t('向提交者显示可填写字段'),Boolean(s.disclose_submission_schema),on=>set(s,'disclose_submission_schema',on?true:'')),
+        document.createTextNode(t('向提交者显示可填写字段')));
+      label.title=t('只显示获准填写的字段与要求。读取记录仍由角色权限控制。');
       settings.append(label);
     }
     if(!source.documents['states/'+selectedState+'.yaml']&&!source.documents['states/'+selectedState+'.yml']){
-      settings.append(button(s.kind==='project_goal'?'恢复系统默认目标':'移除此新增材料',()=>{
+      settings.append(button(s.kind==='project_goal'?t('恢复系统默认目标'):t('移除此新增材料'),()=>{
         const completion=root().project?.completion;
         if(Object.values(root().triggers||{}).some(rule=>rule.material===selectedState)||
-            completion?.material===selectedState||completion?.goal===selectedState)throw Error('请先移除该材料的触发或完成条件。');
-        if(stateList().some(id=>doc('states',id).folder===selectedState))throw Error('请先将此文件夹中的其他材料移到新位置。');
+            completion?.material===selectedState||completion?.goal===selectedState)throw Error(t('请先移除该材料的触发或完成条件。'));
+        if(stateList().some(id=>doc('states',id).folder===selectedState))throw Error(t('请先将此文件夹中的其他材料移到新位置。'));
         for(const r of roleList()){
           const role=doc('characters',r),limits=limitsFor(r);
           if(typeof role.permission_limits!=='string'){
@@ -1352,13 +1358,13 @@ const agentStudio=(()=>{
       }));
     }
     if(fileKind(s.kind))return;
-    if(s.kind!=='project_goal')select(settingsGrid,'可见范围',s.scope||'shared',[['shared','项目共享'],['node_private','节点私有'],['instance_private','实例私有']],v=>{
-      if(v!=='shared'&&targets.length){redraw();notice('请先移除此材料上的触发规则。',true);return;}
+    if(s.kind!=='project_goal')select(settingsGrid,t('可见范围'),s.scope||'shared',[['shared',t('项目共享')],['node_private',t('节点私有')],['instance_private',t('实例私有')]],v=>{
+      if(v!=='shared'&&targets.length){redraw();notice(t('请先移除此材料上的触发规则。'),true);return;}
       set(s,'scope',v);
     });
     const statePath=paths('states').find(p=>idOf(p)===selectedState);
     const original=source.documents[statePath];
-    const statusInput=input(settingsGrid,s.kind==='project_goal'?'阶段名称':'状态值',s.status_values?.join(', '),v=>{
+    const statusInput=input(settingsGrid,s.kind==='project_goal'?t('阶段名称'):t('状态值'),s.status_values?.join(', '),v=>{
       const old=s.status_values||[];
       const chain=list=>list.slice(1).map((to,i)=>({from:[list[i]],to}));
       const values=v.split(/[,，]/).map(x=>x.trim()).filter(Boolean);
@@ -1372,16 +1378,16 @@ const agentStudio=(()=>{
         s.phase_roles=Object.fromEntries(values.filter(v=>v!=='complete').map(v=>[v,s.phase_roles?.[v]||[]]));
       }
       if(values.length)s.status_values=values;else delete s.status_values;
-    },{placeholder:s.kind==='project_goal'?'例如 准备，执行，complete':'可选，例如 待处理，已完成'});
+    },{placeholder:s.kind==='project_goal'?t('例如 准备，执行，complete'):t('可选，例如 待处理，已完成')});
     const lifecycle=el('div');settings.append(lifecycle);
     function stateOrder(){
       lifecycle.replaceChildren();const values=s.status_values||[];if(!values.length)return;
       if(s.kind==='project_goal'){
         for(const phase of values){
           if(phase==='complete'){
-            lifecycle.append(el('p','goal-terminal','complete · 停止全部智能体'));continue;
+            lifecycle.append(el('p','goal-terminal',t('complete · 停止全部智能体')));continue;
           }
-          const row=el('fieldset','goal-roles');row.append(el('legend','',phase+' · 运行角色'));
+          const row=el('fieldset','goal-roles');row.append(el('legend','',t('{phase} · 运行角色',{phase})));
           for(const id of roleList()){
             const label=el('label','studio-inline');
             label.append(tick(phase+' · '+nameOf('characters',id),s.phase_roles[phase]?.includes(id),on=>{
@@ -1393,18 +1399,18 @@ const agentStudio=(()=>{
         }
       }
       const opts=values.map(v=>[v,v]);
-      select(lifecycle,s.kind==='project_goal'?'初始阶段':'新增记录的初始状态',s.initial_status,s.kind==='project_goal'?opts.filter(([v])=>v!=='complete'):[['','无'],...opts],v=>set(s,'initial_status',v));
+      select(lifecycle,s.kind==='project_goal'?t('初始阶段'):t('新增记录的初始状态'),s.initial_status,s.kind==='project_goal'?opts.filter(([v])=>v!=='complete'):[['',t('无')],...opts],v=>set(s,'initial_status',v));
       if(!hasStatusWorkflow(s))return;
       const transitions=s.status_transitions||[];
       for(const [i,t] of transitions.entries()){
         const row=el('div','studio-subhead');row.append(el('span','',t.from.join(' / ')+' → '+t.to),
-          button('移除转换',()=>{transitions.splice(i,1);stateOrder();changed();}));lifecycle.append(row);
+          button(t('移除转换'),()=>{transitions.splice(i,1);stateOrder();changed();}));lifecycle.append(row);
       }
       if(values.length>1){
         const row=pair(lifecycle);let from=values[0],to=values[1];
-        select(row,'从状态',from,s.kind==='project_goal'?opts.filter(([v])=>v!=='complete'):opts,v=>{from=v;});
-        select(row,'转到状态',to,opts,v=>{to=v;});
-        lifecycle.append(button('添加允许的转换',()=>{
+        select(row,t('从状态'),from,s.kind==='project_goal'?opts.filter(([v])=>v!=='complete'):opts,v=>{from=v;});
+        select(row,t('转到状态'),to,opts,v=>{to=v;});
+        lifecycle.append(button(t('添加允许的转换'),()=>{
           if(from===to||transitions.some(t=>t.to===to&&t.from.includes(from)))return;
           (s.status_transitions??=[]).push({from:[from],to});stateOrder();changed();
         }));
@@ -1413,12 +1419,12 @@ const agentStudio=(()=>{
     statusInput.addEventListener('input',stateOrder);stateOrder();
   }
   function goalDuration(parent,owner){
-    input(parent,'Goal 时长（秒）',owner.goal_duration_seconds,v=>set(owner,'goal_duration_seconds',v),
-      {type:'number',min:1,placeholder:'不限'});
+    input(parent,t('Goal 时长（秒）'),owner.goal_duration_seconds,v=>set(owner,'goal_duration_seconds',v),
+      {type:'number',min:1,placeholder:t('不限')});
   }
   function executionMode(parent,owner,label){
     const e=owner.execution||{}, local=e.mode||(e.flow?'flow':'single_round');
-    const options=[['single_round','单轮循环'],['goal','Goal · 目标模式'],['flow','Flow · 多步流程']];
+    const options=[['single_round',t('单轮循环')],['goal',t('Goal · 目标模式')],['flow',t('Flow · 多步流程')]];
     select(parent,label,local,options,mode=>{
       const chosen=owner.execution??={};
       chosen.mode=mode;
@@ -1428,25 +1434,25 @@ const agentStudio=(()=>{
     });
     if(local==='goal')goalDuration(parent,e);
     if(local!=='flow'){
-      const choices=[['new','每轮新建'],['resume','续接上轮']];
-      select(parent,'每轮会话',e.session?.action||'new',choices,v=>{
+      const choices=[['new',t('每轮新建')],['resume',t('续接上轮')]];
+      select(parent,t('每轮会话'),e.session?.action||'new',choices,v=>{
         (owner.execution??={}).session={action:v};
       });
     }
     if(local==='flow'){
-      const picker=select(parent,'选择 Flow',e.flow||'',[['','请选择已创建的 Flow'],...flowList().map(k=>[k,nameOf('flows',k)])],v=>{
+      const picker=select(parent,t('选择 Flow'),e.flow||'',[['',t('请选择已创建的 Flow')],...flowList().map(k=>[k,nameOf('flows',k)])],v=>{
         set(owner.execution,'flow',v);redraw();
       });
-      parent.append(button('创建 Flow',()=>{flowReturn={owner,role:selectedRole};createFlow();}));
-      parent.append(button('从公共库复制 Flow',()=>openFlowLibrary({owner,role:selectedRole})));
-      if(e.flow)parent.append(button('编辑已选 Flow',()=>{flowReturn={owner,role:selectedRole};selectedFlow=e.flow;setTab('flows');}));
+      parent.append(button(t('创建 Flow'),()=>{flowReturn={owner,role:selectedRole};createFlow();}));
+      parent.append(button(t('从公共库复制 Flow'),()=>openFlowLibrary({owner,role:selectedRole})));
+      if(e.flow)parent.append(button(t('编辑已选 Flow'),()=>{flowReturn={owner,role:selectedRole};selectedFlow=e.flow;setTab('flows');}));
     }
   }
   function createFlow(){
     selectedFlow=gen('流程',flowList());activeFlowStep=null;
     docs['flows/'+selectedFlow+'.yaml']={steps:[{id:'步骤_1'}]};
     changed();setTab('flows');
-    const name=$('studio-flow-page').querySelector('[aria-label="流程名称"]');name.focus();name.select();
+    const name=labeledControl($('studio-flow-page'),'流程名称');name.focus();name.select();
   }
   function discardUnusedDraftPrompt(path){
     if(!path||Object.hasOwn(source.documents,path)||roleList().some(r=>method(r)===path)||
@@ -1487,7 +1493,7 @@ const agentStudio=(()=>{
     const invalid=draftNameIssue();if(invalid)return showSaveIssue(invalid.issue,invalid.message);
     const renames=renameRequests();
     const saved=await api(apiRoot+'/flows',{...flowDraft(),preserve_labels:true,renames,flow:renames.flows[id]||id});
-    if(source===version)$('studio-feedback').textContent='「'+saved.name+'」已存入公共 Flow 库。';
+    if(source===version)$('studio-feedback').textContent=t('「{name}」已存入公共 Flow 库。',{name:saved.name});
   }
   async function openFlowLibrary(binding=null){
     const dialog=$('flow-library-dialog'), picker=$('flow-library-select'), preview=$('flow-library-preview');
@@ -1495,34 +1501,34 @@ const agentStudio=(()=>{
     const generation=uid();dialog.dataset.request=generation;
     const current=()=>dialog.open&&dialog.dataset.request===generation;
     picker.replaceChildren();preview.replaceChildren();copyButton.disabled=true;
-    feedback.textContent='正在读取公共库…';dialog.showModal();
+    feedback.textContent=t('正在读取公共库…');dialog.showModal();
     try{
       const {items}=await api(apiRoot+'/flows');
       if(!current())return;
-      for(const item of items)picker.add(new Option(item.name+' · '+item.steps.length+' 步 · '+item.key.slice(0,6),item.key));
+      for(const item of items)picker.add(new Option(t('{name} · {count} 步 · {id}',{name:item.name,count:item.steps.length,id:item.key.slice(0,6)}),item.key));
       function show(){
         const item=items.find(f=>f.key===picker.value),mapping=new Map(),ruleMap=new Map();
         preview.replaceChildren();copyButton.disabled=!item;
-        if(!item){feedback.textContent='公共库中还没有流程。在流程编辑器中选择「存入公共 Flow 库」即可添加。';return;}
+        if(!item){feedback.textContent=t('公共库中还没有流程。在流程编辑器中选择「存入公共 Flow 库」即可添加。');return;}
         feedback.textContent='';preview.append(el('p','',item.steps.join(' → ')));
         for(const name of item.materials){
-          const target=el('select');target.add(new Option('选择当前配置中的材料',''));
+          const target=el('select');target.add(new Option(t('选择当前配置中的材料'),''));
           for(const id of stateList())target.add(new Option(nameOf('states',id),id));
           target.value=stateList().includes(name)?name:'';
-          field(preview,'流程材料 '+name,target);mapping.set(name,target);
+          field(preview,t('流程材料 {material}',{material:name}),target);mapping.set(name,target);
         }
         for(const [name,material] of Object.entries(item.triggers||{})){
           const target=el('select'),materialChoice=mapping.get(material);
           const refresh=()=>{
             const rules=Object.entries(root().triggers||{}).filter(([,r])=>r.material===materialChoice.value);
-            target.replaceChildren(new Option('选择该材料的触发规则',''),...rules.map(([id])=>new Option(id,id)));
+            target.replaceChildren(new Option(t('选择该材料的触发规则'),''),...rules.map(([id])=>new Option(id,id)));
             if(rules.some(([id])=>id===name))target.value=name;
           };
           materialChoice.addEventListener('change',refresh);refresh();
-          field(preview,'反馈规则 '+name,target);ruleMap.set(name,target);
+          field(preview,t('反馈规则 {rule}',{rule:name}),target);ruleMap.set(name,target);
         }
         copyButton.onclick=async()=>{
-          copyButton.disabled=true;picker.disabled=true;feedback.textContent='正在校验流程与目标配置…';
+          copyButton.disabled=true;picker.disabled=true;feedback.textContent=t('正在校验流程与目标配置…');
           try{
             const materials=Object.fromEntries([...mapping].map(([k,v])=>[k,v.value]));
             const triggers=Object.fromEntries([...ruleMap].map(([k,v])=>[k,v.value]));
@@ -1533,45 +1539,42 @@ const agentStudio=(()=>{
             if(binding){binding.owner.execution.flow=selectedFlow;flowReturn=binding;}
             dialog.close();setTab('flows');changed();
             const renamed=Object.entries(materials).filter(([from,to])=>from!==to);
-            $('studio-feedback').textContent='「'+item.name+'」已复制到当前草稿。'+
-              (renamed.length?'请核对步骤提示词中的材料名称：'+renamed.map(([from,to])=>from+' → '+to).join('、'):'');
+            $('studio-feedback').textContent=t('「{name}」已复制到当前草稿。{notice}',{name:item.name,notice:renamed.length?t('请核对步骤提示词中的材料名称：{materials}',{materials:renamed.map(([from,to])=>from+' → '+to).join(listSeparator)}):''});
           }catch(e){if(current())feedback.textContent=[e.message,e.details?.path].filter(Boolean).join(' · ');}
           finally{if(dialog.dataset.request===generation){copyButton.disabled=false;picker.disabled=false;}}
         };
       }
       picker.disabled=false;picker.onchange=show;show();
-    }catch(e){if(current())feedback.textContent=e.message;}
+    }catch(e){if(current())feedback.textContent=t(e.message);}
   }
   $('flow-library-close').onclick=()=>$('flow-library-dialog').close();
   const waitPolicies=[
-    ['all','等全部工作结束'],
-    ['roles','只等指定角色'],
-    ['first','采用最先确认的有效结论'],
-    ['majority','同一结论过半才继续'],
+    ['all',t('等全部工作结束')],
+    ['roles',t('只等指定角色')],
+    ['first',t('采用最先确认的有效结论')],
+    ['majority',t('同一结论过半才继续')],
   ];
   const waitPolicy=wait=>Array.isArray(wait.join)?'roles':wait.join||'all';
-  const waitRoleNames=ids=>ids.map(id=>nameOf('characters',id)).join('、');
+  const waitRoleNames=ids=>ids.map(id=>nameOf('characters',id)).join(listSeparator);
   const waitVoters=(wait,rule)=>Array.isArray(wait.join)?wait.join:Object.keys(rule.roles);
   const waitsForEveryRole=(wait,roles)=>Array.isArray(wait.join)&&roles&&
     equalConditions([...wait.join].sort(),Object.keys(roles).sort());
-  const waitJoinLabel=(wait,rule)=>waitsForEveryRole(wait,rule?.roles)?'等全部承办结果':
+  const waitJoinLabel=(wait,rule)=>waitsForEveryRole(wait,rule?.roles)?t('等全部承办结果'):
     waitPolicies.find(([value])=>value===waitPolicy(wait))?.[1]||waitPolicies[0][1];
   function describeWait(wait,rule){
     const count=Object.values(rule.roles).reduce((total,n)=>total+n,0);
     switch(waitPolicy(wait)){
       case 'roles':{
         const roles=wait.join;
-        if(!roles.length)return '请选择必须答复的角色。';
-        return '等待 '+roles.map(id=>nameOf('characters',id)+(rule.roles[id]>1?' × '+rule.roles[id]:'')).join('、')+
-          '。收齐这些名额的有效结论后，本步继续。有结果要求返工时先处理返工。'+
-          (roles.length<Object.keys(rule.roles).length?' 其他承办者照常办理。':'');
+        if(!roles.length)return t('请选择必须答复的角色。');
+        return t('等待 {roles}。收齐这些名额的有效结论后，本步继续。有结果要求返工时先处理返工。{notice}',{roles:roles.map(id=>nameOf('characters',id)+(rule.roles[id]>1?' × '+rule.roles[id]:'')).join(listSeparator),notice:roles.length<Object.keys(rule.roles).length?t(' 其他承办者照常办理。'):''});
       }
       case 'first':
-        return '从 '+count+' 份分配中采用最先确认的一份有效结论。';
+        return t('从 {count} 份分配中采用最先确认的一份有效结论。',{count});
       case 'majority':
-        return '同一项已配置的有效结论达到 '+(Math.floor(count/2)+1)+' 票时继续，共 '+count+' 个名额。不同结论分别计票。';
+        return t('同一项已配置的有效结论达到 {required} 票时继续，共 {count} 个名额。不同结论分别计票。',{required:Math.floor(count/2)+1,count});
       default:
-        return '上一步提交生成的这批工作全部结束，再按下方配置的结论决定如何继续。';
+        return t('上一步提交生成的这批工作全部结束，再按下方配置的结论决定如何继续。');
     }
   }
   function hasOutcomeGrant(id,material,outcomes){
@@ -1599,12 +1602,12 @@ const agentStudio=(()=>{
     if(!outcomes.length||!waitVoters(wait,rule).length)return;
     const voters=waitVoters(wait,rule).filter(id=>roleList().includes(id));
     const blocked=voters.filter(id=>rights[id]?.[rule.material]?.write&&!hasOutcomeGrant(id,rule.material,outcomes));
-    if(blocked.length)host.append(el('p','studio-hint','核对 '+waitRoleNames(blocked)+' 的材料写入权限，使其可提交配置中的结论。'));
+    if(blocked.length)host.append(el('p','studio-hint',t('核对 {roles} 的材料写入权限，使其可提交配置中的结论。',{roles:waitRoleNames(blocked)})));
     const missing=voters.filter(id=>!blocked.includes(id)&&
       (!rights[id]?.[rule.material]?.write||!hasReplyTool(doc('characters',id))));
     if(!missing.length)return;
-    host.append(el('p','studio-hint',waitRoleNames(missing)+' 需要提交正式结论的权限。'));
-    host.append(button('授予本任务的结论权限',()=>{
+    host.append(el('p','studio-hint',t('{roles} 需要提交正式结论的权限。',{roles:waitRoleNames(missing)})));
+    host.append(button(t('授予本任务的结论权限'),()=>{
       for(const id of missing){
         if(!rights[id]?.[rule.material]?.write){
           const grant={records:'bound_record',actions:['set_status'],statuses:outcomes};
@@ -1615,7 +1618,7 @@ const agentStudio=(()=>{
         if(!hasReplyTool(role))role.tools.push('task.reply');
       }
       changed();waitPermissionControls(host,wait,rule);
-      const confirmation=el('p','studio-hint','已在草稿授予当前任务的结论权限。');
+      const confirmation=el('p','studio-hint',t('已在草稿授予当前任务的结论权限。'));
       confirmation.setAttribute('role','status');confirmation.tabIndex=-1;
       host.append(confirmation);confirmation.focus({preventScroll:true});
     }));
@@ -1623,15 +1626,15 @@ const agentStudio=(()=>{
   function waitPanel(execution,run,step,triggerChoices){
     const wait=step.wait_for;
     const groupLabel=rule=>Object.entries(rule.roles).map(([id,count])=>
-      nameOf('characters',id)+(count>1?' × '+count:'')).join('、');
+      nameOf('characters',id)+(count>1?' × '+count:'')).join(listSeparator);
     const available=triggerChoices.map(([key,rule])=>[key,
       taskHandoffCondition(rule,nameOf('states',rule.material))+' → '+groupLabel(rule)]);
-    select(run,'这一步必须等哪条交接',wait.trigger,[['','请选择交接'],...available],v=>{
+    select(run,t('这一步必须等哪条交接'),wait.trigger,[['',t('请选择交接')],...available],v=>{
       step.wait_for={trigger:v,...(wait.required?{required:true}:{})};redraw();
     });
     const rule=root().triggers?.[wait.trigger];
     if(!rule){
-      execution.append(el('p','guide-preview','选择必等的一条交接。同一材料上需要独立推进的工作可以另设交接。'));
+      execution.append(el('p','guide-preview',t('选择必等的一条交接。同一材料上需要独立推进的工作可以另设交接。')));
       return;
     }
     if(rule.discussion?.wake){
@@ -1640,8 +1643,8 @@ const agentStudio=(()=>{
           group.execution?.flow===selectedFlow))&&needsDiscussionTool(id));
       if(waitingRoles.length){
         const label=waitRoleNames(waitingRoles);
-        execution.append(el('p','studio-hint',label+' 要答复点名消息，需允许使用任务讨论。'));
-        execution.append(button('允许这些角色答复讨论',()=>{
+        execution.append(el('p','studio-hint',t('{roles} 要答复点名消息，需允许使用任务讨论。',{roles:label})));
+        execution.append(button(t('允许这些角色答复讨论'),()=>{
           enableDiscussionTools(waitingRoles);changed();redraw();
         }));
       }
@@ -1651,25 +1654,25 @@ const agentStudio=(()=>{
     const policyOptions=supportsVotes?waitPolicies:waitPolicies.slice(0,1);
     const policyFeedback=el('p','studio-hint');
     policyFeedback.setAttribute('role','status');
-    const policy=select(run,'什么时候继续',waitPolicy(wait),policyOptions,v=>{
+    const policy=select(run,t('什么时候继续'),waitPolicy(wait),policyOptions,v=>{
       const usingFields=[...(wait.repeat_on||[]),...(wait.finish_on||[])].some(value=>typeof value==='object');
       if(v!=='all'&&usingFields){
         policy.value=waitPolicy(wait);
-        policyFeedback.textContent='先把使用业务字段的结果设为「继续等待」，再改用此等待方式。';
+        policyFeedback.textContent=t('先把使用业务字段的结果设为「继续等待」，再改用此等待方式。');
         return;
       }
       if(v==='roles')wait.join=[];
       else if(v==='all')delete wait.join;
       else wait.join=v;
-      redraw();document.querySelector('[aria-label="什么时候继续"]')?.focus({preventScroll:true});
+      redraw();labeledControl(document,'什么时候继续')?.focus({preventScroll:true});
     });
     execution.append(policyFeedback);
     const require=el('label','studio-inline');
-    require.append(tick('必须确认上一步已派工',Boolean(wait.required),enabled=>{
+    require.append(tick(t('必须确认上一步已派工'),Boolean(wait.required),enabled=>{
       if(enabled)wait.required=true;else delete wait.required;
-    }),document.createTextNode('必须确认上一步已派工'));
+    }),document.createTextNode(t('必须确认上一步已派工')));
     execution.append(require);
-    if(!supportsVotes)execution.append(el('p','studio-hint','独立结论需要使用可记录状态的普通科研材料。'));
+    if(!supportsVotes)execution.append(el('p','studio-hint',t('独立结论需要使用可记录状态的普通科研材料。')));
     if(!wait.join){
       for(const [name,field] of Object.entries(schema?.domain_fields||{})){
         if(field.type==='string')for(const value of field.enum||[])outcomes.push([name+' · '+value,{[name]:value}]);
@@ -1680,15 +1683,15 @@ const agentStudio=(()=>{
     const permissions=el('div','studio-wait-permissions');
     const paint=()=>{
       const roleOption=[...policy.options].find(option=>option.value==='roles');
-      if(roleOption)roleOption.textContent=waitsForEveryRole(wait,rule.roles)?'等全部承办结果':'只等指定角色';
+      if(roleOption)roleOption.textContent=waitsForEveryRole(wait,rule.roles)?t('等全部承办结果'):t('只等指定角色');
       preview.textContent=describeWait(wait,rule)+
-        (rule.discussion?.wake?' 点名讨论可以单独唤醒一轮。答复时引用追问序号，提问方即可继续原任务。':'')+
-        (!wait.finish_on?.length&&!wait.repeat_on?.length?' 请在下方设置至少一种可以继续的结论。':'');
+        (rule.discussion?.wake?t(' 点名讨论可以单独唤醒一轮。答复时引用追问序号，提问方即可继续原任务。'):'')+
+        (!wait.finish_on?.length&&!wait.repeat_on?.length?t(' 请在下方设置至少一种可以继续的结论。'):'');
       waitPermissionControls(permissions,wait,rule);
     };
     if(waitPolicy(wait)==='roles'){
       const fields=el('fieldset','studio-wait-roles');
-      fields.append(el('legend','','必须答复的角色'));
+      fields.append(el('legend','',t('必须答复的角色')));
       const names=Object.keys(rule.roles);
       for(const id of names){
         const label=el('label','material-choice'),name=nameOf('characters',id);
@@ -1696,7 +1699,7 @@ const agentStudio=(()=>{
           const roles=new Set(wait.join);
           if(checked)roles.add(id);else roles.delete(id);
           wait.join=names.filter(role=>roles.has(role));paint();
-        }),document.createTextNode(name+(rule.roles[id]>1?' · '+rule.roles[id]+' 份':'')));
+        }),document.createTextNode(name+(rule.roles[id]>1?t(' · {count} 份',{count:rule.roles[id]}):'')));
         fields.append(label);
       }
       execution.append(fields);
@@ -1706,7 +1709,7 @@ const agentStudio=(()=>{
     for(const [title,status] of outcomes){
       const branch=['repeat_on','finish_on'].find(k=>wait[k]?.some(x=>same(x,status)))||'';
       const label=typeof status==='string'?conditionLabel('status',status):title;
-      select(choices,'收到「'+label+'」后',branch,[['','继续等待'],['repeat_on','处理后重新派出'],['finish_on','收尾并继续']],v=>{
+      const outcomeControl=select(choices,t('收到「{outcome}」后',{outcome:label}),branch,[['',t('继续等待')],['repeat_on',t('处理后重新派出')],['finish_on',t('收尾并继续')]],v=>{
         for(const k of ['repeat_on','finish_on']){
           const next=(wait[k]||[]).filter(x=>!same(x,status));
           if(v===k)next.push(status);
@@ -1714,37 +1717,38 @@ const agentStudio=(()=>{
         }
         paint();
       });
+      outcomeControl.dataset.waitOutcome='';
     }
     execution.append(permissions);paint();
   }
   function flowPanel(parent){
     const list=flowList();if(!list.includes(selectedFlow))selectedFlow=list[0];
     const top=el('div','studio-subhead flow-toolbar');
-    if(list.length)select(top,'选择流程',selectedFlow,list.map(k=>[k,nameOf('flows',k)]),v=>{selectedFlow=v;activeFlowStep=null;redraw();});
-    top.append(button('新建 Flow',createFlow));parent.append(top);
+    if(list.length)select(top,t('选择流程'),selectedFlow,list.map(k=>[k,nameOf('flows',k)]),v=>{selectedFlow=v;activeFlowStep=null;redraw();});
+    top.append(button(t('新建 Flow'),createFlow));parent.append(top);
     const library=el('div','flow-actions');
-    library.append(button('从公共库复制 Flow',()=>openFlowLibrary()));
-    if(selectedFlow)library.append(button('存入公共 Flow 库',saveLibraryFlow));
+    library.append(button(t('从公共库复制 Flow'),()=>openFlowLibrary()));
+    if(selectedFlow)library.append(button(t('存入公共 Flow 库'),saveLibraryFlow));
     parent.append(library);
-    if(!selectedFlow){parent.append(el('p','studio-hint','先创建一个 Flow，再为它添加依次执行的步骤。'));return;}
+    if(!selectedFlow){parent.append(el('p','studio-hint',t('先创建一个 Flow，再为它添加依次执行的步骤。')));return;}
     const f=doc('flows',selectedFlow),steps=f.steps;
     const flowPath=paths('flows').find(path=>idOf(path)===selectedFlow);
     const stepName=id=>steps.find(step=>step.id===id)?.name||source.authoredLabels?.[flowPath]?.steps[id]||id;
-    objectNameControl(top,'流程名称',nameOf('flows',selectedFlow),f,'flow',()=>{
+    objectNameControl(top,t('流程名称'),nameOf('flows',selectedFlow),f,'flow',()=>{
       const opt=top.querySelector('select')?.selectedOptions[0];if(opt)opt.textContent=nameOf('flows',selectedFlow);
     });
     identifierControl(parent,'flows',selectedFlow);
     if(!steps.includes(activeFlowStep))activeFlowStep=steps[0];
     const layout=el('div','flow-layout'),overview=el('nav','flow-outline');
-    overview.setAttribute('aria-label','流程步骤');layout.append(overview);parent.append(layout);
+    overview.setAttribute('aria-label',t('流程步骤'));layout.append(overview);parent.append(layout);
     const updateOutline=()=>{
       for(const [i,b] of [...overview.children].entries()){
         const s=steps[i];
-        const copy=el('span','flow-item-copy'),mode=el('small',s.mode==='goal'?'goal-label':'',s.mode==='goal'?'Goal · '+(s.goal_duration_seconds?s.goal_duration_seconds+' 秒':'不限时'):s.wait_for?waitJoinLabel(s.wait_for,root().triggers?.[s.wait_for.trigger]):'单轮');
+        const copy=el('span','flow-item-copy'),mode=el('small',s.mode==='goal'?'goal-label':'',s.mode==='goal'?'Goal · '+(s.goal_duration_seconds?t('{seconds} 秒',{seconds:s.goal_duration_seconds}):t('不限时')):s.wait_for?waitJoinLabel(s.wait_for,root().triggers?.[s.wait_for.trigger]):t('单轮'));
         copy.append(el('strong','',stepName(s.id)),mode);
-        if(s.session?.step)copy.append(el('small','','续接 '+stepName(s.session.step)));
+        if(s.session?.step)copy.append(el('small','',t('续接 {step}',{step:stepName(s.session.step)})));
         b.replaceChildren(el('span','flow-number',String(i+1)),copy);
-        b.setAttribute('aria-label','编辑步骤 '+(i+1)+'：'+stepName(s.id));
+        b.setAttribute('aria-label',t('编辑步骤 {number}：{step}',{number:i+1,step:stepName(s.id)}));
       }
     };
     steps.forEach(s=>{const b=button('',()=>{activeFlowStep=s;redraw();
@@ -1757,18 +1761,18 @@ const agentStudio=(()=>{
       panel.addEventListener('input',updateOutline);panel.addEventListener('change',updateOutline);
       const title=el('h3','',stepName(step.id));panel.append(title);
       const section=label=>{const box=el('section','flow-step-section');box.append(el('h4','',label));panel.append(box);return box;};
-      const execution=section(step.wait_for?'何时继续':'执行设置'),run=pair(execution);
-      const task=section('本步任务');
-      objectNameControl(task,'步骤 '+(i+1)+' 名称',stepName(step.id),step,'step',()=>{title.textContent=stepName(step.id);});
-      const prompt=input(task,'步骤 '+(i+1)+' 提示词',step.prompt?docs[step.prompt]||'':'',v=>writeStepPrompt(selectedFlow,step,v),
-        {multi:true,placeholder:'写下本步骤的任务、输入和预期输出'});
+      const execution=section(step.wait_for?t('何时继续'):t('执行设置')),run=pair(execution);
+      const task=section(t('本步任务'));
+      objectNameControl(task,t('步骤 {number} 名称',{number:i+1}),stepName(step.id),step,'step',()=>{title.textContent=stepName(step.id);});
+      const prompt=input(task,t('步骤 {number} 提示词',{number:i+1}),step.prompt?docs[step.prompt]||'':'',v=>writeStepPrompt(selectedFlow,step,v),
+        {multi:true,placeholder:t('写下本步骤的任务、输入和预期输出')});
       prompt.rows=8;
-      task.append(el('p','studio-hint','本步提示词追加在角色和实例组说明之后；留空时沿用它们。'));
+      task.append(el('p','studio-hint',t('本步提示词追加在角色和实例组说明之后；留空时沿用它们。')));
       identifierControl(task,'steps',selectedFlow,step.id);
       const triggerChoices=Object.entries(root().triggers||{}).filter(([,r])=>{const s=doc('states',r.material);return s?.status_values?.length||Object.values(s?.domain_fields||{}).some(f=>f.type==='string'&&f.enum?.length);});
-      const modes=[['single_round','单轮'],['goal','Goal · 目标模式']];
-      if((i>0 && !steps[i-1].wait_for && !steps[i+1]?.wait_for && triggerChoices.length) || step.wait_for)modes.push(['feedback','等待反馈 · 单轮']);
-      select(run,'步骤 '+(i+1)+' 执行方式',step.wait_for?'feedback':step.mode||'single_round',modes,v=>{
+      const modes=[['single_round',t('单轮')],['goal',t('Goal · 目标模式')]];
+      if((i>0 && !steps[i-1].wait_for && !steps[i+1]?.wait_for && triggerChoices.length) || step.wait_for)modes.push(['feedback',t('等待反馈 · 单轮')]);
+      select(run,t('步骤 {number} 执行方式',{number:i+1}),step.wait_for?'feedback':step.mode||'single_round',modes,v=>{
         if(v==='goal')step.mode=v;else delete step.mode;
         if(v!=='goal')delete step.goal_duration_seconds;
         if(v==='feedback')step.wait_for={trigger:triggerChoices.length===1?triggerChoices[0][0]:''};
@@ -1777,24 +1781,24 @@ const agentStudio=(()=>{
       });
       if(step.wait_for)waitPanel(execution,run,step,triggerChoices);
       if(step.mode==='goal')goalDuration(run,step);
-      const context=section('上下文与会话'),g=pair(context),prior=steps.slice(0,i);
-      const previous=select(g,'步骤 '+(i+1)+' 使用前序输出',step.input_from_step||'',[['','无'],...prior.map(s=>[s.id,stepName(s.id)])],v=>set(step,'input_from_step',v));
+      const context=section(t('上下文与会话')),g=pair(context),prior=steps.slice(0,i);
+      const previous=select(g,t('步骤 {number} 使用前序输出',{number:i+1}),step.input_from_step||'',[['',t('无')],...prior.map(s=>[s.id,stepName(s.id)])],v=>set(step,'input_from_step',v));
       previous.disabled=!i;
       const sessionHint=el('p','studio-hint');
-      const explainSession=()=>{sessionHint.textContent=step.state_input==='selected_material_only'?'此步骤使用隔离的选材输入，运行时新建会话。':step.session?.step?
-        '续接「'+stepName(step.session.step)+'」的会话；执行端、模型与可读范围须相符，执行端须支持续接。':
-        '新建会话独立开始；可读取本步获权的材料，也可接收左侧选中的前序输出。';};
-      const session=select(g,'步骤 '+(i+1)+' 会话',step.session?.step||'',[['','新建会话'],...prior.map(s=>[s.id,'续接 '+stepName(s.id)])],v=>{step.session=v?{action:'resume',step:v}:{action:'new'};explainSession();});
+      const explainSession=()=>{sessionHint.textContent=step.state_input==='selected_material_only'?t('此步骤使用隔离的选材输入，运行时新建会话。'):step.session?.step?
+        t('续接「{step}」的会话；执行端、模型与可读范围须相符，执行端须支持续接。',{step:stepName(step.session.step)}):
+        t('新建会话独立开始；可读取本步获权的材料，也可接收左侧选中的前序输出。');};
+      const session=select(g,t('步骤 {number} 会话',{number:i+1}),step.session?.step||'',[['',t('新建会话')],...prior.map(s=>[s.id,t('续接 {step}',{step:stepName(s.id)})])],v=>{step.session=v?{action:'resume',step:v}:{action:'new'};explainSession();});
       session.disabled=!i||step.state_input==='selected_material_only';
       context.append(sessionHint);
       explainSession();
       savedPromptPanel(panel,{flow:selectedFlow,step:step.id});
     });
     const actions=el('footer','flow-actions');parent.append(actions);
-    actions.append(button('添加步骤',()=>{activeFlowStep={id:gen('步骤',steps.map(s=>s.id)),...(steps.length?{input_from_step:steps.at(-1).id}:{})};steps.push(activeFlowStep);changed();redraw();}));
-    if(steps.length>1)actions.append(button('移除末步',()=>{discardUnusedDraftPrompt(steps.pop().prompt);changed();redraw();}));
-    actions.append(button(flowReturn?'使用此 Flow 并返回角色':'完成并返回角色配置',()=>{
-      if(!f.name?.trim()&&Object.hasOwn(f,'name'))throw Error('请填写 Flow 名称。');
+    actions.append(button(t('添加步骤'),()=>{activeFlowStep={id:gen('步骤',steps.map(s=>s.id)),...(steps.length?{input_from_step:steps.at(-1).id}:{})};steps.push(activeFlowStep);changed();redraw();}));
+    if(steps.length>1)actions.append(button(t('移除末步'),()=>{discardUnusedDraftPrompt(steps.pop().prompt);changed();redraw();}));
+    actions.append(button(flowReturn?t('使用此 Flow 并返回角色'):t('完成并返回角色配置'),()=>{
+      if(!f.name?.trim()&&Object.hasOwn(f,'name'))throw Error(t('请填写 Flow 名称。'));
       if(flowReturn){const e=flowReturn.owner.execution??={};e.mode='flow';e.flow=selectedFlow;selectedRole=flowReturn.role;flowReturn=null;changed();}
       editing='role';showWorkspacePanel('objects');
     },'primary'));
@@ -1810,17 +1814,17 @@ const agentStudio=(()=>{
       if(values?.length){
         select(row,label+' · '+key,String(value),values.map(v=>[String(v),String(v)]),v=>{where[key]=values.find(x=>String(x)===v);});
       }else if(definition?.type==='boolean'){
-        select(row,label+' · '+key,String(value),[['true','是'],['false','否']],v=>where[key]=v==='true');
+        select(row,label+' · '+key,String(value),[['true',t('是')],['false',t('否')]],v=>where[key]=v==='true');
       }else{
         input(row,label+' · '+key,typeof value==='object'?JSON.stringify(value):value,v=>{
           if(typeof value==='object'){try{where[key]=JSON.parse(v);}catch{where[key]=v;}}
           else where[key]=v;
         },{type:['integer','number'].includes(definition?.type)?'number':'text'});
       }
-      row.append(button('移除条件',()=>{delete where[key];changed();redraw();}));
+      row.append(button(t('移除条件'),()=>{delete where[key];changed();redraw();}));
     }
     const free=choices.filter(k=>!Object.hasOwn(where,k));
-    if(free.length)select(parent,'添加匹配条件','',[['','选择字段'],...free.map(k=>[k,k])],k=>{
+    if(free.length)select(parent,t('添加匹配条件'),'',[['',t('选择字段')],...free.map(k=>[k,k])],k=>{
       if(!k)return;const def=domain[k.slice(7)];
       where[k]=k==='record_state'?'active':k==='status'?schema.status_values[0]:
         def?.enum?.[0]??(def?.type==='boolean'?true:['integer','number'].includes(def?.type)?0:'');
@@ -1832,24 +1836,24 @@ const agentStudio=(()=>{
     const shared=stateList().filter(m=>(doc('states',m).scope||'shared')==='shared');
     if(!keys.includes(selectedRule))selectedRule=keys[0];
     bar(parent,null,keys,selectedRule,k=>selectedRule=k,()=>{
-      if(!shared.length||!roleList().length)throw Error('请先创建共享材料和角色。');
+      if(!shared.length||!roleList().length)throw Error(t('请先创建共享材料和角色。'));
       const id=gen('触发',keys);(root().triggers??={})[id]={material:shared[0],roles:{[selectedRole||roleList()[0]]:1}};selectedRule=id;
-    },'触发规则');
+    },t('触发规则'));
     if(!selectedRule)return;
     const rule=rules[selectedRule];
-    const materialField=select(parent,'来源材料',rule.material,shared.map(k=>[k,nameOf('states',k)]),v=>{rule.material=v;});
+    const materialField=select(parent,t('来源材料'),rule.material,shared.map(k=>[k,nameOf('states',k)]),v=>{rule.material=v;});
     const waiting=handoffWaiters(selectedRule);
     if(waiting.length||Object.keys(rule.where||{}).length){
       materialField.disabled=true;
-      parent.append(el('p','studio-hint',waiting.length?'来源材料用于流程等待。先调整该流程，才能更改来源。':'更换来源前，请先移除基于原材料的条件。'));
+      parent.append(el('p','studio-hint',waiting.length?t('来源材料用于流程等待。先调整该流程，才能更改来源。'):t('更换来源前，请先移除基于原材料的条件。')));
     }
-    for(const role of roleList())input(parent,nameOf('characters',role)+' · 触发名额',rule.roles[role]||0,v=>{if(v===0)delete rule.roles[role];else rule.roles[role]=v;},{type:'number',min:0});
-    predicates(parent,rule.material,rule.where||{},'触发条件',where=>{rule.where=where;});
-    parent.append(button('移除此触发规则',()=>removeHandoff(selectedRule)));
+    for(const role of roleList())input(parent,t('{role} · 触发名额',{role:nameOf('characters',role)}),rule.roles[role]||0,v=>{if(v===0)delete rule.roles[role];else rule.roles[role]=v;},{type:'number',min:0});
+    predicates(parent,rule.material,rule.where||{},t('触发条件'),where=>{rule.where=where;});
+    parent.append(button(t('移除此触发规则'),()=>removeHandoff(selectedRule)));
     const targets=Object.keys(rule.roles);
     const hasTriggerGroup=role=>groupsFor(role).some(([,g])=>Object.hasOwn(g,'max_concurrent'));
     if(targets.some(r=>!rights[r]?.[rule.material]?.read||!hasTriggerGroup(r))){
-      parent.append(button('补全交接所需的承办配置',()=>{
+      parent.append(button(t('补全交接所需的承办配置'),()=>{
         for(const r of targets){
           ((rights[r]??={})[rule.material]??={}).read=true;
           if(!hasTriggerGroup(r)){
@@ -1875,13 +1879,13 @@ const agentStudio=(()=>{
   const discussionMode=rule=>rule.discussion?.wake?'wake':rule.discussion?'thread':'';
   function discussionLabel(rule){
     const mode=discussionMode(rule);
-    return mode==='wake'?'任务讨论 · 可点名唤醒':mode==='thread'?'任务讨论':'';
+    return mode==='wake'?t('任务讨论 · 可点名唤醒'):mode==='thread'?t('任务讨论'):'';
   }
   function paintDiscussion(){
     const wake=handoffDiscussion.value==='wake';
     discussionHelp.textContent=wake?
-      '带等待的追问发出后，提问方挂起任务。收到指定对象对这条追问的答复后继续。点名也可唤醒等待中的对方。':handoffDiscussion.value==='thread'?
-      '这次任务的参与者共享一个讨论串，可多轮追问、补材料。':'';
+      t('带等待的追问发出后，提问方挂起任务。收到指定对象对这条追问的答复后继续。点名也可唤醒等待中的对方。'):handoffDiscussion.value==='thread'?
+      t('这次任务的参与者共享一个讨论串，可多轮追问、补材料。'):'';
     discussionExample.hidden=!wake;
     if(!wake)discussionExample.open=false;
     const waiting=handoffWaitDrafts.flatMap(draft=>draft.mode?draft.binding?.authors||[draft.author]:[]);
@@ -1891,9 +1895,9 @@ const agentStudio=(()=>{
     if(discussionGrant.dataset.roles!==key)discussionTools.checked=true;
     discussionGrant.dataset.roles=key;
     discussionGrant.hidden=!missing.length;
-    discussionGrant.querySelector('span').textContent='为 '+waitRoleNames(missing)+' 补开讨论权限';
+    discussionGrant.querySelector('span').textContent=t('为 {roles} 补开讨论权限',{roles:waitRoleNames(missing)});
     const allowed=discussionTools.checked?participants:participants.filter(id=>!missing.includes(id));
-    if(participants.length)discussionHelp.textContent+=allowed.length?' 可参与讨论：'+waitRoleNames(allowed)+'。':' 尚无角色可参与讨论。';
+    if(participants.length)discussionHelp.textContent+=allowed.length?t(' 可参与讨论：{roles}。',{roles:waitRoleNames(allowed)}):t(' 尚无角色可参与讨论。');
     discussionHelp.hidden=!discussionHelp.textContent;
   }
   const handoffSources=()=>stateList().filter(id=>(doc('states',id).scope||'shared')==='shared'&&!fileKind(doc('states',id).kind));
@@ -1918,10 +1922,10 @@ const agentStudio=(()=>{
     return {};
   }
   function conditionsFor(material){
-    const state=doc('states',material),options=[['new','有新记录时']];
-    if(state?.proposal||supportedHandoffMaterial(state))options.push(['proposal','有人提交新提案时']);
+    const state=doc('states',material),options=[['new',t('有新记录时')]];
+    if(state?.proposal||supportedHandoffMaterial(state))options.push(['proposal',t('有人提交新提案时')]);
     for(const status of state?.status_values||[]){
-      options.push(['status:'+status,'状态变为「'+conditionLabel('status',status)+'」时']);
+      options.push(['status:'+status,t('状态变为「{status}」时',{status:conditionLabel('status',status)})]);
     }
     return options;
   }
@@ -1955,7 +1959,7 @@ const agentStudio=(()=>{
     $('studio-handoff-proposer-label').hidden=!show;
     if(!show){handoffProposer.replaceChildren();return;}
     const roster=handoffRoster().map(([id])=>id),candidates=roleList().filter(id=>!roster.includes(id));
-    handoffProposer.replaceChildren(new Option('人工提交', ''),...candidates.map(id=>new Option(nameOf('characters',id),id)));
+    handoffProposer.replaceChildren(new Option(t('人工提交'), ''),...candidates.map(id=>new Option(nameOf('characters',id),id)));
     handoffProposer.value=previous===''||candidates.includes(previous)?previous:candidates[0]||'';
   }
   function possibleDeliveryStatuses(material){
@@ -1975,16 +1979,16 @@ const agentStudio=(()=>{
     const onProposal=handoffMatch().record_state==='proposal';
     const legacy=handoffLegacyDelivery(Object.fromEntries(roles),material);
     handoffDeliveryChoices=new Map();
-    const choices=[new Option(legacy||'仅派工','')];
+    const choices=[new Option(legacy||t('仅派工'),'')];
     const option=(key,label,value)=>{
       choices.push(new Option(label,key));handoffDeliveryChoices.set(key,value);
     };
     if(onProposal&&single&&!rights[roles[0][0]]?.[material]?.propose){
-      option('review','审核通过后进入正式材料','review');
+      option('review',t('审核通过后进入正式材料'),'review');
     }else if(!onProposal&&supportedHandoffMaterial(state)){
       const statuses=possibleDeliveryStatuses(material),verdict=verdictStatuses(statuses);
-      if(verdict.length>1)option('verdict','提交审核结论（'+deliveryLabel(verdict)+'）',verdict);
-      for(const status of statuses)option('status:'+status,'提交「'+conditionLabel('status',status)+'」',[status]);
+      if(verdict.length>1)option('verdict',t('提交审核结论（{verdict}）',{verdict:deliveryLabel(verdict)}),verdict);
+      for(const status of statuses)option('status:'+status,t('提交「{status}」',{status:conditionLabel('status',status)}),[status]);
     }
     if(preserve!==undefined&&!Array.from(handoffDeliveryChoices.values()).some(value=>equalConditions(value,preserve))){
       option('custom',deliveryLabel(preserve),preserve);
@@ -1995,23 +1999,23 @@ const agentStudio=(()=>{
     const bypass=onProposal&&roleList().filter(id=>rights[id]?.[material]?.write&&
       writeActions(id,material).some(action=>['append','replace'].includes(action)));
     const separateResults=Array.isArray(selectedDelivery())&&roles.reduce((total,[,count])=>total+count,0)>1;
-    help.textContent=bypass?.length?'已有直接写入角色 '+waitRoleNames(bypass)+'。所有记录都要先审时，请在材料权限中收窄这项权限。':
-      onProposal&&!single?'直接入库使用一个独立审核名额。多人意见可先在普通审核材料上汇总。':
-      selectedDelivery()==='review'?'审核员可以参考正式记录，只能决定本次提案是否通过或退回。':
-      separateResults?'每份任务单独保存正式结论，等待条件直接使用这些结论。':
-      !onProposal&&supportedHandoffMaterial(state)&&!state.status_values?.length?'选择审核结论会自动提供「通过」和「退修」。':'';
+    help.textContent=bypass?.length?t('已有直接写入角色 {roles}。所有记录都要先审时，请在材料权限中收窄这项权限。',{roles:waitRoleNames(bypass)}):
+      onProposal&&!single?t('直接入库使用一个独立审核名额。多人意见可先在普通审核材料上汇总。'):
+      selectedDelivery()==='review'?t('审核员可以参考正式记录，只能决定本次提案是否通过或退回。'):
+      separateResults?t('每份任务单独保存正式结论，等待条件直接使用这些结论。'):
+      !onProposal&&supportedHandoffMaterial(state)&&!state.status_values?.length?t('选择审核结论会自动提供「通过」和「退修」。'):'';
     help.hidden=!help.textContent;
   }
   function deliveryLabel(result){
-    if(result==='review')return '审核通过后进入正式材料';
-    return result.map(status=>conditionLabel('status',status)).join('、');
+    if(result==='review')return t('审核通过后进入正式材料');
+    return result.map(status=>conditionLabel('status',status)).join(listSeparator);
   }
   function handoffLegacyDelivery(roles,material){
     const selected=Object.keys(roles),role=selected.length===1&&selected[0];
     if(!role)return '';
-    if(configuredProposalReview(role,material))return '沿用角色的提案审核规则';
+    if(configuredProposalReview(role,material))return t('沿用角色的提案审核规则');
     const completion=doc('characters',role)?.task_completion;
-    return completion&&(!completion.material||completion.material===material)?'沿用角色的结案规则':'';
+    return completion&&(!completion.material||completion.material===material)?t('沿用角色的结案规则'):'';
   }
   function initHandoffWait(key,roles){
     handoffWaitDrafts=handoffWaiters(key).flatMap(flow=>doc('flows',flow).steps.flatMap(step=>{
@@ -2024,7 +2028,7 @@ const agentStudio=(()=>{
     if(!handoffWaitDrafts.length)handoffWaitDrafts=[{mode:'',members:[],
       author:roleList().find(id=>!Object.hasOwn(roles,id))||'',target:'',final:'',repeat:[],finish:[]}];
     handoffWaitTarget.replaceChildren(...handoffWaitDrafts.map(({binding},index)=>
-      new Option(binding?nameOf('flows',binding.flow)+' · '+handoffStepName(binding.flow,binding.step):'本次交接',index)));
+      new Option(binding?nameOf('flows',binding.flow)+' · '+handoffStepName(binding.flow,binding.step):t('本次交接'),index)));
     $('studio-handoff-wait-target-label').hidden=handoffWaitDrafts.length===1;
   }
   function waitRolesDraft(draft,roles,result){
@@ -2077,15 +2081,15 @@ const agentStudio=(()=>{
     const completion=root().project?.completion;
     const inherited=$('studio-handoff-completion-note');
     inherited.textContent=completion&&!linkedFinal?
-      '方案已有结项条件，依据「'+nameOf('states',completion.material)+'」'+(completion.goal?'和项目阶段验收。':'。'):'';
+      t(completion.goal?'方案已有结项条件，依据「{material}」和项目阶段验收。':'方案已有结项条件，依据「{material}」。',{material:nameOf('states',completion.material)}):'';
     inherited.hidden=!inherited.textContent;
-    const modes=[...(linkedFinal?[]:[['','不等待，提交后继续']]),['all','等全部承办结果'],...(canVote?waitPolicies.slice(1):[])];
+    const modes=[...(linkedFinal?[]:[['',t('不等待，提交后继续')]]),['all',t('等全部承办结果')],...(canVote?waitPolicies.slice(1):[])];
     handoffWaitMode.replaceChildren(...modes.map(([value,label])=>new Option(label,value)));
     handoffWaitMode.value=draft.mode;
     $('studio-handoff-wait-details').hidden=!draft.mode;
     if(!draft.mode)return;
     const roles=roleList();
-    handoffAuthor.replaceChildren(new Option('请选择提交者',''),...roles.map(id=>new Option(nameOf('characters',id),id)));
+    handoffAuthor.replaceChildren(new Option(t('请选择提交者'),''),...roles.map(id=>new Option(nameOf('characters',id),id)));
     if(draft.binding){
       handoffAuthor.replaceChildren(new Option(draft.binding.authors.length?waitRoleNames(draft.binding.authors):nameOf('flows',draft.binding.flow),''));
     }else if(!draft.author||!roles.includes(draft.author)){
@@ -2099,25 +2103,25 @@ const agentStudio=(()=>{
       !writeActions(draft.author,material).includes('append');
     authorAccess.hidden=!missingAppend;
     if(missingAppend){
-      authorAccess.querySelector('p').textContent=nameOf('characters',draft.author)+' 当前只能修改已有记录。提交新稿需要追加权限。';
+      authorAccess.querySelector('p').textContent=t('{role} 当前只能修改已有记录。提交新稿需要追加权限。',{role:nameOf('characters',draft.author)});
       authorAccess.querySelector('button').onclick=()=>permissionDialog(draft.author,material,'write');
     }
     const targets=flow?waitTargetOptions(draft.author):[];
-    handoffWaitStep.replaceChildren(new Option(targets.length?'选择提交之后的一步':'没有可用的等待步骤',''),
+    handoffWaitStep.replaceChildren(new Option(targets.length?t('选择提交之后的一步'):t('没有可用的等待步骤'),''),
       ...targets.map(({value,label})=>new Option(label,value)));
     handoffWaitStep.value=draft.target||'';
     $('studio-handoff-wait-step-label').hidden=!flow;
     const renamesFinal=linkedFinal&&!completion?.goal;
     const canFinish=(!draft.binding&&!flow||attachableFinalStep(draft.binding))&&!proposal&&!completion;
     $('studio-handoff-final-label').hidden=!canFinish&&!renamesFinal;
-    $('studio-handoff-final-title').textContent=renamesFinal?'定稿材料名称':'通过后保存成果并结束课题（选填）';
+    $('studio-handoff-final-title').textContent=renamesFinal?t('定稿材料名称'):t('通过后保存成果并结束课题（选填）');
     handoffFinal.value=draft.final??(renamesFinal?nameOf('states',linkedFinal):'');
     const roleHost=$('studio-handoff-wait-roles');roleHost.replaceChildren();
     if(draft.mode==='roles'){
-      const set=el('fieldset','studio-wait-roles');set.append(el('legend','','必须答复的角色'));
+      const set=el('fieldset','studio-wait-roles');set.append(el('legend','',t('必须答复的角色')));
       for(const [id,count] of Object.entries(roster)){
         const label=el('label','studio-inline'),name=nameOf('characters',id);
-        label.append(tick('必须答复 · '+name,draft.members.includes(id),checked=>{
+        label.append(tick(t('必须答复 · {role}',{role:name}),draft.members.includes(id),checked=>{
           const members=new Set(draft.members);
           if(checked)members.add(id);else members.delete(id);
           draft.members=Object.keys(roster).filter(role=>members.has(role));paintHandoffPreview();
@@ -2129,7 +2133,7 @@ const agentStudio=(()=>{
     for(const status of availableWaitOutcomes(draft,material,result)){
       const label=typeof status==='string'?conditionLabel('status',status):Object.entries(status).map(pair=>pair.join(' · '))[0];
       const branch=['finish','repeat'].find(key=>draft[key].some(value=>equalConditions(value,status)))||'';
-      select(outcomeHost,'收到「'+label+'」后',branch,[['','继续等待'],['repeat','退修后重新提交'],['finish','继续后续步骤']],value=>{
+      select(outcomeHost,t('收到「{outcome}」后',{outcome:label}),branch,[['',t('继续等待')],['repeat',t('退修后重新提交')],['finish',t('继续后续步骤')]],value=>{
         for(const key of ['finish','repeat'])draft[key]=draft[key].filter(old=>!equalConditions(status,old));
         if(value)draft[value].push(status);
         paintHandoffPreview();
@@ -2179,15 +2183,15 @@ const agentStudio=(()=>{
     setHandoffRoleChoices(role,id);role.required=true;
     copies.type='number';copies.min=1;copies.step=1;copies.required=true;copies.value=count;
     copies.oninput=()=>syncHandoffRoles();
-    field(row,'角色',role);field(row,'每项份数',copies);
-    const remove=button('移除角色',()=>{row.remove();syncHandoffRoles(true);handoffRole.focus();});
+    field(row,t('角色'),role);field(row,t('每项份数'),copies);
+    const remove=button(t('移除角色'),()=>{row.remove();syncHandoffRoles(true);handoffRole.focus();});
     row.append(remove);handoffPartners.append(row);
     return role;
   }
   function handoffSourceOptions(preserve=''){
     const material=handoffMaterial.value,rule=root().triggers?.[editedHandoff];
     const options=lockedHandoff?[['existing',taskHandoffCondition(rule,nameOf('states',material))]]:conditionsFor(material);
-    if(preserve==='choose')options.unshift(['','选择触发时机']);
+    if(preserve==='choose')options.unshift(['',t('选择触发时机')]);
     handoffCondition.replaceChildren(...options.map(([key,label])=>new Option(label,key)));
     if(preserve==='choose')handoffCondition.value='';
     else if(options.some(([key])=>key===preserve))handoffCondition.value=preserve;
@@ -2198,22 +2202,22 @@ const agentStudio=(()=>{
     host.replaceChildren(...rows.flatMap(([label,value])=>[el('dt','',label),el('dd','',value)]));
   }
   function waitingSummary(mode,roles,members){
-    if(!mode)return '提交后继续';
-    if(mode==='roles')return members.length?'只等 '+handoffParts(members.map(id=>[id,roles[id]])).join('、'):'请选择必须答复的角色';
-    if(mode==='first')return '采用最先确认的有效结论';
+    if(!mode)return t('提交后继续');
+    if(mode==='roles')return members.length?t('只等 {roles}',{roles:handoffParts(members.map(id=>[id,roles[id]])).join(listSeparator)}):t('请选择必须答复的角色');
+    if(mode==='first')return t('采用最先确认的有效结论');
     if(mode==='majority'){
       const count=Object.values(roles).reduce((sum,n)=>sum+n,0);
-      return '同一结论达到 '+(Math.floor(count/2)+1)+' / '+count+' 份才继续';
+      return t('同一结论达到 {required} / {count} 份才继续',{required:Math.floor(count/2)+1,count});
     }
-    return '等全部承办结果';
+    return t('等全部承办结果');
   }
   function discussionSummary(rule){
-    return discussionMode(rule)==='wake'?'可点名唤醒。等待中的追问收到对应答复后继续。':
-      discussionMode(rule)==='thread'?'参与者可在任务内讨论':'关闭';
+    return discussionMode(rule)==='wake'?t('可点名唤醒。等待中的追问收到对应答复后继续。'):
+      discussionMode(rule)==='thread'?t('参与者可在任务内讨论'):t('关闭');
   }
   function deliverySummary(result,roles,material){
-    return result==='review'?'通过后进入正式材料，退回后可修订':
-      result?deliveryLabel(result):handoffLegacyDelivery(roles,material)||'仅派工';
+    return result==='review'?t('通过后进入正式材料，退回后可修订'):
+      result?deliveryLabel(result):handoffLegacyDelivery(roles,material)||t('仅派工');
   }
   function handoffPublicationStep(flow,step,material){
     return doc('flows',flow).steps.find(next=>next.input_from_step===step.id&&
@@ -2225,15 +2229,15 @@ const agentStudio=(()=>{
   }
   function waitingActions(wait,final){
     const labels=outcomes=>(outcomes||[]).map(status=>typeof status==='string'?conditionLabel('status',status):
-      Object.entries(status).map(pair=>pair.join(' = '))[0]).join('、');
+      Object.entries(status).map(pair=>pair.join(' = '))[0]).join(listSeparator);
     const steps=[];
-    if(labels(wait.finish_on))steps.push(labels(wait.finish_on)+(final?'后保存到「'+final+'」，随后结束课题':'后继续'));
-    if(labels(wait.repeat_on))steps.push(labels(wait.repeat_on)+'后重新提交');
+    if(labels(wait.finish_on))steps.push(final?t('{outcome}后保存到「{material}」，随后结束课题',{outcome:labels(wait.finish_on),material:final}):t('{outcome}后继续',{outcome:labels(wait.finish_on)}));
+    if(labels(wait.repeat_on))steps.push(t('{outcome}后重新提交',{outcome:labels(wait.repeat_on)}));
     return steps.length?' · '+steps.join('，'):'';
   }
   function paintHandoffPreview(){
     const roster=handoffRoster(),roles=Object.fromEntries(roster),material=handoffMaterial.value,draft=draftWait();
-    const trigger=handoffCondition.value?taskHandoffCondition({where:handoffMatch()},nameOf('states',material)):'请选择触发时机';
+    const trigger=handoffCondition.value?taskHandoffCondition({where:handoffMatch()},nameOf('states',material)):t('请选择触发时机');
     const waiting=waitingSummary(draft?.mode,roles,draft?.members||[]);
     const submitter=draft?.mode&&(draft.binding?waitRoleNames(draft.binding.authors):nameOf('characters',draft.author));
     const pendingFinal=!$('studio-handoff-final-label').hidden&&handoffFinal.value.trim();
@@ -2241,15 +2245,15 @@ const agentStudio=(()=>{
     const final=pendingFinal||(linkedFinal?nameOf('states',linkedFinal):'');
     const proposer=handoffProposer.value;
     renderHandoffSummary($('studio-handoff-preview'),[
-      ['派工',(proposer?nameOf('characters',proposer)+'提交 · ':'')+trigger+' → '+handoffParts(roster).join('、')],
-      ['交付',deliverySummary(selectedDelivery(),roles,material)],
-      ['等待',(submitter?submitter+' · ':'')+waiting+(draft?.mode?waitingActions({finish_on:draft.finish,repeat_on:draft.repeat},final):'')],
-      ['讨论',discussionSummary({discussion:handoffDiscussion.value==='wake'?{wake:true}:Boolean(handoffDiscussion.value)})],
+      [t('派工'),(proposer?t('{role}提交 · ',{role:nameOf('characters',proposer)}):'')+trigger+' → '+handoffParts(roster).join(listSeparator)],
+      [t('交付'),deliverySummary(selectedDelivery(),roles,material)],
+      [t('等待'),(submitter?submitter+' · ':'')+waiting+(draft?.mode?waitingActions({finish_on:draft.finish,repeat_on:draft.repeat},final):'')],
+      [t('讨论'),discussionSummary({discussion:handoffDiscussion.value==='wake'?{wake:true}:Boolean(handoffDiscussion.value)})],
     ]);
     const guide=$('studio-handoff-guidance');
-    const notes=lockedHandoff?['这条交接沿用已有触发条件。']:[];
-    if(roster.some(([,count])=>count>1))notes.push('每项份数决定任务名额，本机并发可在课题运行设置中调整。');
-    if(draft?.binding&&!draft.mode)notes.push('保存后，所选流程将跳过这处等待。');
+    const notes=lockedHandoff?[t('这条交接沿用已有触发条件。')]:[];
+    if(roster.some(([,count])=>count>1))notes.push(t('每项份数决定任务名额，本机并发可在课题运行设置中调整。'));
+    if(draft?.binding&&!draft.mode)notes.push(t('保存后，所选流程将跳过这处等待。'));
     guide.textContent=notes.join(' ');guide.hidden=!notes.length;
     paintHandoffEffects();
     $('studio-handoff-feedback').textContent='';
@@ -2277,8 +2281,8 @@ const agentStudio=(()=>{
     initHandoffWait(key,Object.fromEntries(handoffRoster()));
     handoffDiscussion.value=discussionMode(rule||{});
     discussionTools.checked=false;
-    $('studio-handoff-title').textContent=rule?'编辑任务交接':'添加任务交接';
-    $('studio-handoff-submit').textContent='保存交接';
+    $('studio-handoff-title').textContent=rule?t('编辑任务交接'):t('添加任务交接');
+    $('studio-handoff-submit').textContent=t('保存交接');
     $('studio-handoff-remove').hidden=!rule;
     $('studio-handoff-advanced').hidden=!rule;
     handoffSourceOptions(match?.[0]||preset.condition);
@@ -2318,7 +2322,7 @@ const agentStudio=(()=>{
     if(!rule)return;
     const waiting=handoffWaiters(key),feedback=$(inDialog?'studio-handoff-feedback':'studio-feedback');
     if(waiting.length){
-      feedback.textContent='流程「'+waiting.map(id=>nameOf('flows',id)).join('、')+'」仍在等待这条交接。请先调整流程。';
+      feedback.textContent=t('流程「{workflows}」仍在等待这条交接。请先调整流程。',{workflows:waiting.map(id=>nameOf('flows',id)).join(listSeparator)});
       if(!inDialog)feedback.focus();
       return;
     }
@@ -2326,11 +2330,11 @@ const agentStudio=(()=>{
     delete rules[key];selectedRule='';changed();redraw();
     feedback.textContent='';
     const status=$('studio-feedback');
-    const undo=button('撤销',()=>{
+    const undo=button(t('撤销'),()=>{
       rules[key]=rule;selectedRule=key;changed();redraw();
-      status.textContent='已撤销移除。';status.focus();
+      status.textContent=t('已撤销移除。');status.focus();
     });
-    status.replaceChildren(document.createTextNode('已从草稿移除交接。'),undo);status.focus();
+    status.replaceChildren(document.createTextNode(t('已从草稿移除交接。')),undo);status.focus();
   }
   function handoffRolePlan(id,material,count,readFormal,only,groupKeys){
     const roleGroups=groupsFor(id),resident=roleGroups.filter(([,group])=>group.count>0);
@@ -2375,7 +2379,7 @@ const agentStudio=(()=>{
     if(hasOutcomeGrant(id,material,outcomes))return {id,outcomes,action:'keep'};
     const grant=limitsFor(id).write?.[material];
     if(grant?.records!=='bound_record'||!grant.actions?.includes('set_status')||!grant.statuses||grant.fields||grant.transitions){
-      throw Error('「'+nameOf('characters',id)+'」对该材料已有写入限制，无法授权所选结论。');
+      throw Error(t('「{role}」对该材料已有写入限制，无法授权所选结论。',{role:nameOf('characters',id)}));
     }
     return {id,outcomes,action:'extend'};
   }
@@ -2427,16 +2431,16 @@ const agentStudio=(()=>{
         let reason='';
         if(!boundConclusionOnly(id,material)||!Array.isArray(grant?.statuses)||
             Object.keys(grant).some(field=>!['records','actions','statuses'].includes(field))){
-          reason='请在材料权限中检查这些写入限制。';
+          reason=t('请在材料权限中检查这些写入限制。');
         }else if(Object.entries(root().triggers||{}).some(([other,item])=>other!==key&&item.material===material&&
             Object.hasOwn(item.roles,id))){
-          reason='该角色还接收此材料的其他交接。';
+          reason=t('该角色还接收此材料的其他交接。');
         }else if((completion&&(!completion.material||completion.material===material))||
             (projectCompletion&&[projectCompletion.material,projectCompletion.goal,projectCompletion.receipt?.material].includes(material)&&
                 (!projectCompletion.writer_roles||projectCompletion.writer_roles.includes(id)))||
             groupsFor(id).some(([,group])=>usesGrant(group.permissions))||roleFlows(id).some(flow=>
               doc('flows',flow)?.steps.some(step=>usesGrant(step.permissions)))){
-          reason='该权限还关联结案、实例组或流程。';
+          reason=t('该权限还关联结案、实例组或流程。');
         }
         candidates.set(candidateKey,{id,material,key:candidateKey,statuses:grant?.statuses,reason});
       }
@@ -2448,7 +2452,7 @@ const agentStudio=(()=>{
     rights[id][material].write=false;
   }
   function handoffCapacityLabel(capacity){
-    return capacity===null?'不限':String(capacity);
+    return capacity===null?t('不限'):String(capacity);
   }
   function handoffEffectRows({rule,recipients,grants,proposer,waits,discuss}){
     const rows=[];
@@ -2456,40 +2460,39 @@ const agentStudio=(()=>{
     const priorWrite=new Set(grants.map(({id})=>id));
     if(proposer)priorRead.add(proposer);
     for(const {id,read,readScope,count,resident,capacity,convert,stop,added} of recipients){
-      const scope=readScope==='bound_record'?'本次来源记录':readScope==='own_authored'?'本实例的记录':'获准记录';
-      const effects=[(read?'新增读取':'已有读取')+' · '+scope,'每项 '+count+' 个名额'];
-      if(convert)effects.push('常驻 '+resident[0][1].count+' → 按需并发 '+count);
-      else if(stop.length)effects.push('停用 '+stop.reduce((sum,[,g])=>sum+g.count,0)+' 个常驻实例');
-      else if(resident.length)effects.push('常驻 '+resident.reduce((sum,[,g])=>sum+g.count,0));
-      if(added)effects.push('新增按需并发 '+count);
-      if(capacity.length)effects.push('已有按需并发 '+capacity.map(([,group])=>handoffCapacityLabel(group.max_concurrent)).join(' + '));
+      const scope=readScope==='bound_record'?t('本次来源记录'):readScope==='own_authored'?t('本实例的记录'):t('获准记录');
+      const effects=[(read?t('新增读取'):t('已有读取'))+' · '+scope,t('每项 {count} 个名额',{count})];
+      if(convert)effects.push(t('常驻 {resident} → 按需并发 {capacity}',{resident:resident[0][1].count,capacity:count}));
+      else if(stop.length)effects.push(t('停用 {count} 个常驻实例',{count:stop.reduce((sum,[,g])=>sum+g.count,0)}));
+      else if(resident.length)effects.push(t('常驻 {count}',{count:resident.reduce((sum,[,g])=>sum+g.count,0)}));
+      if(added)effects.push(t('新增按需并发 {count}',{count}));
+      if(capacity.length)effects.push(t('已有按需并发 {count}',{count:capacity.map(([,group])=>handoffCapacityLabel(group.max_concurrent)).join(' + ')}));
       const grant=grants.find(item=>item.id===id);
       if(grant){
-        const label={add:'新增本次记录的结论写入',extend:'扩展本次记录的结论写入',keep:'使用已有结论写入'}[grant.action];
+        const label={add:t('新增本次记录的结论写入'),extend:t('扩展本次记录的结论写入'),keep:t('使用已有结论写入')}[grant.action];
         effects.push(label+' · '+deliveryLabel(grant.outcomes));
-        if(!hasReplyTool(doc('characters',id)))effects.push('补开提交结论工具');
+        if(!hasReplyTool(doc('characters',id)))effects.push(t('补开提交结论工具'));
       }
-      rows.push([nameOf('characters',id),effects.join('。')+'。']);
+      rows.push([nameOf('characters',id),sentences(effects)]);
     }
-    if(proposer)rows.push([nameOf('characters',proposer),'新增提案权限'+
-      (!rights[proposer]?.[rule.material]?.read?'，并可读取本实例的记录':'')+'。']);
+    if(proposer)rows.push([nameOf('characters',proposer),t('新增提案权限{access}。',{access:!rights[proposer]?.[rule.material]?.read?t('，并可读取本实例的记录'):''})]);
     for(const {wait,step,author,proposal,final,attachment} of waits){
       if(!wait)continue;
       const effects=[];
       if(!step){
-        if(!rights[author]?.[rule.material]?.read&&!priorRead.has(author))effects.push('新增本实例的读取权限');
-        if(!proposal&&!rights[author]?.[rule.material]?.write&&!priorWrite.has(author))effects.push('新增送审材料的追加权限');
+        if(!rights[author]?.[rule.material]?.read&&!priorRead.has(author))effects.push(t('新增本实例的读取权限'));
+        if(!proposal&&!rights[author]?.[rule.material]?.write&&!priorWrite.has(author))effects.push(t('新增送审材料的追加权限'));
         priorRead.add(author);
         if(!proposal)priorWrite.add(author);
       }
       if(final){
         const owner=author||attachment?.author;
-        if(!rights[owner]?.[final]?.read)effects.push('新增成果材料的读取权限');
-        if(!rights[owner]?.[final]?.write)effects.push('新增成果材料的追加权限');
+        if(!rights[owner]?.[final]?.read)effects.push(t('新增成果材料的读取权限'));
+        if(!rights[owner]?.[final]?.write)effects.push(t('新增成果材料的追加权限'));
       }
-      if(effects.length)rows.push([nameOf('characters',author||attachment?.author),effects.join('。')+'。']);
+      if(effects.length)rows.push([nameOf('characters',author||attachment?.author),sentences(effects)]);
     }
-    if(discuss.length)rows.push(['任务讨论','为 '+waitRoleNames(discuss)+' 补开讨论工具。']);
+    if(discuss.length)rows.push([t('任务讨论'),t('为 {roles} 补开讨论工具。',{roles:waitRoleNames(discuss)})]);
     return rows;
   }
   function paintHandoffEffects(){
@@ -2497,7 +2500,7 @@ const agentStudio=(()=>{
     let plan;
     try{plan=buildHandoffPlan();}
     catch(error){
-      renderHandoffSummary(rows,[['待补齐',error.message]]);conflict.hidden=true;review.hidden=true;return;
+      renderHandoffSummary(rows,[[t('待补齐'),error.message]]);conflict.hidden=true;review.hidden=true;return;
     }
     renderHandoffSummary(rows,handoffEffectRows(plan));
     conflict.hidden=!handoffWriteConflict(plan);
@@ -2507,9 +2510,9 @@ const agentStudio=(()=>{
     const list=$('studio-handoff-revocations');list.replaceChildren();
     for(const {id,material,key,statuses,reason} of candidates){
       const role=nameOf('characters',id),label=role+' · '+nameOf('states',material);
-      if(reason){list.append(el('li','',label+' · 已有结论写入。'+reason));continue;}
+      if(reason){list.append(el('li','',t('{label} · 已有结论写入。{reason}',{label,reason})));continue;}
       const item=el('li'),option=el('label','studio-handoff-toggle');
-      const title='撤回 '+label+' 的结论写入';
+      const title=t('撤回 {label} 的结论写入',{label});
       option.append(tick(title,handoffCleanup.has(key),checked=>{
         if(checked)handoffCleanup.add(key);else handoffCleanup.delete(key);
       }),document.createTextNode(title+(statuses?.length?'（'+deliveryLabel(statuses)+'）':'')));
@@ -2519,21 +2522,21 @@ const agentStudio=(()=>{
   function buildHandoffPlan(){
     const material=handoffMaterial.value,result=selectedDelivery(),roster=handoffRoster();
     if(!material||!handoffCondition.value||roster.some(([id,n])=>!id||!Number.isSafeInteger(n)||n<1)){
-      throw Error('请选择材料、触发时机和承办名额。');
+      throw Error(t('请选择材料、触发时机和承办名额。'));
     }
     const roles=Object.fromEntries(roster),review=result==='review';
-    if(Object.keys(roles).length!==roster.length)throw Error('每个角色只需选一次。用份数安排同一角色接多份工作。');
+    if(Object.keys(roles).length!==roster.length)throw Error(t('每个角色只需选一次。用份数安排同一角色接多份工作。'));
     const match=handoffMatch(),state=doc('states',material),proposal=match.record_state==='proposal';
     if(review&&(!proposal||roster.length!==1||roster[0][1]!==1||
-        rights[roster[0][0]]?.[material]?.propose))throw Error('请选择一个不提交该材料提案的独立审核名额。');
+        rights[roster[0][0]]?.[material]?.propose))throw Error(t('请选择一个不提交该材料提案的独立审核名额。'));
     if(Array.isArray(result)&&(!supportedHandoffMaterial(state)||
         !result.every(status=>possibleDeliveryStatuses(material).includes(status)))){
-      throw Error('这份材料暂时不能提交所选结论。请选可用的交付结果。');
+      throw Error(t('这份材料暂时不能提交所选结论。请选可用的交付结果。'));
     }
     const rules=root().triggers||{},previous=rules[editedHandoff],key=editedHandoff||gen('交接',Object.keys(rules));
     const overlap=Object.entries(rules).some(([id,rule])=>id!==editedHandoff&&rule.material===material&&
       equalConditions(handoffWhere(rule),match)&&roster.some(([role])=>Object.hasOwn(rule.roles,role)));
-    if(overlap)throw Error('同一材料和条件已安排了部分所选角色，请编辑已有交接。');
+    if(overlap)throw Error(t('同一材料和条件已安排了部分所选角色，请编辑已有交接。'));
     const discussion=handoffDiscussion.value==='wake'?{wake:true}:handoffDiscussion.value==='thread'?true:undefined;
     const rule={material,roles,...(Object.keys(match).length&&!review?{where:match}:{}),
       ...(review&&lockedHandoff&&!equalConditions(match,conditionMatch(material,'proposal'))?{where:match}:{}),
@@ -2544,7 +2547,7 @@ const agentStudio=(()=>{
     if(!result&&!independent&&changedRoster&&roster.some(([id,n])=>{
       const completion=doc('characters',id).task_completion;
       return n>1&&completion?.status_in?.length&&(!completion.material||completion.material===material);
-    }))throw Error('请为各承办名额选择独立交付结论，避免共用记录的结案状态。');
+    }))throw Error(t('请为各承办名额选择独立交付结论，避免共用记录的结案状态。'));
     const grants=handoffGrantPlan(rule,waits).map(([id,outcomes])=>handoffResultGrant(id,material,outcomes));
     const groupKeys=Object.keys(groups());
     const recipients=roster.map(([id,count])=>handoffRolePlan(id,material,count,review,handoffOnly.checked,groupKeys));
@@ -2557,7 +2560,7 @@ const agentStudio=(()=>{
     if(!$('studio-handoff-form').reportValidity())return;
     let plan;
     try{plan=buildHandoffPlan();}
-    catch(error){$('studio-handoff-feedback').textContent=error.message;return;}
+    catch(error){$('studio-handoff-feedback').textContent=t(error.message);return;}
     const {key,rule,previous,proposal,proposer,waits,grants,recipients,discuss}=plan;
     const {material,result}=rule,state=doc('states',material);
     const revoked=handoffUnusedGrants(plan).filter(candidate=>!candidate.reason&&handoffCleanup.has(candidate.key));
@@ -2578,8 +2581,8 @@ const agentStudio=(()=>{
     for(const entry of waits)applyHandoffWait(entry,rule);
     for(const candidate of revoked)revokeHandoffWrite(candidate);
     handoffDialog.close();changed();redraw();
-    $('studio-feedback').textContent=(previous?'已在草稿更新交接。':'已在草稿添加交接。')+
-      (revoked.length?'已撤回 '+revoked.length+' 项结论写入权限。':'');
+    $('studio-feedback').textContent=(previous?t('已在草稿更新交接。'):t('已在草稿添加交接。'))+
+      (revoked.length?t('已撤回 {count} 项结论写入权限。',{count:revoked.length}):'');
     if(next){
       openAdvanced(next);
       sections.get(next).fold.querySelector('summary').focus({preventScroll:true});
@@ -2594,7 +2597,7 @@ const agentStudio=(()=>{
   function finishPanel(parent){
     const agent=root(),completion=agent.project?.completion;
     const materials=stateList().filter(id=>(doc('states',id).scope||'shared')==='shared');
-    select(parent,'完成依据',completion?.material,[['','手动或按运行上限结束'],...materials.map(id=>[id,nameOf('states',id)])],m=>{
+    select(parent,t('完成依据'),completion?.material,[['',t('手动或按运行上限结束')],...materials.map(id=>[id,nameOf('states',id)])],m=>{
       agent.project??={};
       if(!m)delete agent.project.completion;
       else{
@@ -2605,17 +2608,17 @@ const agentStudio=(()=>{
       redraw();
     });
     if(completion){
-      predicates(parent,completion.material,completion.where,'完成条件');
+      predicates(parent,completion.material,completion.where,t('完成条件'));
       const goal=materials.find(id=>doc('states',id).kind==='project_goal');
       if(goal&&goal!==completion.material){
         const label=el('label','studio-inline');
-        label.append(tick('保存验收结果时确认项目目标完成',completion.goal===goal,on=>{
+        label.append(tick(t('保存验收结果时确认项目目标完成'),completion.goal===goal,on=>{
           if(on)completion.goal=goal;else{delete completion.goal;delete completion.receipt;}
           redraw();
-        }),document.createTextNode('在目标验收阶段保存结果并确认完成'));parent.append(label);
-        if(completion.receipt)parent.append(el('p','studio-hint','最终结案回执：'+nameOf('states',completion.receipt.material)+'，须关联已保存的验收结果。'));
+        }),document.createTextNode(t('在目标验收阶段保存结果并确认完成')));parent.append(label);
+        if(completion.receipt)parent.append(el('p','studio-hint',t('最终结案回执：{material}，须关联已保存的验收结果。',{material:nameOf('states',completion.receipt.material)})));
       }
-      parent.append(el('p','studio-hint','可以确认完成的角色'));
+      parent.append(el('p','studio-hint',t('可以确认完成的角色')));
       for(const r of roleList()){
         const label=el('label','studio-inline');label.append(tick(nameOf('characters',r),completion.writer_roles.includes(r),v=>{
           completion.writer_roles=v?[...new Set([...completion.writer_roles,r])]:completion.writer_roles.filter(k=>k!==r);
@@ -2623,8 +2626,8 @@ const agentStudio=(()=>{
       }
     }
     const grid=pair(parent);
-    for(const [key,label] of [['token_limit','项目 Token 上限'],['execution_time_limit','执行时长上限（秒）']]){
-      input(grid,label,agent.project?.limits?.[key],v=>{agent.project??={};set((agent.project.limits??={}),key,v);},{type:'number',min:1,placeholder:'无额外上限'});
+    for(const [key,label] of [['token_limit',t('项目 Token 上限')],['execution_time_limit',t('执行时长上限（秒）')]]){
+      input(grid,label,agent.project?.limits?.[key],v=>{agent.project??={};set((agent.project.limits??={}),key,v);},{type:'number',min:1,placeholder:t('无额外上限')});
     }
   }
   const messageMaterial='user_messages',messageTool='agent.send',messageTools=[messageTool,'agent.peers'];
@@ -2666,7 +2669,7 @@ const agentStudio=(()=>{
   }
   function setMessagePermission(id,side,enabled){
     if(!messagesReady()){
-      if(doc('states',messageMaterial))throw Error('现有消息材料不支持本机私信。');
+      if(doc('states',messageMaterial))throw Error(t('现有消息材料不支持本机私信。'));
       docs['states/'+messageMaterial+'.yaml']=newMessageMaterial();
     }
     const role=doc('characters',id);
@@ -2692,33 +2695,33 @@ const agentStudio=(()=>{
   }
   function messagePanel(parent){
     const material=doc('states',messageMaterial);
-    parent.append(el('p','studio-hint','私信发给本节点已有的实例，对方下一轮收到。已承接同一次提交的角色可以查找有收信权限的同伴。'));
+    parent.append(el('p','studio-hint',t('私信发给本节点已有的实例，对方下一轮收到。已承接同一次提交的角色可以查找有收信权限的同伴。')));
     if(material&&!messagesReady()){
-      const reason=(material.scope||'shared')==='shared'?'当前方案使用项目共享的用户消息。改成私信会影响已有消息和权限。':
-        '当前方案的用户消息字段与本机私信不兼容，请在 YAML 核对其范围和字段。';
+      const reason=(material.scope||'shared')==='shared'?t('当前方案使用项目共享的用户消息。改成私信会影响已有消息和权限。'):
+        t('当前方案的用户消息字段与本机私信不兼容，请在 YAML 核对其范围和字段。');
       parent.append(el('p','studio-hint',reason));return;
     }
     const table=el('table','studio-checks');
     const heading=table.createTHead().insertRow();
-    for(const text of ['角色','发送','接收']){
+    for(const text of [t('角色'),t('发送'),t('接收')]){
       const cell=el('th','',text);cell.scope='col';heading.append(cell);
     }
     const body=table.createTBody();
     for(const id of roleList()){
       const role=doc('characters',id),name=nameOf('characters',id),row=body.insertRow();
       const first=el('th','',name);first.scope='row';row.append(first);
-      for(const [side,label] of [['write','可以发送'],['read','可以接收']]){
+      for(const [side,label] of [['write',t('可以发送')],['read',t('可以接收')]]){
         const checked=messagesReady()&&(side==='read'?canReceiveMessage(id):canSendMessage(id));
         const box=el('input');box.type='checkbox';box.checked=checked;
-        const cell=row.insertCell(),accessibleName=name+' · '+label+'本机私信';
+        const cell=row.insertCell(),accessibleName=t('{name} · {action}本机私信',{name,action:label});
         box.setAttribute('aria-label',accessibleName);cell.append(box);
         if(messagesReady()&&boundedMailbox(id,side)){
           box.disabled=true;
-          cell.append(el('small','studio-mailbox-warning','需检查高级权限'));
+          cell.append(el('small','studio-mailbox-warning',t('需检查高级权限')));
           continue;
         }
         if(side==='write'&&checked&&messageTools.some(tool=>(role.required_tools||[]).includes(tool))){
-          box.disabled=true;box.title='该角色已将私信工具设为必需。';
+          box.disabled=true;box.title=t('该角色已将私信工具设为必需。');
         }
         box.onchange=()=>act(()=>{
           setMessagePermission(id,side,box.checked);
@@ -2764,13 +2767,13 @@ const agentStudio=(()=>{
   function validateHandoffFinal(final,material,author,wait){
     const existing=final&&doc('states',final);
     const finalField=existing?Object.keys(existing.domain_fields).find(field=>existing.domain_fields[field].type==='string'):'正文';
-    if(final&&(final===material||!validSchemeName(final)))throw Error('请填写与送审材料不同的成果名称。');
+    if(final&&(final===material||!validSchemeName(final)))throw Error(t('请填写与送审材料不同的成果名称。'));
     if(existing&&(existing.kind!=='list'||!finalField||(existing.scope||'shared')!=='shared'||existing.proposal)){
-      throw Error('请将最终成果保存到可填写正文的共享列表，或输入一个新名称。');
+      throw Error(t('请将最终成果保存到可填写正文的共享列表，或输入一个新名称。'));
     }
-    if(final&&!wait.finish_on?.length)throw Error('要保存最终成果，请先设置通过后继续。');
+    if(final&&!wait.finish_on?.length)throw Error(t('要保存最终成果，请先设置通过后继续。'));
     if(final&&rights[author]?.[final]?.write&&!writeActions(author,final).includes('append')){
-      throw Error('所选提交者无法向该成果材料追加正文。');
+      throw Error(t('所选提交者无法向该成果材料追加正文。'));
     }
     return finalField;
   }
@@ -2796,7 +2799,7 @@ const agentStudio=(()=>{
   function validateHandoffWait(draft,key,rule){
     if(!draft.mode){
       if(draft.binding&&handoffFinalFromFlow(draft.binding.flow,draft.binding.step)){
-        throw Error('这处等待控制最终成果的保存。请保留一种等待方式。');
+        throw Error(t('这处等待控制最终成果的保存。请保留一种等待方式。'));
       }
       return {draft};
     }
@@ -2804,16 +2807,16 @@ const agentStudio=(()=>{
     const state=doc('states',material),proposal=handoffMatch().record_state==='proposal';
     const join=waitRolesDraft(draft,roles,result);
     if(Array.isArray(join)&&(!join.length||join.some(role=>!Object.hasOwn(roles,role)))){
-      throw Error('请选择仍在承办这项任务的必等角色。');
+      throw Error(t('请选择仍在承办这项任务的必等角色。'));
     }
-    if(join&&proposal)throw Error('直接审核提案时请选择「等全部承办结果」。');
+    if(join&&proposal)throw Error(t('直接审核提案时请选择「等全部承办结果」。'));
     const outcomes=availableWaitOutcomes(draft,material,result);
     const chosen=[...draft.finish,...draft.repeat];
     if(!chosen.length||chosen.some(status=>!outcomes.some(value=>equalConditions(status,value)))){
-      throw Error('请为这次等待选择至少一种有效结论及后续动作。');
+      throw Error(t('请为这次等待选择至少一种有效结论及后续动作。'));
     }
     if(join&&chosen.some(status=>typeof status!=='string')){
-      throw Error('独立结论请用材料状态。已有业务字段条件可在「等全部承办结果」下继续使用。');
+      throw Error(t('独立结论请用材料状态。已有业务字段条件可在「等全部承办结果」下继续使用。'));
     }
     const wait={trigger:key,...(join?{join}:{}),
       ...(draft.finish.length?{finish_on:draft.finish}:{}),...(draft.repeat.length?{repeat_on:draft.repeat}:{}),
@@ -2824,9 +2827,9 @@ const agentStudio=(()=>{
       let renameFinal;
       if(finalMaterial&&!completion?.goal&&draft.final!==undefined){
         const name=draft.final.trim();
-        if(!name)throw Error('请为定稿材料填写名称。');
+        if(!name)throw Error(t('请为定稿材料填写名称。'));
         if(stateList().some(id=>id!==finalMaterial&&[id,nameOf('states',id)].some(label=>label.toLowerCase()===name.toLowerCase()))){
-          throw Error('已有同名材料，请换一个定稿名称。');
+          throw Error(t('已有同名材料，请换一个定稿名称。'));
         }
         if(name!==nameOf('states',finalMaterial))renameFinal={material:finalMaterial,name};
       }
@@ -2836,21 +2839,21 @@ const agentStudio=(()=>{
       return {draft,wait,step:draft.binding.step,final,finalName,finalField,attachment,renameFinal};
     }
     const author=draft.author;
-    if(!roleList().includes(author))throw Error('请选择提交任务并等待结果的角色。');
+    if(!roleList().includes(author))throw Error(t('请选择提交任务并等待结果的角色。'));
     if(proposal&&author!==handoffProposer.value&&!rights[author]?.[material]?.propose){
-      throw Error('请让选中的提交者获得本材料的提案权限。');
+      throw Error(t('请让选中的提交者获得本材料的提案权限。'));
     }
-    if(!supportedHandoffMaterial(state))throw Error('创建等待步骤时请选择支持交付结论的科研材料。');
+    if(!supportedHandoffMaterial(state))throw Error(t('创建等待步骤时请选择支持交付结论的科研材料。'));
     const configured=roleFlows(author);
     if(configured.length){
       const target=waitTargetOptions(author).find(item=>item.value===draft.target);
-      if(!target)throw Error('请选择已有流程中紧接提交的一步。');
+      if(!target)throw Error(t('请选择已有流程中紧接提交的一步。'));
       return {draft,wait,step:target.step};
     }
     const finalName=proposal||root().project?.completion?'':draft.final.trim(),final=finalMaterialIdentifier(finalName);
     const finalField=validateHandoffFinal(final,material,author,wait);
     if(!proposal&&rights[author]?.[material]?.write&&!writeActions(author,material).includes('append')){
-      throw Error('提交新稿需要追加权限。请在此打开提交者的写入权限，或选择另一份送审材料。');
+      throw Error(t('提交新稿需要追加权限。请在此打开提交者的写入权限，或选择另一份送审材料。'));
     }
     return {draft,wait,author,proposal,final,finalName,finalField};
   }
@@ -2904,14 +2907,14 @@ const agentStudio=(()=>{
     if(publish)instructFinalStep(flow,publish,final,finalField,material);
   }
   function acceptanceCondition(where){
-    if(Array.isArray(where?.any_of))return where.any_of.map(item=>'（'+acceptanceCondition(item)+'）').join(' 或 ');
+    if(Array.isArray(where?.any_of))return where.any_of.map(item=>'（'+acceptanceCondition(item)+'）').join(t(' 或 '));
     return Object.entries(where||{}).map(([key,value])=>{
-      if(key==='material')return '来自「'+nameOf('states',value)+'」';
+      if(key==='material')return t('来自「{material}」',{material:nameOf('states',value)});
       const choices=Array.isArray(value)?value:[value];
-      if(key==='author.role_id')return '作者为 '+choices.map(id=>nameOf('characters',id)).join(' 或 ');
-      if(key==='status')return '状态为 '+choices.map(item=>conditionLabel('status',item)).join(' 或 ');
+      if(key==='author.role_id')return t('作者为 {authors}',{authors:choices.map(id=>nameOf('characters',id)).join(t(' 或 '))});
+      if(key==='status')return t('状态为 {statuses}',{statuses:choices.map(item=>conditionLabel('status',item)).join(t(' 或 '))});
       return conditionLabel(key,value);
-    }).join('、');
+    }).join(listSeparator);
   }
   function renderAcceptanceOverview(){
     const host=$('studio-acceptance'),entries=[];
@@ -2920,9 +2923,9 @@ const agentStudio=(()=>{
         const evidence=acceptanceCondition(rule.evidence_where);
         const conditions=[
           rule.where?acceptanceCondition(rule.where):null,
-          rule.reason?'填写理由':null,
-          evidence?'引用符合条件的证据（'+evidence+'）':rule.evidence_refs?'提供证据引用':null,
-          rule.evidence_subject?'证据的「'+rule.evidence_subject+'」指向当前记录':null,
+          rule.reason?t('填写理由'):null,
+          evidence?t('引用符合条件的证据（{evidence}）',{evidence}):rule.evidence_refs?t('提供证据引用'):null,
+          rule.evidence_subject?t('证据的「{field}」指向当前记录',{field:rule.evidence_subject}):null,
         ].filter(Boolean);
         return conditions.length?[[conditionLabel('status',status),conditions.join(' · ')]]:[];
       });
@@ -2932,33 +2935,32 @@ const agentStudio=(()=>{
     if(completion){
       const {material,where,writer_roles,goal,receipt}=completion;
       const requirements=[
-        ['条件','「'+nameOf('states',material)+'」 · '+acceptanceCondition(where)],
-        ['负责角色',waitRoleNames(writer_roles||[])],
+        [t('条件'),'「'+nameOf('states',material)+'」 · '+acceptanceCondition(where)],
+        [t('负责角色'),waitRoleNames(writer_roles||[])],
       ];
-      if(goal)requirements.push(['项目目标',nameOf('states',goal)]);
-      if(receipt)requirements.push(['回执','「'+nameOf('states',receipt.material)+'」 · '+
-        acceptanceCondition(receipt.where)+' · 通过「'+receipt.result_ref.replace(/^domain\./,'')+'」关联成果']);
-      entries.push([material,'项目结项',requirements]);
+      if(goal)requirements.push([t('项目目标'),nameOf('states',goal)]);
+      if(receipt)requirements.push([t('回执'),t('「{material}」 · {condition} · 通过「{field}」关联成果',{material:nameOf('states',receipt.material),condition:acceptanceCondition(receipt.where),field:receipt.result_ref.replace(/^domain\./,'')})]);
+      entries.push([material,t('项目结项'),requirements]);
     }
     host.hidden=!entries.length;
     if(!entries.length){host.replaceChildren();return;}
     const cards=entries.map(([material,title,requirements])=>{
       const card=el('div','studio-acceptance-card'),head=el('div','studio-acceptance-card-heading');
-      const open=button('查看材料',()=>choose('material',material),'guide-action');
-      open.setAttribute('aria-label','查看材料 '+nameOf('states',material));
+      const open=button(t('查看材料'),()=>choose('material',material),'guide-action');
+      open.setAttribute('aria-label',t('查看材料 {material}',{material:nameOf('states',material)}));
       head.append(el('h4','',title),open);
       const copy=el('dl','studio-handoff-summary');renderHandoffSummary(copy,requirements);
       card.append(head,copy);return card;
     });
-    host.replaceChildren(el('h3','','验收与结项'),...cards);
+    host.replaceChildren(el('h3','',t('验收与结项')),...cards);
   }
   function renderCollaboration(){
     const entries=Object.entries(root().triggers||{}),list=$('studio-handoff-list');
     const add=$('studio-add-handoff'),hasMaterials=handoffSources().length>0;
     const hasRoles=roleList().length>0;
-    add.textContent=!hasMaterials?'添加共享材料':!hasRoles?'添加接手角色':'添加交接';
+    add.textContent=!hasMaterials?t('添加共享材料'):!hasRoles?t('添加接手角色'):t('添加交接');
     $('studio-handoff-summary').textContent=entries.length?'':!hasMaterials?
-      '先建一份共享材料，用它决定何时派工。':!hasRoles?'选一个角色来接手工作。':'选择何时派工，以及谁来办理。';
+      t('先建一份共享材料，用它决定何时派工。'):!hasRoles?t('选一个角色来接手工作。'):t('选择何时派工，以及谁来办理。');
     $('studio-handoff-summary').hidden=entries.length>0;
     list.hidden=!entries.length;
     const rows=entries.map(([key,rule])=>{
@@ -2975,13 +2977,13 @@ const agentStudio=(()=>{
         });
       });
       renderHandoffSummary(copy,[
-        ['派工',triggers+' → '+targets.join('、')],
-        ['交付',deliverySummary(rule.result,rule.roles,rule.material)+(waits.length?'':' · 不等待')],
-        ...(waits.length?[['等待',waits.join(' / ')]]:[]),
-        ...(rule.discussion?[['讨论',discussionSummary(rule)]]:[]),
+        [t('派工'),triggers+' → '+targets.join(listSeparator)],
+        [t('交付'),deliverySummary(rule.result,rule.roles,rule.material)+(waits.length?'':t(' · 不等待'))],
+        ...(waits.length?[[t('等待'),waits.join(' / ')]]:[]),
+        ...(rule.discussion?[[t('讨论'),discussionSummary(rule)]]:[]),
       ]);
-      const edit=button('编辑交接',()=>openHandoff(key));
-      edit.setAttribute('aria-label','编辑交接 · '+triggers+' · '+targets.join('、'));
+      const edit=button(t('编辑交接'),()=>openHandoff(key));
+      edit.setAttribute('aria-label',t('编辑交接 · {conditions} · {roles}',{conditions:triggers,roles:targets.join(listSeparator)}));
       row.append(copy,edit);return row;
     });
     list.replaceChildren(...rows);
@@ -2990,22 +2992,22 @@ const agentStudio=(()=>{
     $('studio-open-messages').disabled=!hasRoles;
   }
   function renderMessageSummary(){
-    const names=ids=>ids.map(id=>nameOf('characters',id)).join('、');
+    const names=ids=>ids.map(id=>nameOf('characters',id)).join(listSeparator);
     const roles=roleList(),senders=roles.filter(canSendMessage),receivers=roles.filter(canReceiveMessage);
     const unavailable=doc('states',messageMaterial)&&!messagesReady();
-    $('studio-message-summary').textContent=unavailable?'此方案已有用户消息设置。':!senders.length&&!receivers.length?
-      '为角色选择发送和接收权限。':[
-        senders.length?'发送 '+names(senders):'尚无发送角色',
-        receivers.length?'接收 '+names(receivers):'尚无接收角色',
+    $('studio-message-summary').textContent=unavailable?t('此方案已有用户消息设置。'):!senders.length&&!receivers.length?
+      t('为角色选择发送和接收权限。'):[
+        senders.length?t('发送 {roles}',{roles:names(senders)}):t('尚无发送角色'),
+        receivers.length?t('接收 {roles}',{roles:names(receivers)}):t('尚无接收角色'),
       ].join(' · ');
   }
 
   function renderCatalog(){
     const picker=$('studio-base');picker.replaceChildren();
     const existing=$('studio-edit-base'), previous=existing.value;
-    existing.replaceChildren(new Option('请选择已有配置',''));
-    const basic=el('option','','从零创建');basic.value='blank';picker.append(basic);
-    for(const [label,items] of [['内置智能体配置',catalog.templates.filter(item=>!item.path)],['发现目录',catalog.templates.filter(item=>item.path)],['我的智能体配置',catalog.profiles]]){
+    existing.replaceChildren(new Option(t('请选择已有配置'),''));
+    const basic=el('option','',t('从零创建'));basic.value='blank';picker.append(basic);
+    for(const [label,items] of [[t('内置智能体配置'),catalog.templates.filter(item=>!item.path)],[t('发现目录'),catalog.templates.filter(item=>item.path)],[t('我的智能体配置'),catalog.profiles]]){
       if(!items.length)continue;
       const group=el('optgroup');group.label=label;
       for(const item of items){const o=el('option','',configurationLabel(item));o.value=item.id;group.append(o);}
@@ -3019,30 +3021,30 @@ const agentStudio=(()=>{
     renderStartingChoices();
   }
   const recommendedStarts=[
-    ['review-and-finalize','复核与定稿','整理员提交完整稿，两位复核员分别给出结论。通过后保存定稿，退回则重送。'],
-    ['paper-simplification','简化数学论文','逐节检查能否缩短证明，把修订稿交给独立审核员。'],
-    ['danus','Danus 数学研究','协调员和研究员持续推进，有待审核的数学结论时才派发核验工作。'],
+    ['review-and-finalize',t('复核与定稿'),t('整理员提交完整稿，两位复核员分别给出结论。通过后保存定稿，退回则重送。')],
+    ['paper-simplification',t('简化数学论文'),t('逐节检查能否缩短证明，把修订稿交给独立审核员。')],
+    ['danus',t('Danus 数学研究'),t('协调员和研究员持续推进，有待审核的数学结论时才派发核验工作。')],
   ];
   const conditionNames={
-    pending:'待处理',pending_review:'待审核',accepted:'通过',revise:'退修',author_input:'待作者答复',
-    active:'有效记录',proposal:'新提案',void:'已作废',editing:'编辑中',
-    review:'整稿送审',completion:'成果验收',done:'已完成',verified:'已核验',
-    rejected:'未通过',needs_revision:'需要修订',withdrawn:'已撤回'
+    pending:t('待处理'),pending_review:t('待审核'),accepted:t('通过'),revise:t('退修'),author_input:t('待作者答复'),
+    active:t('有效记录'),proposal:t('新提案'),void:t('已作废'),editing:t('编辑中'),
+    review:t('整稿送审'),completion:t('成果验收'),done:t('已完成'),verified:t('已核验'),
+    rejected:t('未通过'),needs_revision:t('需要修订'),withdrawn:t('已撤回')
   };
   const commonMaterialNames={
-    facts:'事实图谱',glossary:'术语与定义',recheck_tasks:'依赖变更复查',
-    helper_tasks:'研究辅助任务',project_status:'课题进展',goal:'课题目标'
+    facts:t('事实图谱'),glossary:t('术语与定义'),recheck_tasks:t('依赖变更复查'),
+    helper_tasks:t('研究辅助任务'),project_status:t('课题进展'),goal:t('课题目标')
   };
   function conditionLabel(key,value){
-    if(value===null)return key==='domain.stage'?'尚未登记后续阶段':key.replace(/^domain\./,'')+'尚未填写';
-    const word=typeof value==='boolean'?(value?'是':'否'):Object.hasOwn(conditionNames,value)?conditionNames[value]:String(value);
+    if(value===null)return key==='domain.stage'?t('尚未登记后续阶段'):t('{field}尚未填写',{field:key.replace(/^domain\./,'')});
+    const word=typeof value==='boolean'?(value?t('是'):t('否')):Object.hasOwn(conditionNames,value)?conditionNames[value]:String(value);
     if(['record_state','status'].includes(key))return word;
     if(['domain.stage','domain.kind'].includes(key)&&Object.hasOwn(conditionNames,value))return word;
-    return key.replace(/^domain\./,'')+'为'+word;
+    return t('{field}为{value}',{field:key.replace(/^domain\./,''),value:word});
   }
   function taskHandoffCondition(rule,material,schema){
     const filters=Object.entries(handoffWhere(rule,schema)).map(([key,value])=>conditionLabel(key,value));
-    return material+(filters.length?' · '+filters.join('、'):'有新记录');
+    return filters.length?material+' · '+filters.join(listSeparator):t('{material}有新记录',{material});
   }
   function renderStartingChoices(){
     const cards=$('studio-start-choices'),more=$('studio-start-more');
@@ -3059,20 +3061,24 @@ const agentStudio=(()=>{
       cards.append(control);
     }
     const rest=catalog.templates.filter(item=>!spotlight.has(item.id));
-    more.replaceChildren(new Option('选择方案',''),...rest.map(t=>new Option(configurationLabel(t),t.id)));
+    more.replaceChildren(new Option(t('选择方案'),''),...rest.map(t=>new Option(configurationLabel(t),t.id)));
     $('studio-start-more-label').hidden=!rest.length;
     more.value=rest.some(t=>t.id===startSelection?.item.id)?startSelection.item.id:'';
   }
-  function renderStartingPlan(view){
+  function renderStartingPlan(view,item){
     const manifest=view.documents['agents.yaml'];
     const names=new Map(Object.entries(view.documents).filter(([p])=>/^(states|characters)\/[^/]+\.ya?ml$/.test(p))
       .map(([p,v])=>[p.split('/')[0]+'/'+idOf(p),v.name]));
     const materialDocs=new Map(Object.entries(view.documents).filter(([path])=>path.startsWith('states/')).map(([path,value])=>[idOf(path),value]));
-    const roleName=id=>names.get('characters/'+id)||id;
-    const materialName=id=>names.get('states/'+id)||(materialDocs.get(id)?.kind==='project_goal'?'项目目标':
+    const displayName=name=>!item.path&&recommendedStarts.some(([id])=>id===item.id)?t(name):name;
+    const roleName=id=>{
+      const label=names.get('characters/'+id)||id;
+      return (!item.path&&i18n?.templateRoleName?.(item.id,id,label))||label;
+    };
+    const materialName=id=>displayName(names.get('states/'+id))||(materialDocs.get(id)?.kind==='project_goal'?t('项目目标'):
       Object.hasOwn(commonMaterialNames,id)?commonMaterialNames[id]:id);
     const host=$('studio-start-plan');host.replaceChildren();
-    const roles=el('div','studio-start-roles');host.append(el('h3','','角色分工'),roles);
+    const roles=el('div','studio-start-roles');host.append(el('h3','',t('角色分工')),roles);
     const roleDocs=new Map(Object.entries(view.documents).filter(([p])=>p.startsWith('characters/')).map(([p,v])=>[idOf(p),v]));
     const instanceGroups=Object.values(manifest.deployment.instance_groups);
     for(const id of new Set([...instanceGroups.map(g=>g.character),...roleDocs.keys()])){
@@ -3080,14 +3086,14 @@ const agentStudio=(()=>{
       if(!role)continue;
       const group=instanceGroups.filter(g=>g.character===id);
       const resident=group.some(g=>g.count>0), onDemand=group.some(g=>Object.hasOwn(g,'max_concurrent')&&g.max_concurrent!==0);
-      const activation=resident&&onDemand?'常驻，也可接新任务':resident?'课题启动后开工':onDemand?'有对应任务才启动':'当前未安排自动运行';
+      const activation=resident&&onDemand?t('常驻，也可接新任务'):resident?t('课题启动后开工'):onDemand?t('有对应任务才启动'):t('当前未安排自动运行');
       const flow=role.execution?.flow;
       const item=el('div','studio-start-role');
       item.append(el('strong','',roleName(id)),el('span','',activation));
       if(flow){
         const path=Object.keys(view.documents).find(p=>p.startsWith('flows/')&&idOf(p)===flow);
         const steps=view.documents[path]?.steps;
-        if(steps?.length)item.append(el('small','',steps.map(s=>s.name||s.id).join(' → ')));
+        if(steps?.length)item.append(el('small','',steps.map(s=>displayName(s.name||s.id)).join(' → ')));
       }
       roles.append(item);
     }
@@ -3095,27 +3101,27 @@ const agentStudio=(()=>{
     if(handoffs.length){
       const list=el('ul','studio-start-handoffs');
       for(const [id,rule] of handoffs){
-        const result=Object.entries(rule.roles).map(([id,n])=>roleName(id)+(n>1?'（每次 '+n+' 份）':''));
+        const result=Object.entries(rule.roles).map(([id,n])=>roleName(id)+(n>1?t('（每次 {count} 份）',{count:n}):''));
         const li=el('li');
-        li.append(el('span','',taskHandoffCondition(rule,materialName(rule.material),materialDocs.get(rule.material))),el('span','studio-arrow','→'),el('strong','',result.join('、')));
+        li.append(el('span','',taskHandoffCondition(rule,materialName(rule.material),materialDocs.get(rule.material))),el('span','studio-arrow','→'),el('strong','',result.join(listSeparator)));
         if(rule.discussion)li.append(el('span','studio-hint',discussionLabel(rule)));
         for(const [path,flow] of Object.entries(view.documents)){
           if(!path.startsWith('flows/'))continue;
           for(const step of flow.steps.filter(step=>step.wait_for?.trigger===id)){
-            li.append(el('span','','「'+(step.name||step.id)+'」'+waitJoinLabel(step.wait_for,rule)));
+            li.append(el('span','',t('「{step}」{policy}',{step:displayName(step.name||step.id),policy:waitJoinLabel(step.wait_for,rule)})));
           }
         }
         list.append(li);
       }
-      host.prepend(el('h3','','任务怎样交接'),list);
+      host.prepend(el('h3','',t('任务怎样交接')),list);
     }
     const finish=manifest.project?.completion;
     if(finish){
       const filters=Object.entries(finish.where||{}).map(([k,v])=>conditionLabel(k,v));
       const writers=(finish.writer_roles||[]).map(roleName);
-      const outcome=filters.length?'「'+filters.join('、')+'」':'验收要求';
-      host.append(el('h3','','何时结束'),el('p','studio-start-finish',
-        materialName(finish.material)+'符合'+outcome+(writers.length?'，由'+writers.join('、')+'确认。':'时结束。')));
+      const outcome=filters.length?quoteName(filters.join(listSeparator)):t('验收要求');
+      host.append(el('h3','',t('何时结束')),el('p','studio-start-finish',
+        t('{material}符合{requirements}{approval}',{material:materialName(finish.material),requirements:outcome,approval:writers.length?t('，由{roles}确认。',{roles:writers.join(listSeparator)}):t('时结束。')})));
     }
   }
   async function chooseStartingTemplate(item){
@@ -3123,17 +3129,17 @@ const agentStudio=(()=>{
     $('studio-start-preview').hidden=true;$('studio-start-saved').hidden=true;
     $('studio-start-copy').open=false;
     startSelection={item,requestId:uid()};renderStartingChoices();
-    feedback.textContent='正在读取方案…';
+    feedback.textContent=t('正在读取方案…');
     try{
       const view=await api(apiRoot+'/source?base='+encodeURIComponent(item.id));
       if(generation!==startGeneration)return;
       startSelection.view=view;
-      renderStartingPlan(view);
-      $('studio-start-name').textContent=item.name;$('studio-start-save-name').value=item.name;
+      renderStartingPlan(view,item);
+      $('studio-start-name').textContent=templateName(item);$('studio-start-save-name').value=item.name;
       $('studio-start-preview').hidden=false;feedback.textContent='';
       $('studio-start-name').focus();
     }catch(error){
-      if(generation===startGeneration)feedback.textContent=error.message;
+      if(generation===startGeneration)feedback.textContent=t(error.message);
     }
   }
   $('studio-start-more').onchange=()=>{
@@ -3145,19 +3151,19 @@ const agentStudio=(()=>{
     event.preventDefault();
     const selected=startSelection,form=$('studio-start-save'),name=$('studio-start-save-name').value.trim();
     if(!selected?.view||startSaving||!form.reportValidity())return;
-    if(!name){$('studio-start-save-name').setCustomValidity('请填写智能体名称。');form.reportValidity();$('studio-start-save-name').setCustomValidity('');return;}
+    if(!name){$('studio-start-save-name').setCustomValidity(t('请填写智能体名称。'));form.reportValidity();$('studio-start-save-name').setCustomValidity('');return;}
     startSaving=true;$('studio-start').inert=true;
-    const feedback=$('studio-start-feedback');feedback.textContent='正在校验和保存…';
+    const feedback=$('studio-start-feedback');feedback.textContent=t('正在校验和保存…');
     try{
       const result=await api(apiRoot,{name,base:selected.item.id,base_version:selected.view.version,request_id:selected.requestId});
       catalog.profiles=[...catalog.profiles.filter(p=>p.id!==result.id),result];renderCatalog();
-      const saved=$('studio-start-saved'),heading=el('h2','','已保存「'+result.name+'」');heading.tabIndex=-1;
-      const actions=el('div','studio-actions');actions.append(button('用于新课题',()=>openTask(result),'primary'),
-        button('详细配置',()=>editProfile(result.id)),button('在配置库中查看',()=>setTab('library')));
+      const saved=$('studio-start-saved'),heading=el('h2','',t('已保存「{name}」',{name:result.name}));heading.tabIndex=-1;
+      const actions=el('div','studio-actions');actions.append(button(t('用于新课题'),()=>openTask(result),'primary'),
+        button(t('详细配置'),()=>editProfile(result.id)),button(t('在配置库中查看'),()=>setTab('library')));
       saved.replaceChildren(heading,actions);saved.hidden=false;feedback.textContent='';
       $('studio-start-preview').hidden=true;$('studio-start').inert=false;heading.focus();
     }catch(error){
-      feedback.textContent=error.message;
+      feedback.textContent=t(error.message);
     }finally{startSaving=false;$('studio-start').inert=false;}
   };
   $('studio-start-edit').onclick=()=>act(async()=>{
@@ -3212,7 +3218,7 @@ const agentStudio=(()=>{
     yamlPicker.replaceChildren(...Array.from(yamlEdit.text.keys(),path=>new Option(path,path)));
     $('studio-yaml-feedback').textContent='';$('studio-yaml-add').open=false;yamlLeave.hidden=true;yamlPicker.onchange();
     $('studio-yaml-permission-note').hidden=!Object.keys(differences().permissions).length;
-    $('studio-yaml-submit').textContent='校验并保存，返回表单';
+    $('studio-yaml-submit').textContent=t('校验并保存，返回表单');
     $('studio-yaml-download').hidden=!yamlEdit.revision;
     yamlDialog.showModal();yamlContent.focus();
   }
@@ -3228,16 +3234,16 @@ const agentStudio=(()=>{
     const kind=$('studio-yaml-kind').value,extension=kind==='prompts'?'.md':'.yaml';
     const stem=file.value.trim().replace(/\.(?:ya?ml|md)$/i,'');
     if(!/^[\p{L}\p{N}][\p{L}\p{N}_.-]*$/u.test(stem)){
-      feedback.textContent='文件名请使用文字、数字、下划线、短横线或点，并以文字或数字开头。';file.focus();return;
+      feedback.textContent=t('文件名请使用文字、数字、下划线、短横线或点，并以文字或数字开头。');file.focus();return;
     }
     const path=kind+'/'+stem+extension;
     if([...yamlEdit.text.keys()].some(other=>other.toLowerCase().replace(/\.yml$/i,'.yaml')===path.toLowerCase())){
-      feedback.textContent='已有同名文件。请从文件列表选择。';file.focus();return;
+      feedback.textContent=t('已有同名文件。请从文件列表选择。');file.focus();return;
     }
     yamlEdit.text.set(path,undefined);yamlEdit.patches.set(path,kind==='prompts'?'':'{}\n');
     yamlEdit.requestId=uid();
     yamlPicker.add(new Option(path,path));yamlPicker.value=path;
-    file.value='';$('studio-yaml-add').open=false;feedback.textContent='已添加到草稿，填写文件后一起保存。';
+    file.value='';$('studio-yaml-add').open=false;feedback.textContent=t('已添加到草稿，填写文件后一起保存。');
     yamlPicker.onchange();yamlContent.focus();
   };
   $('studio-yaml-discard-file').onclick=()=>{
@@ -3253,16 +3259,17 @@ const agentStudio=(()=>{
       const response=await scopedFetch(apiRoot+'/'+encodeURIComponent(yamlEdit.base)+'/archive',{headers:operatorHeaders()});
       if(!response.ok){
         const data=await response.json().catch(()=>({}));
-        throw Error(data.error?.message||'无法下载这份已保存的配置。');
+        throw Error(data.error?.message||t('无法下载这份已保存的配置。'));
       }
       saveBlob(await response.blob(),baseName()+'.zip');
-    }catch(error){feedback.textContent=error.message;}
+    }catch(error){feedback.textContent=t(error.message);}
   };
   yamlDialog.oncancel=event=>{
     event.preventDefault();
     if(busy)return;
     if(yamlLeave.hidden)returnFromYaml();else resumeYaml();
   };
+  globalThis.document?.addEventListener('cordate:language-change',()=>{if(dirty){clearTimeout(saveTimer);persist();}});
   window.addEventListener('beforeunload',event=>{
     if(!yamlDialog.open||!yamlHasEdits())return;
     event.preventDefault();event.returnValue='';
@@ -3277,14 +3284,14 @@ const agentStudio=(()=>{
     const path=yamlPicker.value;
     yamlContent.value=yamlEdit.patches.get(path)??yamlEdit.text.get(path)??'';
     $('studio-yaml-discard-file').hidden=yamlEdit.text.get(path)!==undefined;
-    yamlContent.parentElement.firstChild.textContent=path.startsWith('prompts/')?'提示词内容':'YAML 内容';
+    yamlContent.parentElement.firstChild.textContent=path.startsWith('prompts/')?t('提示词内容'):t('YAML 内容');
   };
   $('studio-yaml-form').onsubmit=async event=>{
     event.preventDefault();
     const yaml=yamlEdit,form=$('studio-yaml-form'),feedback=$('studio-yaml-feedback');
     if(busy||source!==yaml?.source||base!==yaml.base||!form.reportValidity())return;
     const name=$('studio-yaml-name').value.trim();
-    if(!name){feedback.textContent='请填写智能体名称。';return;}
+    if(!name){feedback.textContent=t('请填写智能体名称。');return;}
     const changes=differences(),renames=renameRequests();
     const previousPanel=tab==='flows'?'flows':workspacePanel;
     const selection={editing,selectedRole,selectedState,selectedFlow,step:activeFlowStep?.id};
@@ -3299,7 +3306,7 @@ const agentStudio=(()=>{
         if(parsed.errors.length)throw Error(parsed.errors[0].message);
         const value=parsed.toJS(),original=yaml.text.get(path);
         const prior=original===undefined?{}:ConfigYaml.parseDocument(original,{schema:'core'}).toJS();
-        if(!value||typeof value!=='object'||Array.isArray(value))throw Error('请保留 YAML 文件顶层的字段映射。');
+        if(!value||typeof value!=='object'||Array.isArray(value))throw Error(t('请保留 YAML 文件顶层的字段映射。'));
         if(original!==undefined&&same(value,prior))continue;
         changes.documents[path]=value;
         const [kind]=path.split('/'),id=idOf(path);
@@ -3308,7 +3315,7 @@ const agentStudio=(()=>{
         }
       }
       path='';
-      feedback.textContent='正在校验原生配置…';
+      feedback.textContent=t('正在校验原生配置…');
       const endpoint=yaml.revision?apiRoot+'/'+encodeURIComponent(base)+'/revisions':apiRoot;
       rememberSave(yaml.requestId,name,yaml.revision,renames,changes);
       const result=await api(endpoint,{request_id:yaml.requestId,name,base,base_version:source.version,...changes,preserve_labels:true,renames});
@@ -3324,7 +3331,7 @@ const agentStudio=(()=>{
       const step=renames.steps[selection.selectedFlow]?.[selection.step]||selection.step;
       activeFlowStep=doc('flows',selectedFlow)?.steps.find(item=>item.id===step)||null;
       showWorkspacePanel(previousPanel);
-      $('studio-feedback').textContent='已保存「'+result.name+'」。';$('studio-feedback').focus();
+      $('studio-feedback').textContent=t('已保存「{name}」。',{name:result.name});$('studio-feedback').focus();
     }catch(error){
       const configPath=error.details?.path;
       if(!path&&configPath){
@@ -3333,7 +3340,7 @@ const agentStudio=(()=>{
           return configPath===prefix||configPath.startsWith(prefix+'.');
         })||'';
       }
-      const message=error.message.replace(/^Unknown fields: /,'未知字段：').replace(/^Missing fields: /,'缺少必要字段：');
+      const message=error.message.replace(/^Unknown fields: /,t('未知字段：')).replace(/^Missing fields: /,t('缺少必要字段：'));
       feedback.textContent=[path||configPath,message].filter(Boolean).join(' · ');
       if(path){yamlPicker.value=path;yamlPicker.onchange();}
     }finally{busy=false;form.inert=false;if(feedback.textContent&&yamlDialog.open)feedback.focus();}
@@ -3342,15 +3349,19 @@ const agentStudio=(()=>{
     const item=[...catalog.profiles,...catalog.templates].find(p=>p.id===base);
     return item?.name||source?.documents['agents.yaml']?.name||base;
   }
+  function displayedBaseName(){
+    const template=catalog.templates.find(item=>item.id===base);
+    return template?templateName(template):baseName();
+  }
   function renderWorkspaceNavigation(){
     const panel=tab==='flows'?'flows':workspacePanel;
     const counts=[roleList().length,materialList().length,Object.keys(root().triggers||{}).length,flowList().length];
     for(const [id,key] of [['studio-view-objects','objects'],['studio-view-collaboration','collaboration'],['studio-flows','flows']]){
       $(id).setAttribute('aria-pressed',String(panel===key));
     }
-    $('studio-objects-count').textContent=counts[0]+' 个角色 · '+counts[1]+' 份材料';
-    $('studio-collaboration-count').textContent=counts[2]?counts[2]+' 项交接':'按需添加';
-    $('studio-flows-count').textContent=counts[3]?counts[3]+' 条流程':'按需添加';
+    $('studio-objects-count').textContent=t('{roles} 个角色 · {materials} 份材料',{roles:counts[0],materials:counts[1]});
+    $('studio-collaboration-count').textContent=counts[2]?t('{count} 项交接',{count:counts[2]}):t('按需添加');
+    $('studio-flows-count').textContent=counts[3]?t('{count} 条流程',{count:counts[3]}):t('按需添加');
     $('studio-workbench').hidden=panel!=='objects';
     $('studio-collaboration').hidden=panel!=='collaboration';
     $('studio-flow-page').hidden=panel!=='flows';
@@ -3368,11 +3379,11 @@ const agentStudio=(()=>{
     const editor=value==='create'||value==='flows', modifying=editingExisting&&editor;
     const personal=modifying&&base.startsWith('user:');
     const editTab=value==='edit'||(value==='create'&&editingExisting);
-    $('studio-page-title').textContent=editor?(editingExisting?baseName():$('studio-name').value.trim()||'未命名配置'):
-      editTab?'编辑已有智能体':value==='start'?'创建智能体配置':'智能体配置库';
-    document.title=$('studio-page-title').textContent+' · Cordate 科研工作台';
+    $('studio-page-title').textContent=editor?(editingExisting?displayedBaseName():$('studio-name').value.trim()||t('未命名配置')):
+      editTab?t('编辑已有智能体'):value==='start'?t('创建智能体配置'):t('智能体配置库');
+    document.title=t('{title} · Cordate 科研工作台',{title:$('studio-page-title').textContent});
     const route=value==='library'?'':value==='start'?'#create':value==='create'?(editingExisting?'#edit/'+encodeURIComponent(base):'#design'):'#'+value;
-    if(location.hash!==route)history.replaceState(null,'',location.pathname+route);
+    if(location.hash!==route)history.replaceState(null,'',location.pathname+(location.search||'')+route);
     $('studio-create').setAttribute('aria-pressed',String(value==='start'||(editor&&!editingExisting)));
     $('studio-edit').setAttribute('aria-pressed',String(editTab||modifying));
     $('studio-library').setAttribute('aria-pressed',String(value==='library'));
@@ -3381,7 +3392,7 @@ const agentStudio=(()=>{
     $('studio-form').hidden=!editor;
     $('studio-base-label').hidden=modifying;
     $('studio-save-copy').hidden=!personal;
-    $('studio-save').textContent=personal?'保存修改':'命名并保存';
+    $('studio-save').textContent=personal?t('保存修改'):t('命名并保存');
     if(docs&&editor){if(repaint)redraw();else renderWorkspaceNavigation();}
     $('studio-library-list').hidden=value!=='library';
     $('studio-saved').hidden=value!=='library'||!lastSaved;
@@ -3402,72 +3413,72 @@ const agentStudio=(()=>{
   }
   function profileButtons(profile,feedback){
     const actions=el('div','studio-actions');
-    actions.append(button('用于新课题',()=>openTask(profile),'primary'),
-      button('编辑智能体配置',()=>editProfile(profile.id)));
+    actions.append(button(t('用于新课题'),()=>openTask(profile),'primary'),
+      button(t('编辑智能体配置'),()=>editProfile(profile.id)));
     if(catalog.can_open_folders)actions.append(localFolders.button({target:'agent_profile',key:profile.id},feedback));
-    actions.append(button('删除智能体配置',async()=>{
+    actions.append(button(t('删除智能体配置'),async()=>{
       const draft=storedDraft(), active=base===profile.id;
-      const draftWarning=(active&&dirty)||(draft?.base===profile.id&&draft.dirty)?'此配置的未保存草稿也会清除。':'';
-      if(!window.confirm('确定从配置库删除「'+profile.name+'」？此操作无法撤销。'+draftWarning))return;
+      const draftWarning=(active&&dirty)||(draft?.base===profile.id&&draft.dirty)?t('此配置的未保存草稿也会清除。'):'';
+      if(!window.confirm(t('确定从配置库删除「{name}」？此操作无法撤销。{notice}',{name:profile.name,notice:draftWarning})))return;
       await api(apiRoot+'/'+encodeURIComponent(profile.id),{updated_at:profile.updated_at},'DELETE');
       catalog.profiles=catalog.profiles.filter(item=>item.id!==profile.id);
       if(lastSaved?.id===profile.id)lastSaved=null;
       if(base===profile.id){clearTimeout(saveTimer);source=null;base='blank';dirty=false;editingExisting=false;}
       if(storedDraft()?.base===profile.id){try{sessionStorage.removeItem(storeKey);}catch{}}
-      renderCatalog();setTab('library');notice('已删除「'+profile.name+'」。');
+      renderCatalog();setTab('library');notice(t('已删除「{name}」。',{name:profile.name}));
     }));
     return actions;
   }
   function libraryRows(){
     const host=$('studio-library-list');host.replaceChildren();
     const importer=el('input');importer.type='file';importer.accept='.zip';importer.hidden=true;
-    host.append(button('导入原生智能体配置 ZIP',()=>importer.click(),'secondary'),importer);
+    host.append(button(t('导入原生智能体配置 ZIP'),()=>importer.click(),'secondary'),importer);
     importer.onchange=()=>act(async()=>{
       const file=importer.files[0];if(!file)return;
       const q=new URLSearchParams({request_id:uid(),name:file.name.replace(/\.zip$/i,'')||'导入智能体配置'});
       const response=await scopedFetch(apiRoot+'/import?'+q,{method:'POST',headers:{...operatorHeaders(),'Content-Type':'application/zip'},body:file});
-      const result=await response.json();if(!response.ok)throw Error(result.error?.message||'导入失败');
-      catalog.profiles.push(result);renderCatalog();libraryRows();notice('已导入「'+result.name+'」。');
+      const result=await response.json();if(!response.ok)throw Error(result.error?.message||t('导入失败'));
+      catalog.profiles.push(result);renderCatalog();libraryRows();notice(t('已导入「{name}」。',{name:result.name}));
     });
-    host.append(el('h2','','我的智能体配置'));
+    host.append(el('h2','',t('我的智能体配置')));
     for(const profile of catalog.profiles){
       const card=el('article','panel studio-library-card'),copy=el('div');
-      const details=[profile.roles+' 个角色',profile.materials+' 份材料'];
-      if(profile.flows)details.push(profile.flows+' 个固定流程');
-      if(profile.triggers)details.push(profile.triggers+' 条触发规则');
+      const details=[t('{count} 个角色',{count:profile.roles}),t('{count} 份材料',{count:profile.materials})];
+      if(profile.flows)details.push(t('{count} 个固定流程',{count:profile.flows}));
+      if(profile.triggers)details.push(t('{count} 条触发规则',{count:profile.triggers}));
       const dates=el('p','profile-dates');
-      for(const [label,stamp] of [['创建时间',profile.created_at],['最近保存',profile.updated_at]]){
+      for(const [label,stamp] of [[t('创建时间'),profile.created_at],[t('最近保存'),profile.updated_at]]){
         const item=el('span','',label+' '), date=new Date(stamp);
         if(stamp&&Number.isFinite(date.getTime())){
-          const time=el('time','',date.toLocaleString('zh-CN',{hour12:false}));
+          const time=el('time','',date.toLocaleString(i18n?.locale()||'zh-CN',{hour12:false}));
           time.dateTime=stamp;item.append(time);
-        }else item.append('未记录');
+        }else item.append(t('未记录'));
         dates.append(item);
       }
       const feedback=el('p','profile-folder-feedback');feedback.setAttribute('role','status');
       copy.append(el('h3','',profile.name),el('p','',details.join(' · ')),dates,feedback);
       card.append(copy,profileButtons(profile,feedback));host.append(card);
     }
-    if(!catalog.profiles.length)host.append(el('p','empty panel','尚未保存自己的智能体配置。'));
-    for(const [label,items] of [['内置智能体配置',catalog.templates.filter(t=>!t.path)],['发现目录',catalog.templates.filter(t=>t.path)]]){
+    if(!catalog.profiles.length)host.append(el('p','empty panel',t('尚未保存自己的智能体配置。')));
+    for(const [label,items] of [[t('内置智能体配置'),catalog.templates.filter(t=>!t.path)],[t('发现目录'),catalog.templates.filter(t=>t.path)]]){
       if(!items.length)continue;
       host.append(el('h2','',label));
       const options=el('div','template-options');
       for(const template of items){
         options.append(button(configurationLabel(template),()=>editProfile(template.id)));
       }
-      options.setAttribute('aria-label','选择智能体配置作为起点');host.append(options);
+      options.setAttribute('aria-label',t('选择智能体配置作为起点'));host.append(options);
     }
   }
   function canReplace(){
     if(lastSaved)return true;
     let unsaved=dirty;
     if(!source)unsaved=storedDraft()?.dirty;
-    return !unsaved||window.confirm('当前草稿有未保存的修改。放弃这些修改并加载其他配置？');
+    return !unsaved||window.confirm(t('当前草稿有未保存的修改。放弃这些修改并加载其他配置？'));
   }
   async function swap(id,restored){
     const generation=++loading, oldBase=base, form=$('studio-form');
-    form.inert=true;$('studio-feedback').textContent='正在读取起始智能体配置…';
+    form.inert=true;$('studio-feedback').textContent=t('正在读取起始智能体配置…');
     try{
       const receipt=restored?.pending_save;
       const savedCopy=receipt?.target==='user:'+receipt?.request_id&&receipt.target!==id;
@@ -3512,13 +3523,13 @@ const agentStudio=(()=>{
         editing=restored.editing==='material'?'material':'role';
         const selection=confirmed&&receipt?receipt:restored;
         selectedRole=selection.selectedRole;selectedState=selection.selectedState;selectedFlow=selection.selectedFlow;
-        if(confirmed){$('studio-name').value=baseName();persist();$('studio-draft').textContent='已保存';}
-        else{dirty=restored.dirty??true;$('studio-draft').textContent=dirty?'已恢复草稿':'';}
+        if(confirmed){$('studio-name').value=baseName();persist();$('studio-draft').textContent=t('已保存');}
+        else{dirty=restored.dirty??true;$('studio-draft').textContent=dirty?t('已恢复草稿'):'';}
       }
-      $('studio-feedback').textContent=confirmed?'已保存「'+baseName()+'」。':
-        restored&&restored.version!==source.version?'起始智能体配置已更新。已恢复你的修改，请核对后保存。':'';
+      $('studio-feedback').textContent=confirmed?t('已保存「{name}」。',{name:baseName()}):
+        restored&&restored.version!==source.version?t('起始智能体配置已更新。已恢复你的修改，请核对后保存。'):'';
       $('studio-saved').hidden=true;redraw();
-    }catch(e){if(generation===loading){$('studio-base').value=oldBase;$('studio-feedback').textContent=e.message;}throw e;}
+    }catch(e){if(generation===loading){$('studio-base').value=oldBase;$('studio-feedback').textContent=t(e.message);}throw e;}
     finally{if(generation===loading)form.inert=false;}
   }
   async function prepareDraft(){
@@ -3541,7 +3552,7 @@ const agentStudio=(()=>{
          (saved?.dirty&&saved.editingExisting&&saved.base===requested)){
         setTab('edit');await editProfile(requested);return;
       }
-      notice('这份配置已更新或不在当前配置库中，请选择要编辑的配置。');
+      notice(t('这份配置已更新或不在当前配置库中，请选择要编辑的配置。'));
     }
     setTab(view);
     if(view==='create'&&workspacePanel==='objects')$('studio-editor').querySelector('.guide-name')?.focus({preventScroll:true});
@@ -3560,12 +3571,14 @@ const agentStudio=(()=>{
     if(!$('studio-use-form').reportValidity())return;
     const submit=$('studio-use-submit');submit.disabled=true;
     const data={request_id:taskKey,name:$('studio-task-name').value.trim(),problem:$('studio-task-problem').value.trim()};
-    const feedback=$('studio-use-feedback');feedback.textContent='正在创建课题目录…';
+    const language=$('studio-task-output-language').value;
+    if(language)data.output_language=language;
+    const feedback=$('studio-use-feedback');feedback.textContent=t('正在创建课题目录…');
     try{
       const result=await api(apiRoot+'/'+encodeURIComponent(useProfile.id)+'/projects',data);
       const quote=s=>"'"+s.replaceAll("'","'\"'\"'")+"'";
-      feedback.textContent='已创建课题：'+result.directory+'\n启动工作台：cordate run '+quote(result.directory);
-    }catch(err){feedback.textContent=err.message;submit.disabled=false;}
+      feedback.textContent=t('已创建课题：{directory}\n启动工作台：cordate run {command}',{directory:result.directory,command:quote(result.directory)});
+    }catch(err){feedback.textContent=t(err.message);submit.disabled=false;}
   };
   $('studio-add-role').onclick=()=>act(()=>addRole());
   $('studio-role-template').onclick=()=>openStarters();
@@ -3624,7 +3637,7 @@ const agentStudio=(()=>{
     return null;
   }
   function labeledControl(host,label){
-    return [...(host?.querySelectorAll('[aria-label]')||[])].find(control=>control.getAttribute('aria-label')===label);
+    return [...(host?.querySelectorAll('[aria-label]')||[])].find(control=>control.getAttribute('aria-label')===t(label));
   }
   function showSaveIssue(issue,message){
     let feedback=$('studio-feedback'),control;
@@ -3651,8 +3664,8 @@ const agentStudio=(()=>{
       const panel=$('studio-flow-page'),index=steps.indexOf(activeFlowStep)+1;
       const label=field==='identifier'?identifierLabels[issue.step?'steps':'flows']:
         field.startsWith('wait_for.join')?'什么时候继续':field.startsWith('wait_for')?'这一步必须等哪条交接':
-        issue.step?'步骤 '+index+(field.startsWith('prompt')?' 提示词':' 名称'):'流程名称';
-      const outcome=field.startsWith('wait_for')&&/唤醒状态|反馈条件/.test(message)&&panel.querySelector('[aria-label^="收到「"]');
+        issue.step?(field.startsWith('prompt')?t('步骤 {number} 提示词',{number:index}):t('步骤 {number} 名称',{number:index})):'流程名称';
+      const outcome=field.startsWith('wait_for')&&/唤醒状态|反馈条件/.test(message)&&panel.querySelector('[data-wait-outcome]');
       control=outcome||labeledControl(panel,label)||panel.querySelector('.flow-outline [aria-current]')||labeledControl(panel,'选择流程');
     }else{
       editing=kind;
@@ -3660,18 +3673,18 @@ const agentStudio=(()=>{
       showWorkspacePanel('objects');
       const editor=$('studio-editor'),choosingFlow=issue.flow||/flow/i.test(message);
       if(issue.group){
-        message+='\n检查已有部署时可用 YAML 查看组「'+issue.group+'」。采用方案后，组参数在课题运行设置中调整。';
+        message+=t('\n检查已有部署时可用 YAML 查看组「{group}」。采用方案后，组参数在课题运行设置中调整。',{group:issue.group});
       }else if(field==='identifier'){
         control=labeledControl(editor,identifierLabels[kind==='role'?'characters':'states']);
       }else if(kind==='role'){
         control=choosingFlow?labeledControl(editor,'选择 Flow')||labeledControl(editor,'运行模式'):
           field.startsWith('execution.loop')?labeledControl(editor,'默认运行轮次'):
-          field.startsWith('permission')?labeledControl(editor,'选择或新建写入材料'):
+          field.startsWith('permission')?labeledControl(editor,t('选择或新建{permission}材料',{permission:permissionLabel.write})):
           editor.querySelector(field.startsWith('prompt')?'.guide-duty':'.guide-name');
       }else{
         const materialField=savePathTarget(field,Object.keys(doc('states',id).domain_fields||{}),['domain_fields.','graph_links.']);
         if(materialField){
-          labeledControl(editor,'编辑 '+materialField.id)?.click();
+          labeledControl(editor,t('编辑 {field}',{field:materialField.id}))?.click();
           const wanted=materialField.field==='description'?'字段说明':'字段类型';
           control=labeledControl(editor.querySelector('.material-field-editor'),wanted);
         }
@@ -3680,7 +3693,7 @@ const agentStudio=(()=>{
         control||=labeledControl(editor,label);
       }
     }
-    feedback.textContent=message;
+    feedback.textContent=t(message);
     if(control&&!control.disabled&&!control.closest('[hidden]')){
       for(let fold=control.closest('details');fold;fold=fold.parentElement.closest('details'))fold.open=true;
       if((field==='identifier'||field==='name')&&control.hasAttribute('aria-describedby'))setNameIssue(control,message);
@@ -3692,27 +3705,27 @@ const agentStudio=(()=>{
     }else{feedback.tabIndex=-1;feedback.focus();}
   }
   function saveIssueMessage(error){
-    const message=error.message||'无法保存本次修改。';
+    const message=error.message||t('无法保存本次修改。');
     const translations={
-      'Triggers require shared material':'请为交接选择一份共享材料。',
-      'Trigger where must be an equality mapping':'请重新设置交接的触发条件。',
-      'Unknown trigger role':'请选择已经创建的承办角色。',
-      'Trigger roles must be a nonempty role/count mapping':'请为交接添加至少一位承办角色。',
-      'Triggered role must be allowed to read the source material':'请给承办角色补上读取来源材料的权限。',
-      'Unknown role flow':'请选择一个现有 Flow，或创建一个新 Flow。',
-      'Unknown selected flow':'请选择一个现有 Flow，或创建一个新 Flow。',
-      'Flow mode needs a flow ID':'请选择一个现有 Flow，或创建一个新 Flow。',
-      'Prompt must name a package prompts file':'请为这个角色或步骤填写提示词。',
-      'Role name must be nonempty text':'请填写角色名称。',
-      'Flow name must be nonempty text':'请填写流程名称。',
-      'Step name must be nonempty text':'请填写步骤名称。',
-      'Flow must have steps':'请给这个流程添加至少一个步骤。',
-      'Expected an object':'这里需要一组配置字段，请检查填写内容。',
-      'Expected a list of nonempty strings':'请检查列表中的各项，并移除空值。',
-      'Duplicate list item':'请移除重复项。',
+      'Triggers require shared material':t('请为交接选择一份共享材料。'),
+      'Trigger where must be an equality mapping':t('请重新设置交接的触发条件。'),
+      'Unknown trigger role':t('请选择已经创建的承办角色。'),
+      'Trigger roles must be a nonempty role/count mapping':t('请为交接添加至少一位承办角色。'),
+      'Triggered role must be allowed to read the source material':t('请给承办角色补上读取来源材料的权限。'),
+      'Unknown role flow':t('请选择一个现有 Flow，或创建一个新 Flow。'),
+      'Unknown selected flow':t('请选择一个现有 Flow，或创建一个新 Flow。'),
+      'Flow mode needs a flow ID':t('请选择一个现有 Flow，或创建一个新 Flow。'),
+      'Prompt must name a package prompts file':t('请为这个角色或步骤填写提示词。'),
+      'Role name must be nonempty text':t('请填写角色名称。'),
+      'Flow name must be nonempty text':t('请填写流程名称。'),
+      'Step name must be nonempty text':t('请填写步骤名称。'),
+      'Flow must have steps':t('请给这个流程添加至少一个步骤。'),
+      'Expected an object':t('这里需要一组配置字段，请检查填写内容。'),
+      'Expected a list of nonempty strings':t('请检查列表中的各项，并移除空值。'),
+      'Duplicate list item':t('请移除重复项。'),
     };
     return Object.hasOwn(translations,message)?translations[message]:
-      message.replace(/^Unknown fields: /,'未知字段：').replace(/^Missing fields: /,'缺少必要字段：');
+      message.replace(/^Unknown fields: /,t('未知字段：')).replace(/^Missing fields: /,t('缺少必要字段：'));
   }
 
   $('studio-form').onsubmit=e=>{
@@ -3722,13 +3735,13 @@ const agentStudio=(()=>{
       const needsDuty=base==='blank'||!Object.hasOwn(source.documents,method(id))||docs[method(id)]!==source.documents[method(id)];
       const roleText=String(docs[method(id)]||'').trim();
       if(needsDuty&&(!roleText||roleText===roleOutline.trim())){
-        return showSaveIssue({kind:'role',id,field:'prompt'},'请填写这个角色的工作职责。');
+        return showSaveIssue({kind:'role',id,field:'prompt'},t('请填写这个角色的工作职责。'));
       }
     }
     for(const id of roleList()){
       const execution=doc('characters',id).execution;
       if(execution?.mode==='flow'&&!flowList().includes(execution.flow)){
-        return showSaveIssue({kind:'role',id,field:'execution.flow',flow:true},'请选择一个现有 Flow，或创建一个新 Flow。');
+        return showSaveIssue({kind:'role',id,field:'execution.flow',flow:true},t('请选择一个现有 Flow，或创建一个新 Flow。'));
       }
     }
     $('studio-save-feedback').textContent='';
@@ -3741,13 +3754,13 @@ const agentStudio=(()=>{
       const name=doc('characters',id).name?.trim();
       if(name)$('studio-name').value=name.slice(0,120);
     }
-    $('studio-name-title').textContent=saveRevision?'保存修改':editingExisting?'保存为新配置':'保存智能体配置';
+    $('studio-name-title').textContent=saveRevision?t('保存修改'):editingExisting?t('保存为新配置'):t('保存智能体配置');
     $('studio-name-dialog').showModal();$('studio-name').focus();
   };
   $('studio-name-form').onsubmit=async e=>{
     e.preventDefault();if(!source||busy||!$('studio-name-form').reportValidity())return;
     busy=true;$('studio-form').inert=true;
-    const form=$('studio-name-form'),feedback=$('studio-save-feedback');form.inert=true;feedback.textContent='正在校验配置…';
+    const form=$('studio-name-form'),feedback=$('studio-save-feedback');form.inert=true;feedback.textContent=t('正在校验配置…');
     let renames;
     try{
       const endpoint=saveRevision?apiRoot+'/'+encodeURIComponent(base)+'/revisions':apiRoot;
@@ -3779,7 +3792,7 @@ const agentStudio=(()=>{
       renderCatalog();$('studio-base').value=base;$('studio-name').value=result.name;
       feedback.textContent='';$('studio-name-dialog').close();setTab(tab,repaint);
       if(!repaint){const editor=$(tab==='flows'?'studio-flow-page':'studio-editor');editor.querySelectorAll('.studio-prompt-preview').forEach(loadSavedPrompt);}
-      $('studio-feedback').textContent='已保存「'+result.name+'」。';$('studio-draft').textContent='已保存';
+      $('studio-feedback').textContent=t('已保存「{name}」。',{name:result.name});$('studio-draft').textContent=t('已保存');
       persist();window.scrollTo(...scroll);
     }catch(err){
       const issue=renames&&saveIssueTarget(err,renames),message=saveIssueMessage(err);
@@ -3788,7 +3801,7 @@ const agentStudio=(()=>{
         $('studio-name-dialog').close();
         pendingSave=null;
         showSaveIssue(issue,message);
-      }else{feedback.textContent=message;feedback.focus();}
+      }else{feedback.textContent=t(message);feedback.focus();}
     }
     finally{busy=false;form.inert=false;$('studio-form').inert=false;}
   };
@@ -3820,9 +3833,9 @@ const agentStudio=(()=>{
   $('studio-project-goal').onclick=()=>act(openProjectGoal);
   $('studio-goal-close').onclick=()=>$('studio-goal-dialog').close();
   $('studio-goal-customize').onclick=()=>act(customizeProjectGoal);
-  section('runtime','方案运行默认值',runtimeDefaultsPanel);
-  section('rules','材料触发',rulesPanel);
-  section('finish','结束条件与限额',finishPanel);
+  section('runtime',t('方案运行默认值'),runtimeDefaultsPanel);
+  section('rules',t('材料触发'),rulesPanel);
+  section('finish',t('结束条件与限额'),finishPanel);
   window.addEventListener('pagehide',persist);
   return {open};
 })();

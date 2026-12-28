@@ -48,9 +48,11 @@ def _is_running_workbench(port):
 def run_workbench(port, *, developer=False, open_browser=False):
     import uvicorn
     from ..config.workbench import remember_interpreter
+    from ..operator_locale import operator_text
 
+    text = operator_text()
     if not 1 <= port <= 65535:
-        raise ResearchError("invalid_port", "端口应在 1–65535 之间")
+        raise ResearchError("invalid_port", text("端口应在 1–65535 之间", "The port must be between 1 and 65535."))
     host = "127.0.0.1"
     url = f"http://{host}:{port}/"
     try:
@@ -59,20 +61,24 @@ def run_workbench(port, *, developer=False, open_browser=False):
         if exc.errno != errno.EADDRINUSE:
             raise
         if not developer and _is_running_workbench(port):
-            print(f"Cordate 工作台已在运行：{url}")
+            print(text(f"Cordate 工作台已在运行：{url}", f"Cordate Workbench is already running at {url}"))
             return
-        raise ResearchError("port_busy", f"端口 {port} 已被占用。请用 --port 指定其他端口。") from None
+        raise ResearchError("port_busy", text(f"端口 {port} 已被占用。请用 --port 指定其他端口。",
+                                              f"Port {port} is already in use. Choose another port with --port.")) from None
 
     with listener:
         if not developer:
             remember_interpreter()
         if developer:
             from .developer import provision
-            print(f"开发者提示词编辑页 {url}developer/  用户名 developer，密码文件 {provision()}", file=sys.stderr, flush=True)
+            password_file = provision()
+            print(text(f"开发者提示词编辑页 {url}developer/  用户名 developer，密码文件 {password_file}",
+                       f"Developer prompt editor at {url}developer/ · username developer · password file {password_file}"),
+                  file=sys.stderr, flush=True)
         ticket = secrets.token_urlsafe(32) if developer and open_browser else None
         application = create_home_app(port, developer=developer, launch_ticket=ticket)
         config = uvicorn.Config(application, host=host, port=port, access_log=False)
-        print(f"Cordate 工作台网址：{url}", file=sys.stderr, flush=True)
+        print(text(f"Cordate 工作台网址：{url}", f"Cordate Workbench is available at {url}"), file=sys.stderr, flush=True)
         server = uvicorn.Server(config)
         if ticket:
             # The listening socket is already ours. The fragment stays in the
@@ -80,7 +86,7 @@ def run_workbench(port, *, developer=False, open_browser=False):
             threading.Thread(target=webbrowser.open, args=(url + "developer/#login=" + ticket,), daemon=True).start()
         server.run(sockets=[listener])
         if not server.started:
-            raise ResearchError("workbench_unavailable", "工作台未完成启动")
+            raise ResearchError("workbench_unavailable", text("工作台未完成启动", "The workbench did not finish starting."))
 
 
 def landing_page(*, node=False):

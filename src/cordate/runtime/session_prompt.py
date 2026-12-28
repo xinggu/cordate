@@ -458,6 +458,19 @@ def project_goal_instructions(snapshot=None):
     return text
 
 
+_OUTPUT_LANGUAGE_INSTRUCTIONS = {
+    "en": "Write newly authored research prose, including progress notes, reviews and reports, in English. "
+          "Follow any language explicitly required by the current task or publication. "
+          "Preserve source quotations, cited titles, formulas, identifiers and required machine-readable values.",
+    "zh-CN": "新撰写的研究进展、审查意见、报告等科研正文采用简体中文。"
+             "当前任务或出版物明确指定语言时，以该要求为准。保留原文引语、引文标题、公式、标识和固定的机器可读值。",
+}
+
+
+def research_language_instruction(config):
+    return _OUTPUT_LANGUAGE_INSTRUCTIONS.get(config.output_language)
+
+
 def assemble_instructions(config, resolved, directory, permissions, replacement=None, *, goal=None):
     """Track the boundaries at assembly. Scientific Markdown may contain arbitrary headings."""
     wrappers = overrides("framework")
@@ -501,6 +514,8 @@ def assemble_instructions(config, resolved, directory, permissions, replacement=
     for name in resolved.get("instruction_assets", ()):
         (text,) = config.prompt_parts({}, [name]).values()
         sections.append({"title": "指令协议", "source": name, "text": text})
+    if language := research_language_instruction(config):
+        section("科研产出语言", language)
     return sections
 
 

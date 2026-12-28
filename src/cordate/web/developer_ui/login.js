@@ -1,3 +1,4 @@
+const {t,init}=globalThis.CordateI18n;
 const path = location.pathname;
 const pageUrl = path + location.search;
 const storageKey = 'cordate-developer-session:' + path;
@@ -23,7 +24,7 @@ async function post(route, data, session) {
   if (session) headers['X-Cordate-Developer-Session'] = session;
   const response = await fetch(route, {method:'POST', credentials:'same-origin', cache:'no-store', headers, body:JSON.stringify(data)});
   const result = await response.json();
-  if (!response.ok) throw Error(result.detail || result.error?.message || '登录失败，请重试。');
+  if (!response.ok) throw Error(result.detail || result.error?.message || t('登录失败，请重试。'));
   return result;
 }
 async function enter(session) {
@@ -31,17 +32,18 @@ async function enter(session) {
   const response = await fetch('./', {headers, credentials:'same-origin', cache:'no-store'});
   if (response.status === 401) {
     remember(null);
-    throw Error('开发者会话已过期。');
+    throw Error(t('开发者会话已过期。'));
   }
-  if (!response.ok) throw Error('暂时无法打开管理页面，请重试。');
+  if (!response.ok) throw Error(t('暂时无法打开管理页面，请重试。'));
   const page = new DOMParser().parseFromString(await response.text(), 'text/html');
-  if (!page.getElementById('source')) throw Error('未收到管理页面，请重新登录。');
+  if (!page.getElementById('source')) throw Error(t('未收到管理页面，请重新登录。'));
   const {startPanel} = await import('./panel.js');
   const style = document.createElement('link');
   style.rel = 'stylesheet'; style.href = 'panel.css';
   document.head.append(style);
-  document.body.replaceChildren(...page.body.children);
+  document.body.replaceWith(document.importNode(page.body, true));
   document.title = page.title;
+  init();
   remember(session);
   if (signedOut) history.replaceState(null, '', pageUrl);
   startPanel(session, async () => {
@@ -53,12 +55,12 @@ async function enter(session) {
 }
 async function login(data) {
   button.disabled = localButton.disabled = true;
-  status.textContent = data.local ? '正在验证本机身份…' : '正在登录…';
+  status.textContent = data.local ? t('正在验证本机身份…') : t('正在登录…');
   try {
     await enter((await post('session', data)).session);
     return true;
   } catch (error) {
-    status.textContent = error.message;
+    status.textContent = t(error.message);
     return false;
   } finally {
     button.disabled = localButton.disabled = false;
@@ -68,20 +70,20 @@ localButton.onclick = () => login({local:true});
 form.addEventListener('submit', async event => {
   event.preventDefault();
   const selected = file.files[0];
-  if (selected && selected.size > 256) {status.textContent = '请选择启动时生成的 developer.token 文件。'; return;}
+  if (selected && selected.size > 256) {status.textContent = t('请选择启动时生成的 developer.token 文件。'); return;}
   try {
     const credential = (selected ? await selected.text() : password.value).trim();
-    if (!credential) {status.textContent = '请选择凭证文件，或粘贴文件中的内容。'; return;}
+    if (!credential) {status.textContent = t('请选择凭证文件，或粘贴文件中的内容。'); return;}
     password.value = ''; file.value = '';
     await login({credential});
-  } catch { status.textContent = '无法读取文件，请重新选择。'; }
+  } catch { status.textContent = t('无法读取文件，请重新选择。'); }
 });
 file.onchange = () => { if (file.files.length) password.value = ''; };
 password.oninput = () => { if (password.value) file.value = ''; };
 async function start() {
   if (ticket && await login({ticket})) return;
   if (signedOut) {
-    status.textContent = '已退出开发者会话。';
+    status.textContent = t('已退出开发者会话。');
   } else {
     let saved;
     try { saved = sessionStorage.getItem(storageKey); } catch {}

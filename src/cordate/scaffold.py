@@ -7,7 +7,7 @@ from pathlib import Path
 import tempfile
 import yaml
 from .errors import ResearchError
-from .config.loader import group_enabled, yaml_bytes
+from .config.loader import group_enabled, validate_output_language, yaml_bytes
 from .config.sources import install_snapshot, is_user_template, profile_layout_lock, suggested_template, template_directory, write_reference
 
 EXECUTORS = {
@@ -129,6 +129,7 @@ def initialize_project(
     project_id=None,
     project_name=None,
     problem=None,
+    output_language=None,
     node_id="node-a",
     owner_name=None, owner_email=None, display_name=None, node_profile=None,
     participation="single_node",
@@ -142,6 +143,8 @@ def initialize_project(
     idle=False,
     creation=None,
 ):
+    if output_language is not None:
+        validate_output_language(output_language)
     if template is None:
         template = suggested_template(problem) or "research"
     destination = _empty_destination(destination)
@@ -186,6 +189,7 @@ def initialize_project(
                 project_id=project_id,
                 project_name=project_name,
                 problem=problem,
+                output_language=output_language,
                 node_id=node_id,
                 owner_name=owner_name, owner_email=owner_email, display_name=display_name,node_profile=node_profile,
                 participation=participation,
@@ -216,6 +220,7 @@ def _initialize_staged(
     project_id,
     project_name,
     problem,
+    output_language,
     node_id,
     owner_name, owner_email, display_name, node_profile,
     participation,
@@ -264,6 +269,8 @@ def _initialize_staged(
         topic["name"] = project_name
     if problem is not None:
         topic["problem"] = problem
+    if output_language is not None:
+        topic["output_language"] = output_language
     if raw["project"].get("master_node_id"):
         raw["project"].pop("master_node_id")
     if "network" in raw["project"]:

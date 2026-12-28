@@ -25,12 +25,21 @@ class SpaceHandoffTests(unittest.IsolatedAsyncioTestCase):
                     self.assertIsNone(node.state.goal_material)
                     first = (await client.get("/api/workbench/summary")).json()
                     self.assertEqual({"mode": "system", "status": "running"}, first["goal_phase"])
+                    self.assertEqual("blank", first["agent_profile"]["template"])
+                    self.assertEqual({"notes": "研究笔记"}, first["agent_profile"]["material_labels"])
+                    self.assertEqual({"researcher": "研究者"}, first["agent_profile"]["role_labels"])
+                    self.assertEqual({"researcher": "researcher"}, first["roles"])
                     for action, status in (("pause", "paused"), ("stop", "stopped")):
                         receipt = await client.post("/api/project/control", json={"action": action})
                         self.assertEqual("committed", receipt.json()["status"])
                         current = (await client.get("/api/workbench/summary")).json()
                         self.assertEqual({"mode": "system", "status": status}, current["goal_phase"])
                         self.assertFalse(current["runtime"]["project_completed"])
+                    path = "states/notes.yaml"
+                    customized = node.config.read_text(path).replace("研究笔记", "自定名称", 1)
+                    await node.edit_config({path: customized}, node.config.version)
+                    edited = (await client.get("/api/workbench/summary")).json()
+                    self.assertEqual({}, edited["agent_profile"]["material_labels"])
 
     async def test_materials_page_supports_progress_without_single_record_handoffs(self):
         import httpx

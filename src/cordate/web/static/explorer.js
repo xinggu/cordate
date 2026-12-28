@@ -1,6 +1,6 @@
 'use strict';
 
-const kindLabels={project_goal:'项目目标状态',graph:'图谱',list:'列表',message_board:'留言板',document:'文档',folder:'文件夹',other:'其他'};
+const kindLabels={project_goal:cordateText("项目目标状态"),graph:cordateText("图谱"),list:cordateText("列表"),message_board:cordateText("留言板"),document:cordateText("文档"),folder:cordateText("文件夹"),other:cordateText("其他")};
 const typeLabel=s=>kindLabels[s.kind]||s.kind;
 const byKind=kind=>schemas.filter(s=>s.kind===kind);
 const graphSchemas=()=>byKind('graph');
@@ -30,8 +30,11 @@ function icon(name) {
   const graphic=svg('svg',{class:'icon','aria-hidden':true});
   graphic.append(svg('use',{href:'#i-'+name}));return graphic;
 }
-function matName(key){const name=schemas.find(s=>s.material===key)?.name;return name||key;}
-function prettyStatus(key){return key||'记录';}
+function matName(key,display){
+  const label=display||schemas.find(s=>s.material===key)?.name||key;
+  return CordateI18n.templateMaterialName?.(lastStatus?.agent_profile,key,label) ?? label;
+}
+function prettyStatus(key){return key||cordateText("记录");}
 function tag(label,color='neutral') {return el('span','tag '+color,label);}
 function stateTag(key){return tag(prettyStatus(key),'neutral');}
 function statusOf(r){return r.record_state==='void'?'void':r.status||'';}
@@ -47,7 +50,7 @@ function materialFieldCaption(key,description){
 
 function materialReferenceEditor(def,value){
   const box=el('div','board-ref-field'), mat=el('select'), id=el('input');
-  mat.setAttribute('aria-label','引用材料');id.setAttribute('aria-label','记录编号');id.placeholder='记录编号';
+  mat.setAttribute('aria-label',cordateText("引用材料"));id.setAttribute('aria-label',cordateText("记录编号"));id.placeholder=cordateText("记录编号");
   const rules=def.reference_where?.any_of||[def.reference_where||{}];
   for(const s of schemas.filter(s=>rules.some(rule=>!rule.material||s.material===rule.material))){
     const option=el('option','',matName(s.material));option.value=s.material;mat.append(option);
@@ -55,12 +58,12 @@ function materialReferenceEditor(def,value){
   if(value){mat.value=value.material;id.value=value.id;}
   id.required=!!def.required;box.append(mat,id);
   return {element:box,value:()=>{if(!id.value.trim())return undefined;
-    if(!mat.value)throw Error('请选择可读的引用材料。');return {material:mat.value,id:id.value.trim()};}};
+    if(!mat.value)throw Error(cordateText("请选择可读的引用材料。"));return {material:mat.value,id:id.value.trim()};}};
 }
 function materialFieldNumber(text,def){
   const raw=text.trim();
   const match=/^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/.exec(raw);
-  if(!match||!(match[2]||match[3]))throw Error('请输入有效数值');
+  if(!match||!(match[2]||match[3]))throw Error(cordateText("请输入有效数值"));
   const fraction=match[3]||'';
   const digits=(match[2]+fraction).replace(/^0+/,'');
   const shift=Number(match[4]||0)-fraction.length;
@@ -68,23 +71,23 @@ function materialFieldNumber(text,def){
   if(digits){
     const whole=shift>=0||(digits.length+shift>0&&!/[1-9]/.test(digits.slice(shift)));
     if(whole){
-      if(digits.length+shift>1024*1024)throw Error('整数展开后超过材料操作大小限制');
+      if(digits.length+shift>1024*1024)throw Error(cordateText("整数展开后超过材料操作大小限制"));
       const magnitude=shift>=0?digits+'0'.repeat(shift):digits.slice(0,shift);
       const exact=BigInt((match[1]==='-'?'-':'')+magnitude);
       value=Number.isSafeInteger(Number(exact))?Number(exact):exact;
     }else{
-      if(def.type==='integer')throw Error('请填写整数');
+      if(def.type==='integer')throw Error(cordateText("请填写整数"));
       value=Number(raw);
-      if(!Number.isFinite(value))throw Error('请填写有限的数值');
+      if(!Number.isFinite(value))throw Error(cordateText("请填写有限的数值"));
     }
   }
-  if(def.minimum!=null&&value<def.minimum)throw Error('数值低于材料字段下限');
-  if(def.maximum!=null&&value>def.maximum)throw Error('数值超过材料字段上限');
+  if(def.minimum!=null&&value<def.minimum)throw Error(cordateText("数值低于材料字段下限"));
+  if(def.maximum!=null&&value>def.maximum)throw Error(cordateText("数值超过材料字段上限"));
   return value;
 }
 function materialFieldEditor(def,initial,roleNames){
   if(def.enum || def.type==='boolean'){
-    const select=el('select'), values=def.enum ?? [true,false];select.append(el('option','','请选择'));
+    const select=el('select'), values=def.enum ?? [true,false];select.append(el('option','',cordateText("请选择")));
     for(const [i,v] of values.entries()){
       const caption=typeof v==='string'?(roleNames&&Object.hasOwn(roleNames,v)?roleNames[v]:v):materialJSON.stringify(v);
       const opt=el('option','',caption);opt.value=String(i);select.append(opt);if(initial===v)select.value=opt.value;
@@ -93,10 +96,10 @@ function materialFieldEditor(def,initial,roleNames){
   }
   if(def.type==='record_ref')return materialReferenceEditor(def,initial);
   if(def.type==='array'){
-    const box=el('div','board-array'),items=el('div'),add=el('button','quiet','添加一项'),fields=new Map();
+    const box=el('div','board-array'),items=el('div'),add=el('button','quiet',cordateText("添加一项")),fields=new Map();
     add.type='button';box.append(items,add);
     const insert=value=>{
-      const row=el('div','board-array-row'),del=el('button','quiet','移除');
+      const row=el('div','board-array-row'),del=el('button','quiet',cordateText("移除"));
       del.type='button';
       const field=materialFieldEditor({type:def.items,required:true,reference_where:def.reference_where},value);
       fields.set(row,field);del.onclick=()=>{row.remove();fields.delete(row);add.disabled=false;};
@@ -115,7 +118,7 @@ function materialFieldEditor(def,initial,roleNames){
     input.rows=def.type==='object'?3:2;
     if(def.minLength!=null)input.minLength=def.minLength;
     if(def.maxLength!=null)input.maxLength=def.maxLength;
-    if(def.type==='object')input.placeholder='JSON 对象';
+    if(def.type==='object')input.placeholder=cordateText("JSON 对象");
   }
   if(initial!==undefined)input.value=def.type==='object'?materialJSON.stringify(initial,2):String(initial);
   return {element:input,value:()=>{
@@ -123,7 +126,7 @@ function materialFieldEditor(def,initial,roleNames){
     if(numeric)return materialFieldNumber(input.value,def);
     if(def.type==='object'){
       const object=materialJSON.parse(input.value);
-      if(!object||Array.isArray(object)||typeof object!=='object')throw Error('请输入 JSON 对象。');
+      if(!object||Array.isArray(object)||typeof object!=='object')throw Error(cordateText("请输入 JSON 对象。"));
       return object;
     }
     return input.value;
@@ -131,7 +134,7 @@ function materialFieldEditor(def,initial,roleNames){
 }
 function titleOf(r,material){
   const schema=schemas.find(s=>s.material===material);
-  if(schema?.kind==='project_goal')return schema.name||'项目目标';
+  if(schema?.kind==='project_goal')return matName(material,schema.name||cordateText("项目目标"));
   const entry=domainEntries(r.domain,schema).find(([,v])=>typeof v==='string'&&v.trim());
   return r.label||entry?.[1]||r.id;
 }
@@ -139,13 +142,13 @@ function dateText(time,full=false){
   if(time==null||time==='')return '—';
   const d=new Date(time);
   if(!Number.isFinite(+d))return '—';
-  return new Intl.DateTimeFormat('zh-CN',{...(full?{year:'numeric'}:{}),month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(d);
+  return CordateI18n.date(d,{...(full?{year:'numeric'}:{}),month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
 }
 function who(record){const a=record.author||{};
   let name=a.id||a.kind;
-  if(a.kind==='user'&&a.id==='operator')name='操作员';
-  else if(a.role_id)name=roleDisplayName(a.role_id,lastStatus?.roles?.[a.role_id]);
-  return [name,projectMembers.authorName(record)||lastStatus?.node_names?.[a.node_id]||(a.node_id?'节点':'')].filter(Boolean).join(' · ');}
+  if(a.kind==='user'&&a.id==='operator')name=cordateText("操作员");
+  else if(a.role_id)name=roleDisplayName(a.role_id,lastStatus?.roles?.[a.role_id],lastStatus?.agent_profile);
+  return [name,projectMembers.authorName(record)||lastStatus?.node_names?.[a.node_id]||(a.node_id?cordateText("节点"):'')].filter(Boolean).join(' · ');}
 async function stateAPI(action,data){
   const result=await materialAPI((localView?'/api/view/state/':'/api/state/')+action,data);
   if(action==='query')await projectMembers.readAuthors(result.items||[]);
@@ -165,7 +168,7 @@ function describe(){
   const response=lastStatus?.state?.materials_readable===false?Promise.resolve({materials:[]}):stateAPI('describe',{});
   const request=response.then(result=>{
     if(schemaRequest!==request)return schemas;
-    if(!Array.isArray(result?.materials))throw Error('未收到完整的材料目录。');
+    if(!Array.isArray(result?.materials))throw Error(cordateText("未收到完整的材料目录。"));
     schemas=result.materials.filter(s=>(s.scope||'shared')==='shared' && s.show_in_web!==false);
     const first=(choices,old)=>choices.some(s=>s.material===old)?old:choices[0]?.material||'';
     graphMaterial=first(graphSchemas(),graphMaterial);
@@ -220,13 +223,13 @@ function showTopic(problem){
   const measure=()=>{more.hidden=text.hidden||(!text.classList.contains('expanded')&&copy.offsetHeight<=text.clientHeight+1);};
   if(shownTopic!==problem){
     shownTopic=problem;copy.replaceChildren();renderText(copy,problem);
-    text.classList.remove('expanded');more.textContent='展开题面';more.setAttribute('aria-expanded','false');
+    text.classList.remove('expanded');more.textContent=cordateText("展开题面");more.setAttribute('aria-expanded','false');
   }
   if(!topicObserver){
     topicObserver=new ResizeObserver(measure);topicObserver.observe(copy);
     more.onclick=()=>{
       const expanded=text.classList.toggle('expanded');
-      more.setAttribute('aria-expanded',String(expanded));more.textContent=expanded?'收起题面':'展开题面';measure();
+      more.setAttribute('aria-expanded',String(expanded));more.textContent=expanded?cordateText("收起题面"):cordateText("展开题面");measure();
     };
   }
   measure();
@@ -246,18 +249,18 @@ async function showOverview(){
   const populated=ordered.filter(m=>dataCache.get(m)?.count>0);
   $('metrics').hidden=!populated.length;
   $('material-summary-empty').hidden=Boolean(populated.length);
-  $('material-summary-empty').textContent=ordered.length?ordered.length+' 份可读材料，暂无记录。':'暂无可读材料。';
+  $('material-summary-empty').textContent=ordered.length?ordered.length+cordateText(" 份可读材料，暂无记录。"):cordateText("暂无可读材料。");
   const writableLists=listSchemas().filter(canAddListRecord), firstList=$('overview-list-add');
   firstList.hidden=Boolean(populated.length)||writableLists.length!==1;
   if(!firstList.hidden){
     const material=writableLists[0];
-    firstList.textContent='向「'+(material.name||material.material)+'」提交记录';
+    firstList.textContent=cordateText('向「{material}」提交记录',{material:matName(material.material,material.name)});
     firstList.onclick=()=>{openMaterial(material.material);openListRecord();};
   }
   $('metrics').replaceChildren(...populated.slice(0,4).map((m,i)=>{
     const spec=schemas.find(s=>s.material===m);
     const card=metric(m,matName(m),spec.kind==='graph'?'graph':spec.kind==='message_board'?'book':'list',
-      ['violet','amber','teal','sky'][i],typeLabel(spec)+' · 可读记录',null);
+      ['violet','amber','teal','sky'][i],typeLabel(spec)+cordateText(" · 可读记录"),null);
 
     return card;
   }));
@@ -269,8 +272,8 @@ async function showOverview(){
   const latest=recent.slice(0,5);await projectMembers.readAuthors(latest.map(item=>item.r));
   if(req!==requestNumber||currentPage!=='overview')return;
   const box=$('recent-records');box.replaceChildren(...latest.map(({m,r})=>recordRow(m,r,true)));
-  if(!recent.length)addEmpty(box,'还没有共享研究记录。');
-  $('activity-date').textContent=recent.length?'更新于 '+dateText(recent[0].r.created_at):'';
+  if(!recent.length)addEmpty(box,cordateText("还没有共享研究记录。"));
+  $('activity-date').textContent=recent.length?cordateText("更新于 ")+dateText(recent[0].r.created_at):'';
 }
 const verdictOrder=()=>schemas.find(s=>s.material===reviewMaterial)?.status_values||[];
 const chartColors=['var(--accent)','var(--leaf)','var(--sand)','var(--ink)','var(--moss)','var(--teal)'];
@@ -284,8 +287,8 @@ function renderVerdicts(){
   picker.onchange=()=>{reviewMaterial=picker.value;renderVerdicts();};
   $('open-status-material').onclick=()=>openMaterial(reviewMaterial);
   const summary=dataCache.get(reviewMaterial),counts=new Map(Object.entries(summary?.statuses||{})),total=summary?.count||0;
-  if(!total){addEmpty(box,'这份材料暂无记录。');return;}
-  const chart=svg('svg',{viewBox:'0 0 132 132',class:'ring','aria-label':'当前材料进度分布',role:'img'});
+  if(!total){addEmpty(box,cordateText("这份材料暂无记录。"));return;}
+  const chart=svg('svg',{viewBox:'0 0 132 132',class:'ring','aria-label':cordateText("当前材料进度分布"),role:'img'});
   chart.append(svg('circle',{cx:66,cy:66,r:54,fill:'none',stroke:'var(--soft)','stroke-width':11}));
   let offset=0;const list=el('div','verdict-legend');
   const states=[...new Set([...verdictOrder(),...counts.keys()])];
@@ -296,11 +299,11 @@ function renderVerdicts(){
     chart.append(svg('circle',{cx:66,cy:66,r:54,fill:'none',stroke,'stroke-width':11,pathLength:100,
       'stroke-dasharray':Math.max(.3,part-(counts.size>1?1.2:0))+' 100','stroke-dashoffset':-offset,transform:'rotate(-90 66 66)'}));offset+=part;
     const row=el('div','legend-line'); const swatch=el('span','swatch');swatch.style.backgroundColor=stroke;
-    row.append(swatch,el('span','',state||'未设置进度'),el('b','',n));
+    row.append(swatch,el('span','',state||cordateText("未设置进度")),el('b','',n));
     list.append(row);
   }
   const ringWrap=el('div','ring-wrap'),center=el('div','ring-center');
-  center.append(el('strong','',sizeText(reviewMaterial)),el('span','','条记录'));ringWrap.append(chart,center);
+  center.append(el('strong','',sizeText(reviewMaterial)),el('span','',cordateText("条记录")));ringWrap.append(chart,center);
   box.append(ringWrap,list);
 }
 function recordRow(material,r,compact=false){
@@ -316,7 +319,7 @@ function recordRow(material,r,compact=false){
 }
 
 function listPreviewText(value){
-  if(Array.isArray(value))return value.length?value.map(listPreviewText).join('、'):'无';
+  if(Array.isArray(value))return value.length?value.map(listPreviewText).join('、'):cordateText("无");
   if(value && typeof value==='object'){
     if(typeof value.material==='string' && typeof value.id==='string')return matName(value.material)+' · '+value.id;
     return materialJSON.stringify(value);
@@ -337,7 +340,7 @@ function listRecordRow(material,record,entries){
   return row;
 }
 function linkRef(ref,caption){
-  if(!schemas.some(s=>s.material===ref.material))return el('span','muted','引用材料未在网页展示');
+  if(!schemas.some(s=>s.material===ref.material))return el('span','muted',cordateText("引用材料未在网页展示"));
   const b=el('button','ref-link',caption||(matName(ref.material)+' · '+String(ref.id).replace(/^record_/,'').slice(0,8)));
   b.onclick=()=>act(()=>openRecord(ref.material,ref.id));return b;
 }
@@ -393,7 +396,7 @@ function renderText(container,value,appendPlain){
 function renderValue(container,value,refCaption){
   if(value==null)return;
   if(Array.isArray(value)){
-    if(!value.length){container.append(el('span','muted','无'));return;}
+    if(!value.length){container.append(el('span','muted',cordateText("无")));return;}
     const list=el('ul','field-list');for(const item of value){const li=el('li');renderValue(li,item,refCaption);list.append(li);}container.append(list);return;
   }
   if(typeof value==='object'){
@@ -409,7 +412,7 @@ async function openRecord(material,id,back=false){
   const req=++readerRequest;
   await describe();
   if(req!==readerRequest)return;
-  if(!schemas.some(s=>s.material===material))throw Error('这份材料未在网页中展示。');
+  if(!schemas.some(s=>s.material===material))throw Error(cordateText("这份材料未在网页中展示。"));
   const d=await stateAPI('get',{material,id});
   if(req!==readerRequest)return;
   const r=d.record||d,dialog=$('reader'),body=$('reader-body');
@@ -418,22 +421,22 @@ async function openRecord(material,id,back=false){
   $('reader-type').textContent=matName(material);
   body.replaceChildren();
   if(readerHistory.length>1){
-    const b=el('button','text-btn back-btn','‹ 返回上一条');b.onclick=()=>{readerHistory.pop();const prev=readerHistory.at(-1);act(()=>openRecord(prev.material,prev.id,true));};body.append(b);
+    const b=el('button','text-btn back-btn',cordateText("‹ 返回上一条"));b.onclick=()=>{readerHistory.pop();const prev=readerHistory.at(-1);act(()=>openRecord(prev.material,prev.id,true));};body.append(b);
   }
-  const h=el('h2','reader-title',r.topic_title||matName(material)+'详情');h.id='reader-title';
+  const h=el('h2','reader-title',r.topic_title||cordateText('{material}详情',{material:matName(material)}));h.id='reader-title';
   const meta=el('div','reader-meta');if(statusOf(r))meta.append(stateTag(statusOf(r)));
   meta.append(el('span','',who(r)));
-  for(const [label,value] of [['创建',r.created_at],['修改',r.updated_at!==r.created_at && r.updated_at]]){
+  for(const [label,value] of [[cordateText("创建"),r.created_at],[cordateText("修改"),r.updated_at!==r.created_at && r.updated_at]]){
     if(!value)continue;
     const time=el('time','',label+' '+dateText(value,true));time.dateTime=value;time.title=value;meta.append(time);
   }
   body.append(h,meta);
   if(!localView)showRecordHandoffs(material,id,meta,req);
   if(r.board_event){
-    const event=r.board_event, labels={rename:'重命名',edit:'更正',withdraw:'撤回',hide:'隐藏',close:'关闭',reopen:'重开',archive:'归档'};
+    const event=r.board_event, labels={rename:cordateText('重命名'),edit:cordateText("更正"),withdraw:cordateText("撤回"),hide:cordateText("隐藏"),close:cordateText("关闭"),reopen:cordateText("重开"),archive:cordateText("归档")};
     body.append(el('p','reader-meta',[labels[event.action],who({author:event.author}),dateText(event.time,true),event.reason].filter(Boolean).join(' · ')));
   }
-  for(const [label,ref] of [['主题',r.thread_ref],['回复对象',r.reply_to]]){
+  for(const [label,ref] of [[cordateText("主题"),r.thread_ref],[cordateText("回复对象"),r.reply_to]]){
     if(ref){const line=el('div','reader-meta',label);line.append(linkRef(ref));body.append(line);}
   }
   const schema=schemas.find(s=>s.material===material);
@@ -453,12 +456,12 @@ async function openRecord(material,id,back=false){
     else body.append(fieldSection(entry));
   }
   if(extra.length){
-    const more=el('details','reader-more-fields');more.append(el('summary','','其他字段（'+extra.length+'）'));
+    const more=el('details','reader-more-fields');more.append(el('summary','',cordateText("其他字段（")+extra.length+'）'));
     more.ontoggle=()=>{if(more.open){more.append(...extra.map(fieldSection));more.ontoggle=null;}};
     body.append(more);
   }
-  if(r.content_ref&&!localView){const b=el('button','secondary','下载文件');b.onclick=()=>act(()=>downloadFile('/api/content/'+encodeURIComponent(material)+'/'+encodeURIComponent(id),schema?.kind==='folder'?String(r.domain?.path||id).split('/').pop():id));body.append(b);}
-  const raw=el('details','raw');raw.append(el('summary','','原始记录 JSON'),el('pre','',materialJSON.stringify(r,2)));body.append(raw);
+  if(r.content_ref&&!localView){const b=el('button','secondary',cordateText("下载文件"));b.onclick=()=>act(()=>downloadFile('/api/content/'+encodeURIComponent(material)+'/'+encodeURIComponent(id),schema?.kind==='folder'?String(r.domain?.path||id).split('/').pop():id));body.append(b);}
+  const raw=el('details','raw');raw.append(el('summary','',cordateText("原始记录 JSON")),el('pre','',materialJSON.stringify(r,2)));body.append(raw);
   if(!dialog.open)dialog.showModal();
   body.scrollTop=0;dialog.scrollTop=0;
 }
@@ -468,18 +471,18 @@ async function showRecordHandoffs(material,id,anchor,request){
     const data=await materialAPI('/api/workbench/record-handoffs?'+params);
     if(request!==readerRequest||!data.items?.length||!anchor.isConnected)return;
     const section=el('section','reader-section');
-    section.append(el('h3','','已确认的任务交接'));
+    section.append(el('h3','',cordateText("已确认的任务交接")));
     for(const value of data.items){
       const roles=Object.entries(value.roles);
       const seats=roles.reduce((total,[,count])=>total+count,0);
       const row=el('div','reader-copy');
       row.append(el('strong','',roles.map(([role,count])=>role+(count>1?' × '+count:'')).join('、')));
-      row.append(el('p','reader-meta','已派工 · '+value.closed+' / '+seats+' 份已结束'));
+      row.append(el('p','reader-meta',cordateText("已派工 · ")+value.closed+' / '+seats+cordateText(" 份已结束")));
       if(value.independent){
         const receipts=Object.entries(value.outcomes);
-        const labels={accepted:'通过',revise:'退修',needs_revision:'需修改',rejected:'未通过',done:'完成'};
-        const rendered=receipts.map(([status,count])=>(Object.hasOwn(labels,status)?labels[status]:prettyStatus(status))+' '+count+' 份');
-        row.append(el('p','reader-meta',rendered.length?rendered.join(' · '):'正在等待正式结论'));
+        const labels={accepted:cordateText("通过"),revise:cordateText("退修"),needs_revision:cordateText("需修改"),rejected:cordateText("未通过"),done:cordateText("完成")};
+        const rendered=receipts.map(([status,count])=>(Object.hasOwn(labels,status)?labels[status]:prettyStatus(status))+' '+count+cordateText(" 份"));
+        row.append(el('p','reader-meta',rendered.length?rendered.join(' · '):cordateText("正在等待正式结论")));
       }
       section.append(row);
     }
@@ -568,17 +571,17 @@ function renderResults(page,container,material,rows,total,cursor){
       .some(v=>String(v||'').toLocaleLowerCase().includes(term)))continue;
     matches.push(listRecordRow(material,row,entries));
   }
-  const qualifier=cursor?'，可加载更多':'';
-  $(page+'-count').textContent=(term||rows.length!==total ? '匹配 '+matches.length+' / 已加载 '+total : '已加载 '+total+' 条')+qualifier;
+  const qualifier=cursor?cordateText("，可加载更多"):'';
+  $(page+'-count').textContent=(term||rows.length!==total ? cordateText("匹配 ")+matches.length+cordateText(" / 已加载 ")+total : cordateText("已加载 ")+total+cordateText(" 条"))+qualifier;
   container.replaceChildren(...matches);
-  if(!matches.length)addEmpty(container,term?'未找到匹配的已加载记录。':rows.length===total?'这份材料还没有可见记录。':'当前筛选下没有记录。');
+  if(!matches.length)addEmpty(container,term?cordateText("未找到匹配的已加载记录。"):rows.length===total?cordateText("这份材料还没有可见记录。"):cordateText("当前筛选下没有记录。"));
 }
 function renderCollection(){
   const page=currentPage;if(!listState || listState.page!==page)return;
   const {rows,material,cursor}=listState;
-  const group=r=>r.record_type||'记录',counts=countBy(rows,group),picked=listType;
+  const group=r=>r.record_type||cordateText("记录"),counts=countBy(rows,group),picked=listType;
   const set=key=>{listType=key;renderCollection();$('memory-filters').querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});};
-  const buttons=[chip('全部 '+rows.length+(cursor?'+':''),!picked,()=>set(''))];
+  const buttons=[chip(cordateText("全部 ")+rows.length+(cursor?'+':''),!picked,()=>set(''))];
   for(const [key,n] of counts)buttons.push(chip(key+' '+n,picked===key,()=>set(key)));
   $('memory-filters').hidden=counts.size<=1&&!picked;
   $('memory-filters').replaceChildren(...buttons);
@@ -599,19 +602,19 @@ function openListRecord(){
   let draft=listRecordDrafts.get(key);
   if(!draft || (!draft.attempt && draft.version!==lastStatus.version)){
     const fields=el('div'),readers=new Map(),optional=el('details','list-record-extra');
-    optional.append(el('summary','','补充资料（可选）'));
+    optional.append(el('summary','',cordateText("补充资料（可选）")));
     const definitions=spec.submission_domain_fields?.write??spec.domain_fields;
     const entries=domainEntries(definitions,spec);
     const firstRequiredText=entries.find(([,def])=>def.required&&def.type==='string'&&!def.enum)?.[0];
     for(const [name,definition] of entries){
       const caption=materialFieldCaption(name,definition.description);
       const field=materialFieldEditor(definition),group=el('fieldset','board-field');
-      group.append(el('legend','',caption+(definition.required?'（必填）':'（可选）')));
+      group.append(el('legend','',caption+(definition.required?cordateText("（必填）"):cordateText("（可选）"))));
       if(definition.description&&definition.description!==caption)group.append(el('small','muted',definition.description));
       if(field.element.matches('input,textarea,select'))field.element.setAttribute('aria-label',caption);
       if(name===firstRequiredText&&field.element.matches('textarea'))field.element.classList.add('list-record-body');
       const labels=definition.requires?.map(required=>materialFieldCaption(required,definitions[required]?.description))||[];
-      if(labels.length)group.append(el('small','muted','填写时同时提供'+labels.join('、')+'。'));
+      if(labels.length)group.append(el('small','muted',cordateText("填写时同时提供")+labels.join('、')+'。'));
       group.append(field.element);
       (definition.required ? fields : optional).append(group);
       readers.set(name,field.value);
@@ -621,7 +624,7 @@ function openListRecord(){
     listRecordDrafts.set(key,draft);
   }
   activeListRecord=draft;
-  $('list-record-title').textContent='提交到'+(spec.name||spec.material);
+  $('list-record-title').textContent=cordateText('提交到{material}',{material:matName(spec.material,spec.name)});
   $('list-record-fields').replaceChildren(draft.fields);
   syncListRecordForm();
   listRecordDialog.showModal();
@@ -634,7 +637,7 @@ function syncListRecordForm(){
   $('list-record-feedback').textContent=feedback;
   $('list-record-close').disabled=listRecordSending;
   $('list-record-submit').disabled=listRecordSending;
-  $('list-record-submit').textContent=attempt?'核对提交结果':'提交记录';
+  $('list-record-submit').textContent=attempt?cordateText("核对提交结果"):cordateText("提交记录");
 }
 $('memory-add').onclick=openListRecord;
 $('list-record-close').onclick=()=>listRecordDialog.close();
@@ -645,7 +648,7 @@ listRecordForm.onsubmit=async event=>{
   if(!draft || listRecordSending || localView)return;
   if(!draft.attempt){
     if(draft.version!==lastStatus.version){
-      draft.feedback='材料定义已更新。请关闭表单后重新打开。';
+      draft.feedback=cordateText("材料定义已更新。请关闭表单后重新打开。");
       syncListRecordForm();
       return;
     }
@@ -664,7 +667,7 @@ listRecordForm.onsubmit=async event=>{
     draft.attempt={id:'list_record_'+random,payload:{material:draft.material,entry:{domain}}};
   }
   listRecordSending=true;
-  draft.feedback='正在确认提交…';
+  draft.feedback=cordateText("正在确认提交…");
   syncListRecordForm();
   let committed=false;
   try{
@@ -672,13 +675,13 @@ listRecordForm.onsubmit=async event=>{
     if(receipt.status==='committed')committed=true;
     else if(receipt.status==='rejected'){
       draft.attempt=null;
-      draft.feedback=receipt.error?.message||'提交未通过材料校验。';
-    }else draft.feedback='记录已提交，正在等待确认。稍后可核对结果。';
+      draft.feedback=receipt.error?.message||cordateText("提交未通过材料校验。");
+    }else draft.feedback=cordateText("记录已提交，正在等待确认。稍后可核对结果。");
   }catch(error){
     if(error.status>=400&&error.status<500&&error.code!=='incomplete_response'){
       draft.attempt=null;
       draft.feedback=error.message;
-    }else draft.feedback='暂未确认本次提交。请核对结果，系统会沿用同一次提交编号。';
+    }else draft.feedback=cordateText("暂未确认本次提交。请核对结果，系统会沿用同一次提交编号。");
   }finally{
     listRecordSending=false;
     syncListRecordForm();
@@ -691,7 +694,7 @@ listRecordForm.onsubmit=async event=>{
     listType='';$('memory-search').value='';
     await act(()=>showCollection());
   }
-  notice('记录已提交。');
+  notice(cordateText("记录已提交。"));
 };
 async function showCollection(append=false){
   const req=++requestNumber,page=currentPage;
@@ -703,7 +706,7 @@ async function showCollection(append=false){
   if(!m)return;
   if(listState?.material!==m){
     listState=null;
-    $('memory-list').replaceChildren(el('p','empty','正在读取记录…'));
+    $('memory-list').replaceChildren(el('p','empty',cordateText("正在读取记录…")));
     $('memory-count').textContent='';
     $('memory-filters').hidden=true;
     $('more-memory').classList.add('hidden');
@@ -720,7 +723,7 @@ pageButton('more-memory',()=>showCollection(true));
 function materialTab(spec, panelId, duplicateName){
   const button=el('button');
   button.type='button';button.value=spec.material;
-  const name=spec.name||spec.material;
+  const name=matName(spec.material,spec.name);
   button.textContent=duplicateName && name!==spec.material?name+' · '+spec.material:name;
   button.title=name===spec.material?name:name+' · '+spec.material;
   button.id=panelId+'-tab-'+spec.material;
@@ -735,11 +738,11 @@ function showMaterialExport(page, spec){
   const button=$(page+'-export');
   button.hidden=localView||!spec?.allowed_actions?.includes('export');
   if(button.hidden)return;
-  button.title='导出「'+(spec.name||spec.material)+'」的全部可导出记录';
+  button.title=cordateText('导出「{material}」的全部可导出记录',{material:matName(spec.material,spec.name)});
   pageButton(button.id,async()=>{
     const result=await stateAPI('export',{material:spec.material,format:'json'});
     await downloadFile('/api/exports/'+encodeURIComponent(result.content_ref.sha256),spec.material+'.json');
-    notice('已导出 '+number(result.record_count)+' 条记录。');
+    notice(cordateText("已导出 ")+number(result.record_count)+cordateText(" 条记录。"));
   });
 }
 
@@ -748,8 +751,8 @@ function renderMaterialTabs(page, choices, selected){
   const tabs=$(page+'-materials'),panel=$(page+'-content');
   // Keep focused tabs in the DOM when loading records, searching or paging.
   if(tabs.catalog!==schemas){
-    const names=countBy(choices,spec=>spec.name||spec.material);
-    tabs.replaceChildren(...choices.map(spec=>materialTab(spec,panel.id,names.get(spec.name||spec.material)>1)));
+    const names=countBy(choices,spec=>matName(spec.material,spec.name));
+    tabs.replaceChildren(...choices.map(spec=>materialTab(spec,panel.id,names.get(matName(spec.material,spec.name))>1)));
     tabs.catalog=schemas;
     tabs.onkeydown=event=>{
       const current=event.target.closest('[role="tab"]');
@@ -806,7 +809,7 @@ async function loadDocuments(append=false){
   if(req!==requestNumber||currentPage!=='documents')return;
   const rows=[...(prev?.rows||[]),...result.items];archiveState={material:m,rows,cursor:result.next_cursor};
   const box=$('doc-rows');box.replaceChildren(...rows.map(r=>recordRow(m,r)));
-  if(!rows.length)addEmpty(box,'暂无文档记录。');
+  if(!rows.length)addEmpty(box,cordateText("暂无文档记录。"));
   $('doc-more').hidden=!result.next_cursor;
 }
 $('doc-select').onchange=()=>{loadedMaterial=$('doc-select').value;act(loadDocuments);};

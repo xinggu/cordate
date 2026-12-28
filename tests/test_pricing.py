@@ -4,6 +4,8 @@ from pathlib import Path
 from decimal import Decimal
 from unittest.mock import patch
 
+from cordate import catalog_updates
+from cordate.errors import ResearchError
 from cordate.pricing import (catalog_at,claude_meter,meter,openai_meter,quotes,read_usage_report,record_request)
 from cordate.state import SQLiteStore
 
@@ -12,6 +14,22 @@ UPDATED="2026-11-24T10:00:00+08:00"
 TERRA="gpt-6.1-terra"
 
 class PricingTests(unittest.TestCase):
+    def test_bilingual_review_evidence_keeps_existing_price_and_evidence(self):
+        with tempfile.TemporaryDirectory() as temporary, patch(
+            "cordate.pricing.local_catalog_directory", return_value=Path(temporary)
+        ):
+            before = catalog_at(DAY)
+            reviewed = catalog_updates.review_catalog()
+            item = {"model": "openai/" + TERRA, "status": "pending", "evidence": "等候核验"}
+            with self.assertRaises(ResearchError):
+                catalog_updates.publish_catalog(reviewed["revision"], [{**item, "evidence_en": " "}])
+            bilingual = {**item, "evidence_en": "Awaiting verification"}
+            report = catalog_updates.publish_catalog(reviewed["revision"], [bilingual])
+            self.assertEqual(item["evidence"], report["changes"][0]["evidence"])
+            self.assertEqual(bilingual["evidence_en"], report["changes"][0]["evidence_en"])
+            self.assertEqual(report, catalog_updates.review_catalog()["last_review"])
+            self.assertEqual(before, catalog_at(DAY))
+
     def test_conflicting_request_totals_discard_only_the_current_round(self):
         with tempfile.TemporaryDirectory() as tmp:
             db=SQLiteStore(Path(tmp)/"usage.sqlite")

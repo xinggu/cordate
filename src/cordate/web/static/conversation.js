@@ -28,14 +28,14 @@ let draftTarget = null;
 const chatDrafts = new Map();
 const targetSelect = $('message-target');
 const chatInput = $('message-content');
-const instanceStates = {waiting_feedback:'等待反馈',waiting_discussion:'等待讨论答复',feedback_incomplete:'反馈处理待重试',waiting_phase:'等待目标阶段',closed:'已结束',idle:'空闲',running:'运行中',prepared:'已准备',starting:'启动中',stopping:'停止中',unknown:'待确认',blocked:'启动受阻',admitting:'等待准入',settling:'结算中'};
-const roleLabel = item => roleDisplayName(item.role_id,lastStatus?.roles?.[item.role_id]) || '实例';
-const stateLabel = item => instanceStates[item.status] || item.status || '待确认';
+const instanceStates = {waiting_feedback:cordateText("等待反馈"),waiting_discussion:cordateText("等待讨论答复"),feedback_incomplete:cordateText("反馈处理待重试"),waiting_phase:cordateText("等待目标阶段"),closed:cordateText("已结束"),idle:cordateText("空闲"),running:cordateText('运行中'),prepared:cordateText("已准备"),starting:cordateText("启动中"),stopping:cordateText("停止中"),unknown:cordateText("待确认"),blocked:cordateText("启动受阻"),admitting:cordateText("等待准入"),settling:cordateText("结算中")};
+const roleLabel = item => roleDisplayName(item.role_id,lastStatus?.roles?.[item.role_id],lastStatus?.agent_profile) || cordateText('实例');
+const stateLabel = item => instanceStates[item.status] || item.status || cordateText("待确认");
 function instanceStateDetail(item){
   if(item?.blocked_reason||item?.reason)return item.blocked_reason||item.reason;
   if(item?.status!=='waiting_discussion')return '';
   const recipient=item.discussion_wait?.recipient_role;
-  return recipient?'等待'+roleDisplayName(recipient,lastStatus?.roles?.[recipient])+'答复，收到后继续原任务':'收到对这条追问的答复后继续原任务';
+  return recipient?cordateText('等待{role}答复，收到后继续原任务',{role:roleDisplayName(recipient,lastStatus?.roles?.[recipient],lastStatus?.agent_profile)}):cordateText("收到对这条追问的答复后继续原任务");
 }
 const chatIsOpen = () => workMode==='chat';
 
@@ -47,7 +47,7 @@ function applyWorkMode() {
   $('chat-login').hidden=!localView;
   if(localView){
     clearLiveOutput();
-    $('chat-empty-text').textContent='连接项目管理，查看本机实例对话';
+    $('chat-empty-text').textContent=cordateText("连接项目管理，查看本机实例对话");
     $('chat-empty').hidden=false;
     $('session-picker').hidden=true;
     $('history-controls').hidden=true;
@@ -101,7 +101,7 @@ function renderInstanceRail() {
     fold.lastElementChild.append(button);
     }};list.append(fold);
   }
-  if (!visible.length) list.append(el('p','rail-label',filter?'没有匹配的实例':'暂无实例'));
+  if (!visible.length) list.append(el('p','rail-label',filter?cordateText("没有匹配的实例"):cordateText("暂无实例")));
 }
 
 function updateInstancePicker(items, preferred) {
@@ -137,7 +137,7 @@ $('chat-role').onchange=()=>{
 };
 function updateChatIdentity() {
   const item=chatTargets.find(i=>i.instance_id===targetSelect.value);
-  $('chat-name').textContent=item?instanceLabel(item):'实例对话';
+  $('chat-name').textContent=item?instanceLabel(item):cordateText("实例对话");
   $('chat-state').textContent=item?stateLabel(item):'';
   $('chat-state').dataset.state=item?.status||'';
   $('chat-identity-detail').textContent=[item?.group_id,instanceStateDetail(item)].filter(Boolean).join(' · ');
@@ -152,9 +152,9 @@ function updateChatIdentity() {
   }
   const closed=item?.status==='closed';
   chatInput.disabled=!item||closed;
-  chatInput.placeholder=!item?'请选择实例':closed?'此实例已结束，可继续查看消息':'给'+instanceLabel(item)+'发消息…';
+  chatInput.placeholder=!item?cordateText("请选择实例"):closed?cordateText("此实例已结束，可继续查看消息"):cordateText("给")+instanceLabel(item)+cordateText("发消息…");
   $('message-form').hidden=Boolean(closed);
-  $('chat-send-note').textContent=closed?'此实例已结束 · 会话记录可继续查看':'发送的指令会保存在项目的用户消息中';
+  $('chat-send-note').textContent=closed?cordateText("此实例已结束 · 会话记录可继续查看"):cordateText("发送的指令会保存在项目的用户消息中");
   $('message-mode').disabled=chatInput.disabled;
   updateComposer();
 }
@@ -197,18 +197,18 @@ $('message-form').addEventListener('submit',event=>{
         expected_execution:attempt.execution,allow_defer:allowDefer},'POST',{'X-Operation-ID':attempt.id});
       if(result.receipt.status==='rejected'){
         messageAttempts.delete(iid);
-        throw Error(result.receipt.error?.message||'消息未被接受');
+        throw Error(result.receipt.error?.message||cordateText("消息未被接受"));
       }
       if(result.receipt.status==='committed'){
         messageAttempts.delete(iid);
         if(iid===targetSelect.value && content===chatInput.value)chatInput.value='';
         if(chatDrafts.get(iid)===content)chatDrafts.delete(iid);
       }
-      const deliveryLabels={queued:'已进入本轮投递队列',delivered:'已送达本轮',saved:'已保存，将在下一轮交付',
-        waiting_for_target:'已保存，等待原轮次恢复',not_delivered:'已保存，未投递到原轮次',delivery_unknown:'送达状态待确认'};
+      const deliveryLabels={queued:cordateText("已进入本轮投递队列"),delivered:cordateText("已送达本轮"),saved:cordateText("已保存，将在下一轮交付"),
+        waiting_for_target:cordateText("已保存，等待原轮次恢复"),not_delivered:cordateText("已保存，未投递到原轮次"),delivery_unknown:cordateText("送达状态待确认")};
       if(result.receipt.status==='committed')notice(deliveryLabels[result.delivery]||result.delivery);
-      else if(result.delivery==='waiting_for_commit')notice('消息尚待确认，确认后会尝试送入原轮次');
-      else notice('消息尚待确认，可再次核对');
+      else if(result.delivery==='waiting_for_commit')notice(cordateText("消息尚待确认，确认后会尝试送入原轮次"));
+      else notice(cordateText("消息尚待确认，可再次核对"));
       await refresh();
     }catch(error){
       if(error.code==='execution_changed'||error.code==='instant_message_unsupported')messageAttempts.delete(iid);
@@ -379,7 +379,7 @@ function renderLiveOutput(execution, activeSession, view) {
   section.hidden = Boolean(activeSession) || (!execution && !view);
   if (section.hidden || !view || view.reset || liveExecution!==view.execution) clearLiveOutput();
   if (section.hidden) return;
-  $('live-heading').textContent=view?.final?'最近一次性轮次的最终输出':execution?'本轮输出':'最近一次性轮次的公开输出';
+  $('live-heading').textContent=view?.final?cordateText("最近一次性轮次的最终输出"):execution?cordateText("本轮输出"):cordateText("最近一次性轮次的公开输出");
   for(const change of view?.items||[]){
     let row=liveRows.get(change.id);
     if(!row){
@@ -398,9 +398,9 @@ function renderLiveOutput(execution, activeSession, view) {
   liveExecution=view?.execution||null;
   liveCursor=view?.cursor||null;
   const note=$('live-status');
-  note.textContent=!view?'节点当前没有留存本轮公开输出。':view.more?'正在载入其余公开输出…':
-    view.partial?'仅显示节点仍保留的公开输出，较早片段可能缺失。':
-    ![...liveRows.values()].some(row=>row.blocks.length)?(execution?'等待公开输出':'本轮没有公开正文'):'';
+  note.textContent=!view?cordateText("节点当前没有留存本轮公开输出。"):view.more?cordateText("正在载入其余公开输出…"):
+    view.partial?cordateText("仅显示节点仍保留的公开输出，较早片段可能缺失。"):
+    ![...liveRows.values()].some(row=>row.blocks.length)?(execution?cordateText("等待公开输出"):cordateText("本轮没有公开正文")):'';
   note.hidden=!note.textContent;
 }
 
@@ -443,9 +443,9 @@ function showMessage(message, known) {
       const avatar=el('span','reply-mark');
       avatar.append(icon('layers'));header.append(avatar);
     }
-    header.append(el('strong','',message.role==='user'?'你':$('chat-name').textContent));
-    const time = el('time','',new Date(message.time).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false}));
-    time.dateTime = message.time;time.title = new Date(message.time).toLocaleString();
+    header.append(el('strong','',message.role==='user'?cordateText("你"):$('chat-name').textContent));
+    const time = el('time','',new Date(message.time).toLocaleTimeString(CordateI18n.locale(),{hour:'2-digit',minute:'2-digit',hour12:false}));
+    time.dateTime = message.time;time.title = new Date(message.time).toLocaleString(CordateI18n.locale());
     header.append(time);
     row.append(header,el('div','chat-text'));
     renderedMessages.set(message.id,row);
@@ -521,7 +521,7 @@ async function loadHistory(older=false) {
     if (older || !initialPageLoaded) olderCursor = page.before;
     if (!older && !page.items.length && !renderedMessages.size) {
       $('chat-empty').hidden=false;
-      $('chat-empty-text').textContent='等待第一条公开消息';
+      $('chat-empty-text').textContent=cordateText("等待第一条公开消息");
     } else if (renderedMessages.size) $('chat-empty').hidden=true;
     if (!older) revision = page.revision;
     if (older) conversationLog.scrollTop += anchor
@@ -531,8 +531,8 @@ async function loadHistory(older=false) {
     updateLatestButton();
     if (!older && page.more) queueMicrotask(()=>{if (generation===conversationGeneration) act(()=>loadHistory());});
     $('older-messages').hidden = !olderCursor;
-    $('conversation-status').textContent = !renderedMessages.size ? '暂无公开消息' :
-      olderCursor ? '上滚查看更早消息' : '已到会话开头';
+    $('conversation-status').textContent = !renderedMessages.size ? cordateText("暂无公开消息") :
+      olderCursor ? cordateText("上滚查看更早消息") : cordateText("已到会话开头");
   } finally {
     if (generation === conversationGeneration) {
       if (older) fetchingOlder = false;
@@ -563,7 +563,7 @@ async function refreshConversation() {
     $('history-controls').hidden = true;
     $('session-picker').hidden = true;
     $('chat-empty').hidden=false;
-    $('chat-empty-text').textContent=iid?'正在读取会话…':'选择一个实例';
+    $('chat-empty-text').textContent=iid?cordateText("正在读取会话…"):cordateText("选择一个实例");
     $('one-off-output').hidden = true;
     $('message-mode').value = 'next_round';
     $('message-mode').querySelector('[value="immediate"]').disabled = true;
@@ -584,7 +584,7 @@ async function refreshConversation() {
     $('history-controls').hidden = false;
     conversationSelect.replaceChildren();
     $('chat-empty').hidden=false;
-    $('chat-empty-text').textContent='重载节点服务后可查看会话记录。';
+    $('chat-empty-text').textContent=cordateText("重载节点服务后可查看会话记录。");
     return;
   }
   if (generation !== conversationGeneration || request !== historyRequest || localView) return;
@@ -603,7 +603,7 @@ async function refreshConversation() {
   if(!selectSessionPage&&result.selected&&!sessions.some(s=>s.id===result.selected.id))sessions.push(result.selected);
   const sessionKey=JSON.stringify(sessions);
   if(conversationSelect.dataset.key!==sessionKey || changed || selectSessionPage || reopened){
-    selectOptions('conversation-select', sessions, s=>s.id, s=>dateText(s.started)+' 会话');
+    selectOptions('conversation-select', sessions, s=>s.id, s=>dateText(s.started)+cordateText(" 会话"));
     if(selectSessionPage&&sessions.length)conversationSelect.value=sessions[0].id;
     else if(changed&&sessions.some(s=>s.id===result.active_conversation))conversationSelect.value=result.active_conversation;
     else if(result.selected && result.selected.id!==activeConversation)conversationSelect.value=result.selected.id;
@@ -612,7 +612,7 @@ async function refreshConversation() {
   selectSessionPage=false;
   $('session-picker').hidden=!sessions.length;
   $('chat-empty').hidden=Boolean(result.items.length || result.execution || result.live_output);
-  $('chat-empty-text').textContent='此实例暂无对话记录';
+  $('chat-empty-text').textContent=cordateText("此实例暂无对话记录");
   updateComposer();
   $('history-controls').hidden = !result.items.length;
   if (activeConversation !== conversationSelect.value) {

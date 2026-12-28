@@ -52,4 +52,6 @@ class SourceDistributionTests(unittest.TestCase):
                 mode = archive.getinfo(prefix + launcher).external_attr >> 16
                 self.assertTrue(stat.S_IMODE(mode) & stat.S_IXUSR)
                 manifest = json.loads(archive.read(prefix + "source-manifest.json"))
-                self.assertIn(launcher, {entry["path"] for entry in manifest["files"]})
+                files = {entry["path"] for entry in manifest["files"]}
+                self.assertIn(launcher, files)
+                self.assertTrue({"README.md", "README.en.md", "docs/localization.md"} <= files)

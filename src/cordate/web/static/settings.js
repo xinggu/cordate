@@ -2,14 +2,14 @@
 
 // The editor works on authored documents. Runtime defaults are for display only.
 const projectSettings = (() => {
-  const tabs=[['groups','模型与实例','layers'],['schemes','智能体方案','config'],['startup','启动输入','archive'],['node','节点设置','node'],['tokens','Token 与权限','lock'],['publications','联网发布记录','time']];
+  const tabs=[['groups',cordateText("模型与实例"),'layers'],['schemes',cordateText("智能体方案"),'config'],['startup',cordateText("启动输入"),'archive'],['node',cordateText("节点设置"),'node'],['tokens',cordateText("Token 与权限"),'lock'],['publications',cordateText("联网发布记录"),'time']];
   const panel=$('settings-content'), dialog=$('settings-dialog'), fields=$('settings-fields'), form=$('settings-form');
   let tab='groups', snapshot=null, draft=null, loading=null, failedTab='', saving=false, opening=0;
   const documents=new Map();
   let publicationCursor=null, publicationRequest=null, publicationSignature='';
   const publicationPages=[];
   const labelRole=id=>roleDisplayName(id,snapshot.roles[id]?.name);
-  const kindNames={codex:'Codex',deepseek_harness:'DeepSeek Harness',claude:'Claude Code',pi:'Pi',custom_api:'旧 Responses（需迁移）'};
+  const kindNames={codex:'Codex',deepseek_harness:'DeepSeek Harness',claude:'Claude Code',pi:'Pi',custom_api:cordateText("旧 Responses（需迁移）")};
   const idFrom=path=>path.split('/').pop().replace(/\.ya?ml$/,'');
   const yamlDoc=source=>{
     const doc=ConfigYaml.parseDocument(source,{schema:'core',uniqueKeys:true});
@@ -21,7 +21,7 @@ const projectSettings = (() => {
     const cached=documents.get(path);
     if(cached?.version===version)return cached;
     const file=await api('/api/config/file?path='+encodeURIComponent(path));
-    if(file.version!==version)throw Error('配置已更新，请刷新后再编辑。');
+    if(file.version!==version)throw Error(cordateText("配置已更新，请刷新后再编辑。"));
     documents.set(path,file);return file;
   }
   async function openRoute(){
@@ -68,17 +68,19 @@ const projectSettings = (() => {
     const path='/api/config/publications'+(cursor?'?before='+encodeURIComponent(cursor):'');
     const promise=api(path).then(page=>{
       if(publicationRequest?.promise!==promise||tab!=='publications'||currentPage!=='config')return;
-      if(!Array.isArray(page?.items))throw Error('未收到完整的发布记录。');
+      if(!Array.isArray(page?.items))throw Error(cordateText("未收到完整的发布记录。"));
       const signature=JSON.stringify([cursor,page]);
       if(signature===publicationSignature)return;
       publicationSignature=signature;
-      const ledger=sheet('共同配置发布','time');
+      const ledger=sheet(cordateText("共同配置发布"),'time');
       panel.replaceChildren(ledger);
       for(const item of page.items){
         const row=el('article','publication-row'), info=el('div','publication-info');
-        const title=item.paths.length===1?item.paths[0]:item.paths[0]+' 等 '+item.paths.length+' 个文件';
+        const title=item.paths.length===1?item.paths[0]:cordateText("{path} 等 {count} 个文件",{
+          path:item.paths[0],count:number(item.paths.length)
+        });
         const status=item.receipt.status;
-        const label={pending:'等待确认',committed:'已确认',rejected:'被拒绝',unknown:'结果待核对'}[status]||'结果待核对';
+        const label={pending:cordateText("等待确认"),committed:cordateText("已确认"),rejected:cordateText("被拒绝"),unknown:cordateText("结果待核对")}[status]||cordateText("结果待核对");
         const state=el('span','receipt-status',label);state.dataset.status=status;
         const meta=el('div','publication-meta'),date=el('time','',dateText(item.created_at,true));
         date.dateTime=item.created_at;meta.append(state,date);
@@ -87,19 +89,19 @@ const projectSettings = (() => {
           const error=publicationRejection(item.receipt);
           info.append(el('p','receipt-reason',error.message+(error.details?.path?' · '+error.details.path:'')));
         }
-        row.append(info,button('查看提交文件',()=>openSubmittedFiles(item)));ledger.append(row);
+        row.append(info,button(cordateText("查看提交文件"),()=>openSubmittedFiles(item)));ledger.append(row);
       }
       if(!page.items.length){
         const empty=el('div','setting-empty-state');
-        empty.append(glyph('archive'),el('strong','','暂无发布记录'),
-          el('p','muted','发布共同配置后，可在这里查看提交文件和确认结果。'));
+        empty.append(glyph('archive'),el('strong','',cordateText("暂无发布记录")),
+          el('p','muted',cordateText("发布共同配置后，可在这里查看提交文件和确认结果。")));
         ledger.append(empty);
       }
       const pages=el('div','sheet-actions');
-      if(publicationPages.length)pages.append(button('上一页',()=>{
+      if(publicationPages.length)pages.append(button(cordateText("上一页"),()=>{
         publicationCursor=publicationPages.pop();return loadPublications();
       }));
-      if(page.next_cursor)pages.append(button('更早的发布',()=>{
+      if(page.next_cursor)pages.append(button(cordateText("更早的发布"),()=>{
         publicationPages.push(cursor);publicationCursor=page.next_cursor;return loadPublications();
       }));
       if(pages.childElementCount)ledger.append(pages);
@@ -111,17 +113,17 @@ const projectSettings = (() => {
     const data=await api('/api/config/publications/'+encodeURIComponent(item.operation_id)+'/files');
     if(request!==opening||route!==pageLoad||currentPage!=='config'||tab!=='publications'||dialog.open)return;
     const paths=item.paths;
-    if(data?.operation_id!==item.operation_id || !paths.length || paths.some(p=>typeof data.files?.[p]!=='string'))throw Error('未取得原操作的完整提交文件。');
+    if(data?.operation_id!==item.operation_id || !paths.length || paths.some(p=>typeof data.files?.[p]!=='string'))throw Error(cordateText("未取得原操作的完整提交文件。"));
     draft=null;
     fields.replaceChildren();fields.inert=false;form.reset();$('settings-scope').hidden=true;
-    $('settings-context').textContent=item.operation_id;$('settings-dialog-title').textContent='原提交文件';
+    $('settings-context').textContent=item.operation_id;$('settings-dialog-title').textContent=cordateText("原提交文件");
     for(const path of paths){
       const input=el('textarea','settings-code');input.value=data.files[path];input.rows=12;input.readOnly=true;
       field(path,input);
-      fields.append(button('下载 '+path,()=>saveBlob(new Blob([data.files[path]],{type:'text/plain;charset=utf-8'}),path.split('/').pop())));
+      fields.append(button(cordateText("下载 ")+path,()=>saveBlob(new Blob([data.files[path]],{type:'text/plain;charset=utf-8'}),path.split('/').pop())));
     }
     $('settings-submit').hidden=true;$('settings-submit').disabled=true;
-    $('settings-feedback').textContent='提交时的文件原文';
+    $('settings-feedback').textContent=cordateText("提交时的文件原文");
     dialog.showModal();
   }
   async function readLegacyModelRules(listing,section){
@@ -146,7 +148,7 @@ const projectSettings = (() => {
     if(loading?.section===section && loading.version===version)return loading.promise;
     const promise=api('/api/config?section='+encodeURIComponent(section)).then(async listing=>{
       if(loading?.promise!==promise||section!==tab)return;
-      if(typeof listing?.version!=='string'||!listing.settings)throw Error('未收到完整的设置。');
+      if(typeof listing?.version!=='string'||!listing.settings)throw Error(cordateText("未收到完整的设置。"));
       await readLegacyModelRules(listing,section);
       if(loading?.promise!==promise||section!==tab)return;
       snapshot={...listing,...listing.settings,section,topicInputs:listing.topic_inputs||[]};
@@ -165,7 +167,7 @@ const projectSettings = (() => {
     section.append(head);return section;
   }
   function glyph(name){const mark=el('span','settings-glyph');mark.append(icon(name));return mark;}
-  function entry(title,detail,name,fn,action='编辑'){
+  function entry(title,detail,name,fn,action=cordateText("编辑")){
     const row=el('div','settings-entry'),copy=el('div','settings-entry-copy');
     copy.append(el('strong','',title),el('small','',detail));
     row.append(glyph(name),copy,button(action,fn));return row;
@@ -178,8 +180,8 @@ const projectSettings = (() => {
   }
   function allowedText(ids){
     const models=ids.filter(id=>id!=='YOUR_MODEL_ID');
-    return '可选模型：'+(models.join('、')||'暂无已绑定型号')+
-      (ids.includes('YOUR_MODEL_ID')?'（另有首次绑定名额）':'');
+    return cordateText("可选模型：")+(models.join('、')||cordateText("暂无已绑定型号"))+
+      (ids.includes('YOUR_MODEL_ID')?cordateText("（另有首次绑定名额）"):'');
   }
   function roleExecution(role){
     const execution=role?.execution||{};
@@ -202,7 +204,7 @@ const projectSettings = (() => {
     return execution.mode==='flow'?execution.flow:null;
   }
   function nodeIdentity(){
-    return snapshot.access?.networked?(snapshot.access.can_publish_common?'发布节点':'成员节点'):'独立节点';
+    return snapshot.access?.networked?(snapshot.access.can_publish_common?cordateText("发布节点"):cordateText("成员节点")):cordateText("独立节点");
   }
   function groupsByRole(){
     const byRole=new Map();
@@ -246,25 +248,25 @@ const projectSettings = (() => {
   function showGroups(){
     const dep=snapshot.root.deployment, defs=dep.defaults||{};
     const host=dep.execution_source==='host';
-    const defaults=sheet('节点默认值','config',button('编辑默认值',editDefaults),'runtime-defaults');
+    const defaults=sheet(cordateText("节点默认值"),'config',button(cordateText("编辑默认值"),editDefaults),'runtime-defaults');
     const nodeName=lastStatus.node_names?.[dep.node_id]||dep.node_id;
     defaults.querySelector('h2').after(el('span','runtime-context',[nodeName,nodeIdentity()].filter(Boolean).join(' · ')));
     const values=el('dl','setting-values');
-    summary(values,'默认模型',defs.model==='YOUR_MODEL_ID'?'待选择':defs.model||'按角色设置');
+    summary(values,cordateText("默认模型"),defs.model==='YOUR_MODEL_ID'?cordateText("待选择"):defs.model||cordateText("按角色设置"));
     const defaultExecutor=defs.executor||soleExecutor();
-    summary(values,'执行端',host?'宿主执行':kindNames[defaultExecutor]||defaultExecutor||'按角色设置');
-    summary(values,'思考程度',defs.reasoning_effort||'执行端默认');
+    summary(values,cordateText("执行端"),host?cordateText("宿主执行"):kindNames[defaultExecutor]||defaultExecutor||cordateText("按角色设置"));
+    summary(values,cordateText("思考程度"),defs.reasoning_effort||cordateText("执行端默认"));
     defaults.append(values);panel.append(defaults);
 
-    const add=button('添加实例组',addGroup,'settings-button add-instance-group');
+    const add=button(cordateText("添加实例组"),addGroup,'settings-button add-instance-group');
     const plus=el('span','','+');plus.setAttribute('aria-hidden','true');add.prepend(plus);
     const byRole=groupsByRole();
     add.disabled=!byRole.size;
-    const directory=sheet('实例组','layers',add);
+    const directory=sheet(cordateText("实例组"),'layers',add);
     const table=el('table','instance-settings-table');
-    table.setAttribute('aria-label','实例组的模型与运行设置');
+    table.setAttribute('aria-label',cordateText("实例组的模型与运行设置"));
     const header=table.createTHead().insertRow();
-    for(const label of ['角色 / 实例组','运行容量','模型 / 执行端','思考程度','操作']){
+    for(const label of [cordateText("角色 / 实例组"),cordateText("运行容量"),cordateText("模型 / 执行端"),cordateText("思考程度"),cordateText("操作")]){
       const th=el('th','',label);th.scope='col';header.append(th);
     }
     for(const [roleId,entries] of byRole){
@@ -276,27 +278,27 @@ const projectSettings = (() => {
         const model=Object.hasOwn(g,'model')?g.model:role.model||defs.model;
         const route=g.executor||role.executor||defaultExecutor;
         const legacy=host?null:snapshot.root.executors?.[route]?.options;
-        const effort=g.reasoning_effort||role.reasoning_effort||defs.reasoning_effort||legacy?.reasoning_effort||legacy?.reasoning?.effort||'执行端默认';
+        const effort=g.reasoning_effort||role.reasoning_effort||defs.reasoning_effort||legacy?.reasoning_effort||legacy?.reasoning?.effort||cordateText("执行端默认");
         const row=body.insertRow(),identity=el('th','group-identity');identity.scope='row';
         row.classList.toggle('inactive-group',(g.count??g.max_concurrent)===0);
         const name=labelRole(g.character);identity.append(el('strong','',name));
         if(name!==id)identity.append(el('code','setting-id',id));
         row.append(identity);
-        const capacity=el('span','capacity-tag',(standing?'常驻 ':'触发并发 ')+(g.count??g.max_concurrent??'不限'));
+        const capacity=el('span','capacity-tag',(standing?cordateText("常驻 "):cordateText("触发并发 "))+(g.count??g.max_concurrent??cordateText("无上限")));
         capacity.dataset.mode=standing?'standing':'trigger';row.insertCell().append(capacity);
         const modelCell=row.insertCell();
-        modelCell.append(el('strong','group-model',!model||model==='YOUR_MODEL_ID'?'待选择模型':model),
-          el('small','group-executor',host?'宿主执行':route||'待配置'));
+        modelCell.append(el('strong','group-model',!model||model==='YOUR_MODEL_ID'?cordateText("待选择模型"):model),
+          el('small','group-executor',host?cordateText("宿主执行"):route||cordateText("待配置")));
         const allowed=allowedModels(role);
         if(allowed)modelCell.append(el('p','group-model-options',allowedText(allowed)));
         const effortCell=row.insertCell();
-        effortCell.append(el('span','compact-label','思考程度'),el('span','effort-value',effort));
-        const edit=button('编辑',()=>editGroup(id,g,configured));
-        edit.setAttribute('aria-label','编辑实例组 '+id);row.insertCell().append(edit);
+        effortCell.append(el('span','compact-label',cordateText("思考程度")),el('span','effort-value',effort));
+        const edit=button(cordateText("编辑"),()=>editGroup(id,g,configured));
+        edit.setAttribute('aria-label',cordateText("编辑实例组 ")+id);row.insertCell().append(edit);
       }
     }
     if(byRole.size)directory.append(table);
-    else directory.append(el('p','sheet-note','此方案尚未定义角色。'));
+    else directory.append(el('p','sheet-note',cordateText("此方案尚未定义角色。")));
     panel.append(directory);
   }
   function soleExecutor(){const ids=Object.keys(snapshot.root.executors||{});return ids.length===1?ids[0]:'';}
@@ -319,30 +321,30 @@ const projectSettings = (() => {
     if(tab==='groups'){showGroups();return;}
     if(tab!=='node')return;
     const dep=snapshot.root.deployment,profile=lastStatus.member_profiles?.[dep.node_id]||{};
-    const name=lastStatus.node_names?.[dep.node_id]||profile.display_name||'本机节点';
-    const node=sheet('节点资料','node',button('编辑资料',editLocalNodeProfile),'node-profile-sheet');
+    const name=lastStatus.node_names?.[dep.node_id]||profile.display_name||cordateText("本机节点");
+    const node=sheet(cordateText("节点资料"),'node',button(cordateText("编辑资料"),editLocalNodeProfile),'node-profile-sheet');
     const intro=el('div','node-identity');intro.append(el('strong','',name),el('span','node-kind',nodeIdentity()));
     node.append(intro);
     if(profile.description)node.append(el('p','node-description',profile.description));
     const contact=el('dl','setting-values node-contact');
-    for(const [label,value] of [['联系人',profile.owner_name],['邮箱',profile.owner_email],['电话',profile.owner_phone],['微信',profile.owner_wechat]]){
+    for(const [label,value] of [[cordateText("联系人"),profile.owner_name],[cordateText("邮箱"),profile.owner_email],[cordateText("电话"),profile.owner_phone],[cordateText("微信"),profile.owner_wechat]]){
       if(value)summary(contact,label,value);
     }
     if(contact.childElementCount)node.append(contact);
     if(['localhost','127.0.0.1','[::1]'].includes(location.hostname)){
-      const link=el('a','settings-link','配置发现目录与新节点资料');
-      link.href=projectHome().replace(/\/$/,'')+'/#maintenance';link.append(icon('chevron'));node.append(link);
+      const link=el('a','settings-link',cordateText("配置发现目录与新节点资料"));
+      link.href=CordateI18n.withLang(projectHome().replace(/\/$/,'')+'/#maintenance');link.append(icon('chevron'));node.append(link);
     }
     panel.append(node);
     if(lastStatus.network){
       const mode=snapshot.root.project?.network?.mode||'centralized';
-      const network=sheet('共享材料同步','sync',button(mayPublish()?'切换':'查看',editSyncMode));
+      const network=sheet(cordateText("共享材料同步"),'sync',button(mayPublish()?cordateText("切换"):cordateText("查看"),editSyncMode));
       const sync=el('div','sync-line'),copy=el('div');
-      copy.append(el('strong','',mode==='centralized'?'中心化同步':'非中心化同步'),
-        el('p','muted','切换经共同配置发布确认后对整个课题生效。非中心化模式允许成员协助传输。'));
-      sync.append(copy,button('导出邀请文件',exportNodeInvitation));network.append(sync);panel.append(network);
+      copy.append(el('strong','',mode==='centralized'?cordateText("中心化同步"):cordateText("非中心化同步")),
+        el('p','muted',cordateText("切换经共同配置发布确认后对整个课题生效。非中心化模式允许成员协助传输。")));
+      sync.append(copy,button(cordateText("导出邀请文件"),exportNodeInvitation));network.append(sync);panel.append(network);
     }
-    const executors=sheet('已配置的执行端','config');
+    const executors=sheet(cordateText("已配置的执行端"),'config');
     for(const [id,e] of Object.entries(snapshot.root.executors||{})){
       executors.append(entry(kindNames[e.kind]||e.kind,id,'node',()=>editExecutor(id)));
     }
@@ -375,7 +377,7 @@ const projectSettings = (() => {
     if(opts.stepper){
       const stepper=el('div','settings-stepper');
       row.insertBefore(stepper,input);stepper.append(input);
-      for(const [sign,method,aria] of [['−','stepDown','减少'],['+','stepUp','增加']]){
+      for(const [sign,method,aria] of [['−','stepDown',cordateText("减少")],['+','stepUp',cordateText("增加")]]){
         const b=button(sign,()=>{input[method]();input.dispatchEvent(new Event('input',{bubbles:true}));});
         b.setAttribute('aria-label',aria+title);
         if(sign==='−')stepper.prepend(b);else stepper.append(b);
@@ -402,26 +404,26 @@ const projectSettings = (() => {
   }
   function touch(){
     $('settings-submit').disabled=false;
-    $('settings-feedback').textContent='有未保存的修改';
+    $('settings-feedback').textContent=cordateText("有未保存的修改");
     draft?.refreshImpact?.();
   }
   async function begin(path,title,context){
     await loadLibrary('config-yaml');
     if((!snapshot&&path!=='project.yaml')||dialog.open)return false;
     const version=currentPage==='config'?snapshot?.version:lastStatus.version, request=++opening;
-    if(!version||version!==lastStatus.version)throw Error('配置已更新，请刷新设置后重新打开编辑器。');
+    if(!version||version!==lastStatus.version)throw Error(cordateText("配置已更新，请刷新设置后重新打开编辑器。"));
     const file=await read(path,version);
     if(request!==opening||lastStatus.version!==version||(currentPage!=='config'&&!(path==='project.yaml'&&currentPage==='overview')))return false;
     const doc=yamlDoc(file.content);
     draft={path,version,source:file.content,doc,policy:'local'};
     fields.replaceChildren();fields.inert=false;form.reset();$('settings-scope').hidden=true;$('settings-context').textContent=context;
     $('settings-dialog-title').textContent=title;
-    $('settings-submit').hidden=false;$('settings-submit').textContent='保存更改';$('settings-submit').disabled=true;
+    $('settings-submit').hidden=false;$('settings-submit').textContent=cordateText("保存更改");$('settings-submit').disabled=true;
     $('settings-feedback').textContent='';dialog.showModal();return true;
   }
   function requestCloseEditor(){
     if(saving)return;
-    if(draft && !$('settings-submit').disabled && !window.confirm('放弃未保存的配置更改？'))return;
+    if(draft && !$('settings-submit').disabled && !window.confirm(cordateText("放弃未保存的配置更改？")))return;
     closeEditor();
   }
   function closeEditor(){
@@ -460,12 +462,12 @@ const projectSettings = (() => {
     const executorPath=[...path,'executor'],explicit=edit.doc.getIn(executorPath)||'';
     const known=new Map(Object.entries(snapshot.root.executors||{})), pending=new Map();
     const select=el('select');
-    select.add(new Option(nodeDefault?'自动选择':'继承上级设置'+(inherited?' · '+inherited:''),''));
-    if(nodeDefault)select.add(new Option('宿主执行','@host'));
+    select.add(new Option(nodeDefault?cordateText("自动选择"):cordateText("继承上级设置")+(inherited?' · '+inherited:''),''));
+    if(nodeDefault)select.add(new Option(cordateText("宿主执行"),'@host'));
     for(const [id,spec] of known){
       if(spec.kind!=='custom_api'||id===explicit)select.add(new Option(id+' · '+(kindNames[spec.kind]||spec.kind),id));
     }
-    if(explicit&&!known.has(explicit))select.add(new Option(explicit+' · 未配置',explicit));
+    if(explicit&&!known.has(explicit))select.add(new Option(explicit+cordateText(" · 未配置"),explicit));
     const kinds=new Set([...known.values()].map(spec=>spec.kind));
     for(const [kind,name] of Object.entries(executionPicker.names)){
       if(kind==='host'||kinds.has(kind))continue;
@@ -475,7 +477,7 @@ const projectSettings = (() => {
       select.add(new Option(name,id));
     }
     select.value=nodeDefault&&host?'@host':explicit;
-    field(nodeDefault?'默认执行端':'执行端',select);
+    field(nodeDefault?cordateText("默认执行端"):cordateText("执行端"),select);
     const kindFor=id=>id==='@host'?'host':known.get(id)?.kind||pending.get(id);
     const reload=modelFields(fields,path,()=>{
       const id=select.value||inherited,kind=kindFor(id);
@@ -509,21 +511,32 @@ const projectSettings = (() => {
     };
   }
   async function editTopic(){
-    if(!await begin('project.yaml','科研题目','课题根目录'))return;
-    textInput('课题名称',['name']);
+    if(!await begin('project.yaml',cordateText("科研题目"),cordateText("课题根目录")))return;
+    textInput(cordateText("课题名称"),['name']);
+    const language=el('select');
+    language.add(new Option(cordateText('沿用方案默认语言'),''));
+    language.add(new Option('中文','zh-CN'));
+    language.add(new Option('English','en'));
+    language.value=draft.doc.get('output_language')||'';
+    field(cordateText('科研产出语言'),language);
+    language.onchange=()=>{
+      if(language.value)draft.doc.set('output_language',language.value);
+      else draft.doc.delete('output_language');
+      touch();
+    };
     const input=el('textarea','settings-prose');input.rows=13;input.value=draft.doc.get('problem')||'';
-    field('研究问题与完成要求',input);commonAction();
+    field(cordateText("研究问题与完成要求"),input);commonAction();
     input.oninput=()=>{draft.doc.set('problem',input.value);touch();};
   }
   async function editDefaults(){
-    if(!await begin('agents.yaml','节点执行默认值','本机部署'))return;
+    if(!await begin('agents.yaml',cordateText("节点执行默认值"),cordateText("本机部署")))return;
     const current=draft;
-    runtimeFields(['deployment','defaults'],soleExecutor(),{modelTitle:'默认模型',effortTitle:'默认思考程度'},{nodeDefault:true});
+    runtimeFields(['deployment','defaults'],soleExecutor(),{modelTitle:cordateText("默认模型"),effortTitle:cordateText("默认思考程度")},{nodeDefault:true});
     const previous=snapshot.root.deployment.defaults?.model;
     const firstBinding=!previous||previous==='YOUR_MODEL_ID';
     const pendingPolicies=firstBinding?Object.entries(snapshot.root.model_policies||{}).filter(([,p])=>p.allowed_model_ids.includes('YOUR_MODEL_ID')):[];
     if(pendingPolicies.length){
-      fields.append(el('p','settings-hint','首次绑定的默认模型也将填入方案预留的模型准入名额。'));
+      fields.append(el('p','settings-hint',cordateText("首次绑定的默认模型也将填入方案预留的模型准入名额。")));
       publicationChoice();
     }
     const impact=el('p','settings-hint default-model-impact');
@@ -535,7 +548,9 @@ const projectSettings = (() => {
         const role=snapshot.roles[g.character], allowed=allowedModels(role), flow=groupFlow(g);
         const steps=flow?snapshot.flows[flow]?.steps||[]:[];
         if(steps.length && steps.every(s=>s.model)){
-          kept.push(id+' 使用流程步骤指定的型号（'+[...new Set(steps.map(s=>s.model))].join('、')+'）');
+          kept.push(cordateText("{id} 使用流程步骤指定的型号（{models}）",{
+            id,models:[...new Set(steps.map(s=>s.model))].join(CordateI18n.locale()==='en'?', ':'、')
+          }));
           continue;
         }
         const fixed=Object.hasOwn(g,'model')||Object.hasOwn(role,'model');
@@ -543,11 +558,15 @@ const projectSettings = (() => {
         const forbidden=allowed && !allowed.includes(value) && !(firstBinding&&allowed.includes('YOUR_MODEL_ID'));
         if(forbidden || fixed){
           if(forbidden && !fixed)overrides.push([id,old??null]);
-          kept.push(id+' 保留 '+(old&&old!=='YOUR_MODEL_ID'?old:'待选择模型')+
-            '（'+(forbidden?'角色策略限制，'+allowedText(allowed):'已单独指定型号')+'）');
-        }else changed.push(id+(steps.some(s=>s.model)?'（继承的步骤）':''));
+          kept.push(cordateText("{id} 保留 {model}（{reason}）",{
+            id,model:old&&old!=='YOUR_MODEL_ID'?old:cordateText("待选择模型"),
+            reason:forbidden?cordateText("角色策略限制，")+allowedText(allowed):cordateText("已单独指定型号")
+          }));
+        }else changed.push(id+(steps.some(s=>s.model)?cordateText("（继承的步骤）"):''));
       }
-      const lines=changed.length?['使用 '+value+'：'+changed.join('、')]:[];
+      const lines=changed.length?[cordateText("使用 {model}：{groups}",{
+        model:value,groups:changed.join(CordateI18n.locale()==='en'?', ':'、')
+      })]:[];
       return {overrides,text:[...lines,...kept].join('\n')};
     }
     const restrictions=Object.entries(snapshot.root.deployment.instance_groups).flatMap(([id,g])=>{
@@ -577,47 +596,47 @@ const projectSettings = (() => {
   function setFileScope(scope){
     draft.policy=scope;
     $('settings-save-scope').value=scope;
-    $('settings-submit').textContent=scope==='publish'?'发布共同配置':'保存到本节点';
+    $('settings-submit').textContent=scope==='publish'?cordateText("发布共同配置"):cordateText("保存到本节点");
   }
   $('settings-save-scope').onchange=()=>{
     setFileScope($('settings-save-scope').value);
-    $('settings-feedback').textContent=draft.policy==='publish'?'发布后由成员节点确认。':'更改仅保存在当前节点。';
+    $('settings-feedback').textContent=draft.policy==='publish'?cordateText("发布后由成员节点确认。"):cordateText("更改仅保存在当前节点。");
   };
   async function editSyncMode(){
-    if(!await begin('agents.yaml','共享材料同步','项目共同配置'))return;
+    if(!await begin('agents.yaml',cordateText("共享材料同步"),cordateText("项目共同配置")))return;
     const path=['project','network','mode'];
-    const choice=selectInput('同步模式',path,[['centralized','中心化同步'],['decentralized','非中心化同步']]);
+    const choice=selectInput(cordateText("同步模式"),path,[['centralized',cordateText("中心化同步")],['decentralized',cordateText("非中心化同步")]]);
     choice.value=draft.doc.getIn(path)||'centralized';
     if(draft.doc.getIn(['project','master_node_id'])===null){
-      fields.append(el('p','muted','切换到中心化时，初始节点将担任项目主节点。'));
+      fields.append(el('p','muted',cordateText("切换到中心化时，初始节点将担任项目主节点。")));
       draft.prepare=()=>{if(choice.value==='centralized')draft.doc.setIn(['project','master_node_id'],draft.doc.getIn(['project','network','initial_node_id']));};
     }
     commonAction();
   }
   async function editExecutor(id){
-    if(!await begin('agents.yaml',kindNames[snapshot.root.executors[id].kind]||id,'执行端 · '+id))return;
+    if(!await begin('agents.yaml',kindNames[snapshot.root.executors[id].kind]||id,cordateText("执行端 · ")+id))return;
     const e=snapshot.root.executors[id],p=['executors',id];
-    if(e.kind==='codex')selectInput('通信协议',[...p,'options','protocol'],[['','默认协议'],['app_server','App Server'],['exec','Exec']]);
+    if(e.kind==='codex')selectInput(cordateText("通信协议"),[...p,'options','protocol'],[['',cordateText("默认协议")],['app_server','App Server'],['exec','Exec']]);
     if(e.kind==='deepseek_harness'){
-      textInput('服务地址',[...p,'base_url'],{placeholder:'使用执行端默认地址'});
-      textInput('API 密钥环境变量名',[...p,'api_key_env'],{placeholder:'使用执行端默认变量名'});
+      textInput(cordateText("服务地址"),[...p,'base_url'],{placeholder:cordateText("使用执行端默认地址")});
+      textInput(cordateText("API 密钥环境变量名"),[...p,'api_key_env'],{placeholder:cordateText("使用执行端默认变量名")});
     }
-    if(['codex','claude','deepseek_harness'].includes(e.kind))textInput('可执行程序',[...p,'command'],{placeholder:'使用执行端默认程序'});
-    if(!fields.childElementCount)fields.append(el('p','settings-empty','此执行端使用框架默认设置。'));
+    if(['codex','claude','deepseek_harness'].includes(e.kind))textInput(cordateText("可执行程序"),[...p,'command'],{placeholder:cordateText("使用执行端默认程序")});
+    if(!fields.childElementCount)fields.append(el('p','settings-empty',cordateText("此执行端使用框架默认设置。")));
   }
   async function addGroup(){
-    if(!await begin('agents.yaml','添加实例组','本机部署'))return;
+    if(!await begin('agents.yaml',cordateText("添加实例组"),cordateText("本机部署")))return;
     $('settings-submit').hidden=true;
-    fields.append(el('p','group-picker-hint','选择角色和参考组。新组沿用参考组的可调参数，初始运行容量为 0。'));
+    fields.append(el('p','group-picker-hint',cordateText("选择角色和参考组。新组沿用参考组的可调参数，初始运行容量为 0。")));
     const choices=el('div','group-source-list');fields.append(choices);
     for(const [role,entries] of groupsByRole()){
       const section=el('section','group-source-row'),options=el('div','group-source-options');
       section.append(el('h3','',labelRole(role)),options);choices.append(section);
       for(const [sourceId,source] of entries.length?entries:[[null,null]]){
-        const choose=button(sourceId||'使用角色默认值',()=>{
+        const choose=button(sourceId||cordateText("使用角色默认值"),()=>{
           const id=nextGroupId(role,entries.length);
           fields.replaceChildren();
-          $('settings-context').textContent=[labelRole(role),sourceId?'参考组 · '+sourceId:'角色默认值'].join(' / ');
+          $('settings-context').textContent=[labelRole(role),sourceId?cordateText("参考组 · ")+sourceId:cordateText("角色默认值")].join(' / ');
           initializeGroup(id,inactiveGroup(role,source));
         });
         choose.setAttribute('aria-label',labelRole(role)+' · '+choose.textContent);
@@ -629,11 +648,11 @@ const projectSettings = (() => {
     const edit=draft,path=['deployment','instance_groups'],groups=snapshot.root.deployment.instance_groups;
     edit.doc.setIn([...path,id],edit.doc.createNode(g));
     const name=el('input');name.value=id;name.required=true;name.maxLength=128;
-    field('实例组标识',name,'字母或数字开头，可使用字母、数字、点、短横线和下划线。');
+    field(cordateText("实例组标识"),name,cordateText("字母或数字开头，可使用字母、数字、点、短横线和下划线。"));
     name.oninput=()=>{
       const key=name.value.trim();
-      name.setCustomValidity(!validSchemeName(key)?'请输入有效的实例组标识。':
-        Object.hasOwn(groups,key)?'此实例组标识已存在。':'');
+      name.setCustomValidity(!validSchemeName(key)?cordateText("请输入有效的实例组标识。"):
+        Object.hasOwn(groups,key)?cordateText("此实例组标识已存在。"):'');
       touch();
     };
     edit.documentForSave=()=>{
@@ -644,25 +663,25 @@ const projectSettings = (() => {
     };
     groupFields(id,g);
     $('settings-submit').hidden=false;
-    $('settings-submit').textContent='保存实例组';
+    $('settings-submit').textContent=cordateText("保存实例组");
     touch();name.focus();
   }
   async function editGroup(id,g,configured){
-    if(!await begin('agents.yaml','编辑实例组',labelRole(g.character)+' / '+id))return;
+    if(!await begin('agents.yaml',cordateText("编辑实例组"),labelRole(g.character)+' / '+id))return;
     if(configured)groupFields(id,g);
     else initializeGroup(id,g);
   }
   function runtimeLimit(parent,title,path,inherited,unit,unlimited=false,{inherits=true}={}){
     const value=draft.doc.getIn(path);
-    const placeholder=inherits?'继承角色 · '+(inherited==null?'不限':inherited+' '+unit):'留空 · 不限';
+    const placeholder=inherits?cordateText("继承角色 · ")+(inherited==null?cordateText("无上限"):inherited+' '+unit):cordateText("留空 · 不限");
     const input=textInput(title,path,{type:'number',min:1,placeholder});
     parent.append(input.closest('label'));
     if(!unlimited||(inherited==null&&value!==null))return;
     const checkbox=el('input');checkbox.type='checkbox';checkbox.checked=value===null;
     const label=el('label','setting-check');
-    checkbox.setAttribute('aria-label',title+'设为不限');
-    label.append(checkbox,document.createTextNode('设为不限'));parent.append(label);
-    const showUnlimited=()=>{input.disabled=checkbox.checked;input.placeholder=checkbox.checked?'不限':placeholder;};
+    checkbox.setAttribute('aria-label',title+cordateText("设为不限"));
+    label.append(checkbox,document.createTextNode(cordateText("设为不限")));parent.append(label);
+    const showUnlimited=()=>{input.disabled=checkbox.checked;input.placeholder=checkbox.checked?cordateText("无上限"):placeholder;};
     showUnlimited();
     checkbox.onchange=()=>{
       showUnlimited();input.value='';
@@ -672,27 +691,27 @@ const projectSettings = (() => {
   }
   function executionFields(path,g,role,restore){
     const execution=inheritedExecution(g,role);
-    const mode={single_round:'单轮循环',goal:'Goal',flow:'Flow'}[execution.mode]||execution.mode;
+    const mode={single_round:cordateText("单轮循环"),goal:'Goal',flow:'Flow'}[execution.mode]||execution.mode;
     const flowName=execution.flow&&(snapshot.flow_names?.[execution.flow]||execution.flow);
-    const session=execution.mode==='flow'?'会话按流程步骤设置':
-      execution.session?.action==='resume'?'续接上一轮会话':'每轮新建会话';
+    const session=execution.mode==='flow'?cordateText("会话按流程步骤设置"):
+      execution.session?.action==='resume'?cordateText("续接上一轮会话"):cordateText("每轮新建会话");
     const group=el('fieldset','group-run-settings');
-    group.append(el('legend','','运行方式'),el('p','group-run-context',
-      [execution.legacy?'历史实例组覆盖':'角色设定',mode,execution.mode==='flow'?flowName:null,session].filter(Boolean).join(' · ')));
+    group.append(el('legend','',cordateText("运行方式")),el('p','group-run-context',
+      [execution.legacy?cordateText("历史实例组覆盖"):cordateText("角色设定"),mode,execution.mode==='flow'?flowName:null,session].filter(Boolean).join(' · ')));
     fields.append(group);
     if(execution.legacy){
-      const action=button('恢复角色设定',restore,'settings-small-action');
+      const action=button(cordateText("恢复角色设定"),restore,'settings-small-action');
       action.classList.add('group-run-restore');group.append(action);
     }
     const run=[...path,'execution'];
-    if(execution.mode==='goal')runtimeLimit(group,'Goal 时长（秒）',[...run,'goal_duration_seconds'],execution.goal_duration_seconds,'秒',false,
+    if(execution.mode==='goal')runtimeLimit(group,cordateText("Goal 时长（秒）"),[...run,'goal_duration_seconds'],execution.goal_duration_seconds,cordateText("秒"),false,
       {inherits:execution.inheritsGoalDuration});
-    runtimeLimit(group,'最多运行轮次',[...run,'loop','max_cycles'],execution.loop?.max_cycles,'轮',true);
+    runtimeLimit(group,cordateText("最多运行轮次"),[...run,'loop','max_cycles'],execution.loop?.max_cycles,cordateText("轮"),true);
   }
   function groupFields(id,g){
     const path=['deployment','instance_groups',id],dep=snapshot.root.deployment,r=snapshot.roles[g.character];
     const capacity=Object.hasOwn(g,'count')?'count':'max_concurrent';
-    textInput(capacity==='count'?'常驻实例数量':'触发并发上限',[...path,capacity],{type:'number',required:capacity==='count',emptyAsNull:capacity==='max_concurrent',placeholder:capacity==='count'?'':'不限',stepper:true,hint:capacity==='count'?'设为 0 时不分配常驻实例。':'留空表示并发不限，0 表示本节点不承接。'});
+    textInput(capacity==='count'?cordateText("常驻实例数量"):cordateText("触发并发上限"),[...path,capacity],{type:'number',required:capacity==='count',emptyAsNull:capacity==='max_concurrent',placeholder:capacity==='count'?'':cordateText("无上限"),stepper:true,hint:capacity==='count'?cordateText("设为 0 时不分配常驻实例。"):cordateText("留空表示并发不限，0 表示本节点不承接。")});
     executionFields(path,g,r,()=>{
       for(const key of legacyExecutionKeys)remove([...path,'execution',key]);
       if(roleExecution(r).mode!=='goal'){
@@ -708,10 +727,10 @@ const projectSettings = (() => {
     const inheritedExecutor=r.executor||dep.defaults?.executor||soleExecutor();
     const flow=groupFlow(g),steps=flow?snapshot.flows[flow]?.steps||[]:[];
     runtimeFields(path,inheritedExecutor,{
-      modelTitle:'使用模型',allowedModels:allowedModels(r),inheritModel:()=>r.model||dep.defaults?.model,
+      modelTitle:cordateText("使用模型"),allowedModels:allowedModels(r),inheritModel:()=>r.model||dep.defaults?.model,
       checkInheritedModel:!steps.length||steps.some(s=>!s.model),
-      modelHint:()=>'继承：'+(r.model||dep.defaults?.model||'未设置'),
-      effortHint:()=>r.reasoning_effort||dep.defaults?.reasoning_effort?'继承：'+(r.reasoning_effort||dep.defaults.reasoning_effort):''});
+      modelHint:()=>cordateText("继承：")+(r.model||dep.defaults?.model||cordateText("未设置")),
+      effortHint:()=>r.reasoning_effort||dep.defaults?.reasoning_effort?cordateText("继承：")+(r.reasoning_effort||dep.defaults.reasoning_effort):''});
   }
   function mayPublish(){
     return Boolean(snapshot?.access?.can_publish_common ?? lastStatus?.network?.can_publish_common);
@@ -722,10 +741,10 @@ const projectSettings = (() => {
     draft.policy=networked?'publish':'local';
     if(!allowed){
       fields.inert=true;
-      $('settings-feedback').textContent='共同规则由主节点发布。';
+      $('settings-feedback').textContent=cordateText("共同规则由主节点发布。");
     }else if(networked){
-      $('settings-submit').textContent='发布共同配置';
-      $('settings-feedback').textContent='发布后由项目成员确认。';
+      $('settings-submit').textContent=cordateText("发布共同配置");
+      $('settings-feedback').textContent=cordateText("发布后由项目成员确认。");
     }
   }
   form.onsubmit=async event=>{
@@ -741,41 +760,41 @@ const projectSettings = (() => {
       }
       saving=true;
       $('settings-submit').disabled=true;$('settings-cancel').disabled=true;$('settings-x').disabled=true;
-      fields.inert=true;$('settings-feedback').textContent='正在校验完整配置…';
+      fields.inert=true;$('settings-feedback').textContent=cordateText("正在校验完整配置…");
       const files={[edit.path]:content}, publish=edit.policy==='publish';
       await edit.addExecutor?.(files);
       const result=await saveConfiguration(publish?'/api/config/publish':'/api/config',
         {expected_version:edit.version,files},publish?null:()=>matchesSavedFiles(files));
       draft=null;dialog.close();snapshot=null;
       if(publish)resetPublicationList();
-      let message=publish?'共同配置已确认。':'配置已保存';
-      if(result.status==='matches_current')message='已核对当前配置，文件内容与此次修改一致。';
+      let message=publish?cordateText("共同配置已确认。"):cordateText("配置已保存");
+      if(result.status==='matches_current')message=cordateText("已核对当前配置，文件内容与此次修改一致。");
       if(result.status==='pending'){
-        message='共同配置已提交，正在等待确认。操作编号 '+result.operation_id;
+        message=cordateText("共同配置已提交，正在等待确认。操作编号 ")+result.operation_id;
         navigate('config/publications');
       }
-      if(edit.modelChangeSummary && result.status!=='pending')message+='。'+edit.modelChangeSummary;
+      if(edit.modelChangeSummary && result.status!=='pending')message+=cordateText("。{changes}",{changes:edit.modelChangeSummary});
       try{await refresh();if(currentPage==='overview')await showOverview();else if(currentPage==='config')await openRoute();}
-      catch{message+=' 暂时无法刷新页面。';}
+      catch{message+=cordateText(" 暂时无法刷新页面。");}
       notice(message);
     }catch(error){
       const key=error.code||'';
-      const help={version_conflict:'配置已有新版本。请复制需要保留的修改，关闭编辑器并刷新后重试。',common_config_change:'这项修改涉及共同配置，需由主节点发布。',placement_forbidden:'此角色只允许在项目指定的执行节点运行。',identity_change:'运行中的项目或节点标识不能更改。',restart_required:'这项修改需要重启节点。'};
+      const help={version_conflict:cordateText("配置已有新版本。请复制需要保留的修改，关闭编辑器并刷新后重试。"),common_config_change:cordateText("这项修改涉及共同配置，需由主节点发布。"),placement_forbidden:cordateText("此角色只允许在项目指定的执行节点运行。"),identity_change:cordateText("运行中的项目或节点标识不能更改。"),restart_required:cordateText("这项修改需要重启节点。")};
       const detail=error.details?.path;
       if(key==='model_forbidden'&&detail){
         const g=snapshot?.root?.deployment?.instance_groups?.[detail];
         const allowed=error.details.allowed_model_ids||allowedModels(snapshot?.roles?.[g?.character]);
-        if(allowed)help[key]=detail+' 受角色模型策略限制。'+allowedText(allowed);
+        if(allowed)help[key]=detail+cordateText(" 受角色模型策略限制。")+allowedText(allowed);
       }
       let msg=(help[key]||error.message)+(detail&&!(help[key]&&key==='model_forbidden')?' · '+detail:'');
       if(key==='common_config_change' && mayPublish() && !$('settings-scope').hidden){
         setFileScope('publish');
-        msg='这项更改涉及共同规则。点击“发布共同配置”后，成员节点将确认更新。';
+        msg=cordateText("这项更改涉及共同规则。点击“发布共同配置”后，成员节点将确认更新。");
       }else if(key==='no_common_change' && !$('settings-scope').hidden){
         setFileScope('local');
-        msg='这项更改仅影响本机。点击“保存到本节点”即可保存。';
+        msg=cordateText("这项更改仅影响本机。点击“保存到本节点”即可保存。");
       }
-      if(error.operationId)msg+=' 操作编号 '+error.operationId;
+      if(error.operationId)msg+=cordateText(" 操作编号 ")+error.operationId;
       if(dialog.open){$('settings-feedback').textContent=msg;$('settings-submit').disabled=false;}
       else notice(msg,true);
     }finally{

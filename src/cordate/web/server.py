@@ -194,6 +194,8 @@ def create_app(
         return {"service": "cordate", "started": node.started}
 
     browser_identity = register_browser_sessions(app, port, check_local_view, lambda *args: is_owner_browser(*args))
+    from .external_tasks import register_external_tasks
+    register_external_tasks(app, node, operator)
 
     from .members import WorkbenchMembers
     member_directory = WorkbenchMembers(node)
@@ -475,8 +477,14 @@ def create_app(
             if folder.readable() and folder.schema.get("show_in_web", True)
             and (not folder.private_files or files_authenticated and files_local)
         ]
+        display_profile = profile_details
+        if labels := profile_details.get("material_labels"):
+            visible = {key for key, spec in readable.items() if materials.shown_in_workbench(spec)}
+            visible.update(folder["material"] for folder in file_materials)
+            display_profile = {**profile_details, "material_labels": {key: name for key, name in labels.items() if key in visible}}
         return {
             "project_id":node.config.project_id, "project_name":node.config.project.get("name") or node.config.project_id,
+            "output_language":node.config.output_language,
             "project_folder":{"path":str(spaces.root),"local":local_view},
             "standalone_idle":node.standalone_idle,
             "shared_folder":folder_summary,
@@ -484,7 +492,7 @@ def create_app(
             "goal_phase":goal_view,
             "spaces":({**spaces.catalog(),"view":spaces.key_for(node)} if spaces.catalog() else None),
             "node_id":node.config.node_id, "version":node.config.version, "project_status":control["project"]["status"],
-            "roles":{k:v.get("name") or k for k,v in node.config.characters.items()}, "agent_profile":profile_details,
+            "roles":{k:v.get("name") or k for k,v in node.config.characters.items()}, "agent_profile":display_profile,
             **({"runtime_defaults":runtime_details} if request.headers.get("authorization") or request.headers.get("x-workbench-session") else {}),
             "member_profiles":profiles, "node_names":names, "member_names_version":member_directory.version, "execution_source":node.config.deployment.get("execution_source"),
             "member_presence":node.network.presence(selected) if node.network else {node.config.node_id:"online"},

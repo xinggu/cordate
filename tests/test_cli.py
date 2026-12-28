@@ -6,6 +6,7 @@ import contextlib
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import io
 import json
+import os
 from pathlib import Path
 import tempfile
 from threading import Thread
@@ -480,6 +481,21 @@ class ScaffoldTests(unittest.TestCase):
 
 
 class WorkbenchCommandTests(unittest.TestCase):
+    def test_terminal_language_localizes_help_and_keeps_error_codes(self):
+        for locale, help_text, message in (
+            ("en", "Start the standalone local workbench", "--open-browser requires --developer."),
+            ("zh-CN", "启动独立的本机工作台首页", "--open-browser 需要同时指定 --developer"),
+        ):
+            with self.subTest(locale=locale), patch.dict(os.environ, {"CORDATE_LANG": locale, "COLUMNS": "100"}):
+                with contextlib.redirect_stdout(io.StringIO()) as out, self.assertRaises(SystemExit) as exit:
+                    main(["--help"])
+                self.assertEqual(0, exit.exception.code)
+                self.assertIn(help_text, out.getvalue())
+
+                with contextlib.redirect_stderr(io.StringIO()) as err:
+                    self.assertEqual(2, main(["workbench", "--open-browser"]))
+                self.assertEqual({"error": {"code": "invalid_arguments", "message": message}}, json.loads(err.getvalue()))
+
     def test_repeated_launch_recognizes_only_the_standalone_workbench(self):
         from cordate.web.home import landing_page
 

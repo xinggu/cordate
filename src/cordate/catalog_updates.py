@@ -159,6 +159,7 @@ def publish_catalog(revision, entries):
                 "status",
                 "sources",
                 "evidence",
+                "evidence_en",
                 "plan",
                 "effort",
                 "aliases",
@@ -171,6 +172,8 @@ def publish_catalog(revision, entries):
                 or not entry["evidence"].strip()
             ):
                 _invalid("请填写核验结论和依据")
+            if "evidence_en" in entry and (not isinstance(entry["evidence_en"], str) or not entry["evidence_en"].strip()):
+                _invalid("请填写有效的英文核验依据")
             sources = entry.get("sources", [])
             if not isinstance(sources, list) or not all(isinstance(u, str) for u in sources):
                 _invalid("来源应为官方链接列表")
@@ -231,6 +234,7 @@ def publish_catalog(revision, entries):
                     "status": status,
                     "sources": urls,
                     "evidence": entry["evidence"],
+                    **({"evidence_en": entry["evidence_en"]} if "evidence_en" in entry else {}),
                     "official_effective_on": entry.get("effective_on"),
                     "before": old,
                     "after": new["models"].get(key),

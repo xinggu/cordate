@@ -9,7 +9,7 @@ from cordate.config.loader import feedback_test, handoff_outcomes
 from cordate.models import Principal
 from cordate.state import SQLiteStore, StateService
 from cordate.tools import ToolRegistry
-from .session_prompt import execution_input_sections, instruction_layout, project_goal_instructions, session_sections, trigger_input_text
+from .session_prompt import execution_input_sections, instruction_layout, project_goal_instructions, research_language_instruction, session_sections, trigger_input_text
 
 
 def _preview_groups(config):
@@ -58,6 +58,8 @@ def _standalone_step(config, flow, step):
         parts.append("## 步骤要求\n\n" + config.read_text(step["prompt"]))
     protocols = step.get("instruction_assets", ())
     parts.extend(config.prompt_parts({}, protocols).values())
+    if language := research_language_instruction(config):
+        parts.append("## 科研产出语言\n\n" + language)
     required = [p for p in step.get("required_assets", ()) if p not in protocols]
     return {"role": None, "group": None, "flow": flow, "step": step["id"], "session": step["session"],
             "system_prompt": "\n\n".join(parts), "prompt": "\n\n".join(config.prompt_parts({}, required).values()),

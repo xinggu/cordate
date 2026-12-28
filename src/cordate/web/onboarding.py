@@ -19,6 +19,7 @@ from fastapi import Request
 
 from ..app import ProjectLock
 from ..config import agent_profiles, workbench
+from ..config.loader import validate_output_language
 from ..config.sources import local_directory, profile_library
 from ..errors import ResearchError
 from .. import network_card
@@ -382,12 +383,14 @@ def require_network():
 
 
 async def create_workspace(data, scope=None, *, creation=None):
-    if set(data)-{"parent","node_profile","use_defaults","participation"} != {"request_id", "configuration", "problem"}:
+    if set(data)-{"parent","node_profile","use_defaults","participation","output_language"} != {"request_id", "configuration", "problem"}:
         raise ResearchError("invalid_project", "请选择智能体配置并填写研究题目")
     # Older clients created collaborative projects without sending a mode.
     participation = data.get("participation", "network")
     if participation not in ("single_node", "network"):
         raise ResearchError("invalid_project", "请选择本地项目或联网项目")
+    if "output_language" in data:
+        validate_output_language(data["output_language"], "output_language")
     key = agent_profiles._request_key(data)
     root=destination_for("project-"+key,data.get("parent"))
     network = participation == "network"
@@ -398,8 +401,11 @@ async def create_workspace(data, scope=None, *, creation=None):
         require_network()
     async with opening(root):
         root=destination_for("project-"+key,data.get("parent"),reserve=True)
+        request = {"problem": data["problem"], "request_id": key}
+        if "output_language" in data:
+            request["output_language"] = data["output_language"]
         await asyncio.to_thread(agent_profiles.create_task, data["configuration"],
-                                {"problem":data["problem"],"request_id":key}, scope, workspace=True,
+                                request, scope, workspace=True,
                                 participation=participation, parent=root.parent, node_profile=profile, creation=creation)
         return await launch(root, joining=network)
 

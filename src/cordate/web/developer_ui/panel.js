@@ -1,23 +1,25 @@
 export function startPanel(session = '', logout = null) {
 const $=id=>document.getElementById(id);
+const {t,withLang,templateName}=globalThis.CordateI18n;
 let source='', rows=[], row=null, pending=false, loading=0, canPublish=false;
 let view='roles', role='', part='角色提示词', recordedRoles={};
 const categories=['材料目录','state 材料权限','角色提示词'];
 const roleFields=['输入材料','执行任务','执行方法','产出与完成条件','约束'];
 const scheme=()=>source==='project'||source.startsWith('scheme/');
 const recordRole=r=>source==='wire'?r.scheme+'/'+r.role:r.role;
+const schemeName=r=>templateName({id:r.scheme,name:r.scheme_name});
 const visibleRows=()=>!scheme()?((source==='wire'||source==='executions')&&role?rows.filter(r=>recordRole(r)===role):rows):view==='files'?rows.filter(r=>r.kind!=='组装预览'):
   rows.filter(r=>r.kind==='组装预览'&&r.role===role);
 function element(tag,text){const e=document.createElement(tag);e.textContent=text;return e;}
 function roleControls(preferred){
   const recordList=source==='wire'||source==='executions';
-  const names=recordList?new Map([['','全部角色'],...rows.map(r=>[recordRole(r),source==='wire'?r.scheme_name+' / '+r.role:r.role])]):
+  const names=recordList?new Map([['',t('全部角色')],...rows.map(r=>[recordRole(r),source==='wire'?schemeName(r)+' / '+r.role:r.role])]):
     new Map(rows.filter(r=>r.kind==='组装预览').map(r=>[r.role,r.role_name]));
   if(source==='executions'&&preferred&&!names.has(preferred))names.set(preferred,preferred);
   role=names.has(preferred)?preferred:names.has(role)?role:(names.keys().next().value||'');
   $('preview-role').replaceChildren(...Array.from(names,([id,name])=>new Option(recordList||name===id?name:name+' · '+id,id)));
   $('preview-role').value=role;$('view-mode').value=view;
-  $('search').placeholder=scheme()&&view==='roles'?'当前角色的实例组、步骤或正文':'名称、角色、步骤或正文';
+  $('search').placeholder=scheme()&&view==='roles'?t('当前角色的实例组、步骤或正文'):t('名称、角色、步骤或正文');
   $('scheme-controls').hidden=!scheme()&&!recordList;$('view-field').hidden=!scheme();$('role-field').hidden=scheme()&&view!=='roles';
 }
 function editSource(path){
@@ -38,7 +40,7 @@ function renderRole(root,text){
   if(lead)root.append(element('pre',lead));
   found.forEach((start,i)=>{
     const detail=document.createElement('details');detail.className='role-section';detail.open=i===0;
-    detail.append(element('summary',roleFields[i]),element('pre',lines.slice(start+1,found[i+1]??lines.length).join('\n')));
+    detail.append(element('summary',t(roleFields[i])),element('pre',lines.slice(start+1,found[i+1]??lines.length).join('\n')));
     root.append(detail);
   });
 }
@@ -47,7 +49,7 @@ function directoryView(root,text){
   const lines=text.split('\n'), paths=names.map(n=>lines.find(line=>line.startsWith('- '+n+'：')));
   if(paths.some(x=>!x)){root.append(element('pre',text));return;}
   const list=document.createElement('dl');
-  names.forEach((n,i)=>list.append(element('dt',n),element('dd',paths[i].slice(n.length+3))));
+  names.forEach((n,i)=>list.append(element('dt',t(n)),element('dd',paths[i].slice(n.length+3))));
   root.append(list);
   const notes=lines.filter(l=>!paths.includes(l)).join('\n').trim();
   if(notes)root.append(element('pre',notes));
@@ -55,9 +57,9 @@ function directoryView(root,text){
 function permissionsView(root,text){
   const starts=Array.from(text.matchAll(/^### (.+（.+，.+）)$/gm));
   if(!starts.length){root.append(element('pre',text));return;}
-  root.append(element('h3','可操作材料（'+starts.length+'）'));
+  root.append(element('h3',t('可操作材料（{count}）',{count:starts.length})));
   const common=text.slice(0,starts[0].index).trim();
-  if(common){const d=document.createElement('details');d.append(element('summary','通用字段说明'),element('pre',common));root.append(d);}
+  if(common){const d=document.createElement('details');d.append(element('summary',t('通用字段说明')),element('pre',common));root.append(d);}
   starts.forEach((m,i)=>{
     const d=document.createElement('details');d.className='role-section';d.open=i===0;
     d.append(element('summary',m[1]),element('pre',text.slice(m.index+m[0].length,starts[i+1]?.index).trim()));
@@ -69,15 +71,15 @@ function classify(){
   $('classified').hidden=!enabled;$('raw-toggle').hidden=!enabled;
   $('text').hidden=enabled;$('text-label').hidden=enabled;
   if(!enabled)return;
-  $('raw-toggle').textContent=source==='wire'?'查看完整请求 JSON':source==='executions'?'查看执行端输入 JSON':'查看合并正文';
+  $('raw-toggle').textContent=source==='wire'?t('查看完整请求 JSON'):source==='executions'?t('查看执行端输入 JSON'):t('查看合并正文');
   const nav=$('categories');nav.replaceChildren();
   for(const title of categories){
-    const b=element('button',title+(title==='角色提示词'?'':'（自动插入）'));b.type='button';
+    const b=element('button',title==='角色提示词'?t(title):t('{title}（自动插入）',{title:t(title)}));b.type='button';
     b.setAttribute('aria-pressed',String(title===part));b.onclick=()=>{part=title;classify();};nav.append(b);
   }
   const current=sections.find(s=>s.title===part),raw=current?.text||'',prefix='## '+part+'\n\n';
   const content=raw.startsWith(prefix)?raw.slice(prefix.length):raw;
-  $('part-origin').textContent=current?.source|| (part==='角色提示词'?'本轮角色指令':'由框架按配置生成');
+  $('part-origin').textContent=current?.source|| (part==='角色提示词'?t('本轮角色指令'):t('由框架按配置生成'));
   const target=$('part-text');target.replaceChildren();
   if(part==='角色提示词')renderRole(target,content);
   else if(part==='材料目录')directoryView(target,content);
@@ -87,14 +89,14 @@ function classify(){
   const extra=$('attachments');extra.replaceChildren();
   const other=[...sections.filter(s=>!categories.includes(s.title)),...(row.task_inputs||[])];
   for(const s of other){
-    const d=document.createElement('details');d.append(element('summary',s.title+(s.source?' · '+s.source:'')),element('pre',s.text));
-    if(s.source&&rows.some(r=>r.name===s.source&&r.editable)){const b=element('button','编辑来源文件');b.type='button';b.onclick=()=>editSource(s.source);d.append(b);}
+    const d=document.createElement('details');d.append(element('summary',t(s.title)+(s.source?' · '+s.source:'')),element('pre',s.text));
+    if(s.source&&rows.some(r=>r.name===s.source&&r.editable)){const b=element('button',t('编辑来源文件'));b.type='button';b.onclick=()=>editSource(s.source);d.append(b);}
     extra.append(d);
   }
 }
 $('raw-toggle').onclick=()=>{
   const reveal=$('text').hidden;$('text').hidden=!reveal;$('text-label').hidden=!reveal;
-  $('raw-toggle').textContent=reveal?'收起原文':source==='wire'?'查看完整请求 JSON':source==='executions'?'查看执行端输入 JSON':'查看合并正文';
+  $('raw-toggle').textContent=reveal?t('收起原文'):source==='wire'?t('查看完整请求 JSON'):source==='executions'?t('查看执行端输入 JSON'):t('查看合并正文');
 };
 $('view-mode').onchange=()=>{
   if(!canLeave()){$('view-mode').value=view;return;}
@@ -103,7 +105,19 @@ $('view-mode').onchange=()=>{
 $('preview-role').onchange=()=>{
   role=$('preview-role').value;$('search').value='';select(visibleRows()[0]);
 };
-function say(message,error=false){$('feedback').textContent=message;$('feedback').dataset.error=String(error);}
+function displayLabel(item){
+  if(source==='starters'||source==='framework')return t(item.label);
+  if(source==='wire'){
+    const parts=item.label.split(' · ');
+    const action=parts.pop();
+    const label=parts.join(' · ');
+    const prefix=item.scheme_name+' / ';
+    const summary=label.startsWith(prefix)?schemeName(item)+label.slice(item.scheme_name.length):label;
+    return [summary,t(action)].filter(Boolean).join(' · ');
+  }
+  return item.label;
+}
+function say(message,error=false){$('feedback').textContent=t(message);$('feedback').dataset.error=String(error);}
 async function api(route,data){
   const headers=session?{'X-Cordate-Developer-Session':session}:{};
   const options={headers,cache:'no-store',credentials:session?'omit':'same-origin'};
@@ -112,13 +126,13 @@ async function api(route,data){
     Object.assign(options,{method:'POST',body:JSON.stringify(data)});
   }
   const res=await fetch(route,options);
-  if(res.status===401&&session)throw Error('登录已过期，请保留草稿并重新登录。');
+  if(res.status===401&&session)throw Error(t('登录已过期，请保留草稿并重新登录。'));
   const result=await res.json();
-  if(!res.ok)throw Error(result.error?.message||result.detail||'读取失败');
+  if(!res.ok)throw Error(result.error?.message||result.detail||t('读取失败'));
   return result;
 }
 const dirty=()=>row?.editable&&$('text').value!==row.text;
-const canLeave=()=>!pending&&(!dirty()||confirm('放弃当前未保存的修改？'));
+const canLeave=()=>!pending&&(!dirty()||confirm(t('放弃当前未保存的修改？')));
 function controls(){
   $('save').disabled=pending||!dirty();$('publish').disabled=pending||!dirty();
   $('restore').disabled=pending;$('text').readOnly=pending||!row?.editable;
@@ -127,11 +141,11 @@ function controls(){
 function list(){
   const q=$('search').value.trim().toLowerCase(), box=$('entries');
   const available=visibleRows();
-  const matches=available.filter(item=>[item.name,item.label,item.kind,...item.uses,item.text].some(s=>s.toLowerCase().includes(q)));
-  $('count').textContent=matches.length+' / '+available.length+' 项';
+  const matches=available.filter(item=>[item.name,item.label,displayLabel(item),item.kind,t(item.kind),...item.uses,item.text].some(s=>s.toLowerCase().includes(q)));
+  $('count').textContent=t('{matches} / {total} 项',{matches:matches.length,total:available.length});
   const fragment=document.createDocumentFragment();
   for(const item of matches){
-    const b=document.createElement('button');b.type='button';b.textContent=item.label;
+    const b=document.createElement('button');b.type='button';b.textContent=displayLabel(item);
     b.title=item.name; b.setAttribute('aria-current',String(item===row));
     b.onclick=()=>{if(item!==row&&canLeave())select(item);};fragment.append(b);
   }
@@ -140,33 +154,33 @@ function list(){
 function select(item){
   row=item;$('empty').hidden=!!item;$('detail').hidden=!item;say('');
   if(item){
-    $('title').textContent=item.label;$('kind').textContent=item.kind;
-    $('path').textContent=item.name;$('uses').textContent=item.uses.length?'使用位置 · '+item.uses.join(' / '):'未被配置直接引用';
+    $('title').textContent=displayLabel(item);$('kind').textContent=t(item.kind);
+    $('path').textContent=item.name;$('uses').textContent=item.uses.length?t('使用位置 · {locations}',{locations:item.uses.map(use=>t(use)).join(' / ')}):t('未被配置直接引用');
     const sample=recordedRoles[source.slice('scheme/'.length)+'/'+item.role];
     $('related-wire').hidden=!source.startsWith('scheme/')||!sample||item.kind!=='组装预览';
     $('related-wire').onclick=()=>{$('source').value='wire';$('search').value='';load('wire',sample);};
     $('related-execution').hidden=source!=='project'||item.kind!=='组装预览';
     $('related-execution').onclick=()=>{$('source').value='executions';$('search').value='';load('executions',null,item.role);};
     $('download').hidden=source!=='wire'&&source!=='executions'&&item.kind!=='组装预览';
-    $('download').textContent=item.kind==='组装预览'?'下载角色组装预览 JSON':'下载完整 JSON';$('text-label').textContent=source==='wire'?'完整请求 JSON':source==='executions'?'执行端输入 JSON':'完整正文';
+    $('download').textContent=item.kind==='组装预览'?t('下载角色组装预览 JSON'):t('下载完整 JSON');$('text-label').textContent=source==='wire'?t('完整请求 JSON'):source==='executions'?t('执行端输入 JSON'):t('完整正文');
     $('wire-messages').open=false;$('wire-messages').hidden=source!=='wire';$('wire-contents').replaceChildren();
-    $('text').wrap=source==='wire'?'off':'soft';$('text').value=item.text;$('mode').textContent=item.editable?(item.modified?'本机已调整':'可编辑'):'只读';
+    $('text').wrap=source==='wire'?'off':'soft';$('text').value=item.text;$('mode').textContent=item.editable?(item.modified?t('本机已调整'):t('可编辑')):t('只读');
     $('save').hidden=!item.editable;$('publish').hidden=!item.editable||!canPublish;
     $('restore').hidden=!item.modified;$('original-wrap').hidden=!item.modified;
     $('original-wrap').open=false;$('original').textContent=item.original||'';
     $('sample-wrap').open=false;$('sample-wrap').hidden=!item.sample;
     $('sample').textContent='';
-    const impact=source==='framework'?'保留 {{内容}}。保存后，本机后续会话在此处插入实际目录、权限或角色说明。':
-      source==='starters'?'保存后，下一次选用此模板时会复制新正文。':
-      source==='project'?'修改当前课题方案，后续执行读取新版本。':
-      '保存到本机方案模板，随后新建、复制或采用该方案时生效。';
+    const impact=source==='framework'?t('保留 {{内容}}。保存后，本机后续会话在此处插入实际目录、权限或角色说明。'):
+      source==='starters'?t('保存后，下一次选用此模板时会复制新正文。'):
+      source==='project'?t('修改当前课题方案，后续执行读取新版本。'):
+      t('保存到本机方案模板，随后新建、复制或采用该方案时生效。');
     classify();
-    $('impact').textContent=item.editable?impact:(source==='wire'?'来自隔离测试课题的接口实录，含全部消息、工具定义和调用参数。测试端返回固定答复。':source==='executions'?'执行准备时组装的消息；可在当前课题方案中调整其来源。':item.kind==='组装预览'?'配置预览。材料权限按配置上限显示，实际执行还会核对节点、实例、绑定记录和选材范围。'+(item.selected_only?' 本步骤只读取前序步骤选中的记录和字段。':''):'该项作为输入或归档原文提供。');
-  }else{$('empty').textContent=source==='executions'?'当前选择范围内没有保留完整输入的执行轮次。':'该来源没有提示词。';}
+    $('impact').textContent=item.editable?impact:(source==='wire'?t('来自隔离测试课题的接口实录，含全部消息、工具定义和调用参数。测试端返回固定答复。'):source==='executions'?t('执行准备时组装的消息；可在当前课题方案中调整其来源。'):item.kind==='组装预览'?t('配置预览。材料权限按配置上限显示，实际执行还会核对节点、实例、绑定记录和选材范围。')+(item.selected_only?t(' 本步骤只读取前序步骤选中的记录和字段。'):''):t('该项作为输入或归档原文提供。'));
+  }else{$('empty').textContent=source==='executions'?t('当前选择范围内没有保留完整输入的执行轮次。'):t('该来源没有提示词。');}
   list();controls();
 }
 async function load(key,keep,preferredRole){
-  const seq=++loading;source=key;rows=[];select(null);say('正在读取…');
+  const seq=++loading;source=key;rows=[];select(null);say(t('正在读取…'));
   try{
     const result=await api('documents?source='+encodeURIComponent(key));
     if(seq!==loading)return;
@@ -177,28 +191,28 @@ async function load(key,keep,preferredRole){
 }
 async function save(reset=false,publish=false){
   if(!row?.editable||pending)return;
-  if(reset&&!confirm('恢复此提示词的默认原文？'))return;
-  if(publish&&!confirm('将此修改发布到当前课题的共同方案？'))return;
-  const key=row.name;pending=true;controls();say('正在保存…');
+  if(reset&&!confirm(t('恢复此提示词的默认原文？')))return;
+  if(publish&&!confirm(t('将此修改发布到当前课题的共同方案？')))return;
+  const key=row.name;pending=true;controls();say(t('正在保存…'));
   try{
     const result=await api('documents',{source,name:key,version:row.version,text:reset?null:$('text').value,publish});
-    if(result.status==='rejected')throw Error(result.error?.message||'共同配置拒绝了此次发布');
+    if(result.status==='rejected')throw Error(result.error?.message||t('共同配置拒绝了此次发布'));
     if(publish){
-      if(!['pending','committed'].includes(result.status)||!result.operation_id)throw Error('未收到完整发布回执，请核对发布记录。');
-      if(result.status==='pending'){say('已提交，等待共同配置发布回执。编号 '+result.operation_id);return;}
+      if(!['pending','committed'].includes(result.status)||!result.operation_id)throw Error(t('未收到完整发布回执，请核对发布记录。'));
+      if(result.status==='pending'){say(t('已提交，等待共同配置发布回执。编号 {id}',{id:result.operation_id}));return;}
     }
     // Read back through the normal source route so step previews and versions
     // reflect the committed configuration. Keep the draft if this read fails.
     const current=await api('documents?source='+encodeURIComponent(source));
     const saved=current.items.find(item=>item.name===key);
-    if(!saved)throw Error('无法读取保存后的提示词，请核对当前版本。');
+    if(!saved)throw Error(t('无法读取保存后的提示词，请核对当前版本。'));
     const wanted=reset?row.original:$('text').value;
     if(saved.text!==wanted){
-      say(publish?'已提交发布，当前节点尚未显示此次正文。':'当前正文已变化，请核对版本；编辑框保留本次修改。',true);
+      say(publish?t('已提交发布，当前节点尚未显示此次正文。'):t('当前正文已变化，请核对版本；编辑框保留本次修改。'),true);
       return;
     }
     rows=current.items;canPublish=current.can_publish===true;roleControls(role);select(saved);
-    say(reset?'已恢复默认原文。':'已保存。');
+    say(reset?t('已恢复默认原文。'):t('已保存。'));
   }catch(e){say(e.message,true);}finally{pending=false;controls();}
 }
 $('wire-messages').ontoggle=()=>{
@@ -222,7 +236,7 @@ $('download').onclick=()=>{
   if(row.kind==='组装预览'){
     const preview={kind:'configuration_preview',scheme:source,role:row.role,group:row.group,step:row.step,
       sections:row.sections,task_inputs:row.task_inputs,configured_tools:row.configured_tools,
-      runtime_inputs:'实例身份、节点和实例授权、任务绑定及选材在执行时填入。'};
+      runtime_inputs:t('实例身份、节点和实例授权、任务绑定及选材在执行时填入。')};
     text=JSON.stringify(preview,null,2);name=[row.role,row.group,row.step,'preview'].filter(Boolean).join('-')+'.json';
   }else if(!['wire','executions'].includes(source))return;
   const url=URL.createObjectURL(new Blob([text],{type:'application/json'}));
@@ -237,21 +251,30 @@ $('sample-wrap').ontoggle=showSample;
 $('text').oninput=()=>{controls();showSample();};$('search').oninput=list;
 $('source').onchange=()=>{if(canLeave()){$('search').value='';view='roles';role='';load($('source').value);}else $('source').value=source;};
 $('reload').onclick=()=>{if(canLeave())load(source,row?.name);};
-window.addEventListener('beforeunload',e=>{if(dirty()){e.preventDefault();e.returnValue='';}});
+let switchingLanguage=false;
+document.addEventListener('cordate:language-change',event=>{
+  if(canLeave())switchingLanguage=true;
+  else event.preventDefault();
+});
+window.addEventListener('beforeunload',event=>{
+  if(!switchingLanguage&&dirty()){event.preventDefault();event.returnValue='';}
+});
 function projectLink(p){
-  const b=document.createElement('button');b.type='button';b.textContent=p.name+(p.url?'':' · 启动并打开');
+  const b=document.createElement('button');b.type='button';b.textContent=p.url?p.name:t('{name} · 启动并打开',{name:p.name});
   b.onclick=async()=>{
     if(!canLeave())return;
     try{b.disabled=true;const url=p.url||(await api('open',{key:p.key})).url.replace(/\/$/,'')+p.suffix+'/developer/';
-      location.assign(url);}catch(e){say(e.message,true);}finally{b.disabled=false;}
+      location.assign(withLang(url));}catch(e){say(e.message,true);}finally{b.disabled=false;}
   };return b;
 }
 (async()=>{
   try{
     const data=await api('catalog'),groups=new Map();recordedRoles=data.recorded_roles||{};
     for(const s of data.sources){
-      if(!groups.has(s.group)){const g=document.createElement('optgroup');g.label=s.group;groups.set(s.group,g);$('source').append(g);}
-      groups.get(s.group).append(new Option(s.name,s.id));
+      if(!groups.has(s.group)){const g=document.createElement('optgroup');g.label=t(s.group);groups.set(s.group,g);$('source').append(g);}
+      const name=s.group==='方案模板'?templateName({id:s.id.slice('scheme/'.length),name:s.name}):
+        s.group==='当前课题方案'||s.group==='已保存方案'?s.name:t(s.name);
+      groups.get(s.group).append(new Option(name,s.id));
     }
     $('project-list').replaceChildren(...data.projects.map(projectLink));$('projects').hidden=!data.projects.length;
     const params=new URLSearchParams(location.search), requested=params.get('request');

@@ -325,6 +325,7 @@ def read(root, version, args, *, for_web=False):
     if action=="inventory":
         items=manifest["materials"][offset:offset+limit]
         return {**brief(manifest),"materials":[brief_material(m) for m in items],
+                **({"config_version":manifest["config_version"]} if for_web else {}),
                 "next_offset":offset+len(items) if offset+len(items)<len(manifest["materials"]) else None}
     item=next((m for m in manifest["materials"] if m["material"]==mat),None)
     if not item:raise ResearchError("not_found_or_not_visible","请从已交接的材料清单选择材料")

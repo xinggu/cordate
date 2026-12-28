@@ -6,7 +6,7 @@ const projectSpaces=(()=>{
   function view(key){
     const navigateTo=()=>location.assign((key===context.primary?'/project/':'/s/'+encodeURIComponent(key)+'/')+(location.hash||'#overview'));
     if(key===context.primary||localView)return navigateTo();
-    return act(()=>networkCards.run({target:'current',space:key},'打开方案',navigateTo));
+    return act(()=>networkCards.run({target:'current',space:key},cordateText("打开方案"),navigateTo));
   }
   picker.onchange=()=>view(picker.value);
   function render(data){
@@ -18,8 +18,8 @@ const projectSpaces=(()=>{
     $('switch-execution').hidden=!data || data.execution.space!==data.view || data.execution.mode!=='input';
     researchProgress.setup(data);
     if(!data){$('execution-space-label').textContent='';return;}
-    $('space-mode').textContent=data.execution.mode==='idle'?'本节点已就绪，尚未开始研究。':data.pending?'当前轮次结束后将切换到 '+label(data,data.pending.space):
-      data.execution.space===data.view?(data.execution.mode==='input'?'此智能体配置正在承接选定材料的任务':'本节点按此配置执行'):'本节点当前按 '+label(data,data.execution.space)+' 配置执行';
+    $('space-mode').textContent=data.execution.mode==='idle'?cordateText("本节点已就绪，尚未开始研究。"):data.pending?cordateText("当前轮次结束后将切换到 ")+label(data,data.pending.space):
+      data.execution.space===data.view?(data.execution.mode==='input'?cordateText("此智能体配置正在承接选定材料的任务"):cordateText("本节点按此配置执行")):cordateText("本节点当前按 ")+label(data,data.execution.space)+cordateText(" 配置执行");
     const signature=JSON.stringify([data.profiles,data.view]);
     if(picker.dataset.signature!==signature){
       picker.replaceChildren(...Object.keys(data.profiles).map(k=>new Option(label(data,k),k)));
@@ -27,13 +27,13 @@ const projectSpaces=(()=>{
       const others=$('other-project-schemes');others.replaceChildren();
       for(const key of Object.keys(data.profiles)){
         if(key===data.view)continue;
-        const open=el('button','settings-button','查看 '+label(data,key));
+        const open=el('button','settings-button',cordateText("查看 ")+label(data,key));
         open.type='button';open.onclick=()=>view(key);others.append(open);
       }
       others.hidden=!others.childElementCount;
     }
-    $('execution-space-label').textContent=data.pending?'即将切换至 '+label(data,data.pending.space):
-      data.execution.space!==data.view?(data.execution.mode==='idle'?'待启动方案 · ':'执行方案 · ')+label(data,data.execution.space):'';
+    $('execution-space-label').textContent=data.pending?cordateText("即将切换至 ")+label(data,data.pending.space):
+      data.execution.space!==data.view?(data.execution.mode==='idle'?cordateText("待启动方案 · "):cordateText("执行方案 · "))+label(data,data.execution.space):'';
 
   }
   $('adopt-space').onclick=()=>act(async()=>{
