@@ -352,7 +352,7 @@ class WebIntegrationTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_create_role_writes_prompt_and_permissions_without_starting_an_instance(self):
         before = self.node.config
-        key = "出处核查员"
+        key = "source_verifier"
         data = {"name":key, "instructions":"逐条核对出处。",
                 "materials":{"discussion":{"read":True,"append":True}}, "expected_version":before.version}
         path = "/api/config/roles"

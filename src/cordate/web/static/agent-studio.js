@@ -21,7 +21,7 @@ const agentStudio=(()=>{
   let selectedRole='',selectedState='',selectedFlow='',selectedRule='', useProfile, taskKey;
   let flowReturn=null, activeFlowStep=null;
   let saveKey, lastSaved, loaded=false, saveTimer, pendingSave;
-  let editingExisting=false, saveRevision=false;
+  let editingExisting=false, saveRevision=false, titleEditing=false;
   let startSelection=null,startGeneration=0,startSaving=false;
   const uid=()=>crypto.randomUUID().replaceAll('-','');
   const clone=structuredClone;
@@ -33,7 +33,8 @@ const agentStudio=(()=>{
   const doc=(dir,id)=>docs[paths(dir).find(p=>idOf(p)===id)];
   const nameOf=(dir,id)=>{
     const path=paths(dir).find(p=>idOf(p)===id);
-    return docs[path]?.name||source.authoredLabels?.[path]?.name||
+    const authored=docs[path]&&Object.hasOwn(docs[path],'name')?docs[path].name:source.authoredLabels?.[path]?.name;
+    return (typeof authored==='string'?authored.trim():'')||
       (dir==='states'&&id===messageMaterial?'本机私信':dir==='states'&&docs[path]?.kind==='project_goal'?'项目目标':id);
   };
   const method=id=>doc('characters',id)?.prompt||'prompts/'+id+'.md';
@@ -141,7 +142,7 @@ const agentStudio=(()=>{
   function identifierError(kind,id,step){
     const original=step??id,value=identifierValue(kind,id,step);
     if(value===original)return '';
-    if(!validSchemeName(value))return t('标识须以文字或数字开头，可包含下划线、点和短横线，最多 128 个字符。');
+    if(!validSchemeName(value))return t('标识须以英文字母或数字开头，只可包含英文字母、数字、下划线、点和短横线，最多 128 个字符。');
     if(kind!=='steps'&&new TextEncoder().encode(value+'.yaml').length>255)return t('标识超过文件名长度限制。');
     if(kind==='states'&&value==='shared_files')return t('shared_files 是内置共享文件夹的固定标识。');
     const keys=step?doc('flows',id).steps.map(item=>item.id):ids(kind);
@@ -153,14 +154,13 @@ const agentStudio=(()=>{
   function identifierControl(parent,kind,id,step){
     if(kind==='states'&&(id==='shared_files'||id===messageMaterial&&messagesReady()))return;
     const key=identifierKey(kind,id,step),label=identifierLabels[kind];
-    const box=foldout(parent,step?t('步骤标识'):t('配置标识'));
-    box.parentElement.classList.add('studio-identifier');
-    box.append(el('p','studio-hint',t('供配置和工具引用。更改后，保存时会同步更新方案内引用。')));
-    const name=input(box,label,identifierValue(kind,id,step),value=>{
+    const group=el('div','studio-identifier');parent.append(group);
+    const name=input(group,label,identifierValue(kind,id,step),value=>{
       if(value===(step??id))editedIdentifiers.delete(key);else editedIdentifiers.set(key,value);
       paint();
     });
     attachNameFeedback(name,'identifier-'+kind);
+    group.append(el('p','studio-hint',t('供配置和工具引用；只能用英文字母、数字及 _ . -，须以英文字母或数字开头，不能有空格，保存时同步更新已知引用。')));
     const paint=()=>setNameIssue(name,identifierError(kind,id,step));
     paint();
   }
@@ -170,18 +170,18 @@ const agentStudio=(()=>{
     control.setAttribute('aria-describedby',feedback.id);control.after(feedback);
   }
   function setNameIssue(control,message){
-    $(control.getAttribute('aria-describedby')).textContent=message;
+    const feedback=globalThis.document?.getElementById?.(control.getAttribute('aria-describedby'))||control.nextElementSibling;
+    if(feedback)feedback.textContent=message;
     if(message)control.setAttribute('aria-invalid','true');else control.removeAttribute('aria-invalid');
   }
-  function objectNameControl(parent,label,value,object,key,update){
-    const control=input(parent,label,object.name??value,name=>{
+  function objectNameControl(parent,label,value,object,key,update,placeholder){
+    const control=input(parent,label,value??'',name=>{
       object.name=name;
-      setNameIssue(control,name.trim()?'':t('请填写{label}。',{label}));
       update?.();
     });
     control.maxLength=120;
+    if(placeholder)control.placeholder=t('不填则使用标识：{id}',{id:placeholder});
     attachNameFeedback(control,key);
-    if(!control.value.trim())setNameIssue(control,t('请填写{label}。',{label}));
     return control;
   }
   function draftNameIssue(){
@@ -189,18 +189,6 @@ const agentStudio=(()=>{
       if(step?!doc('flows',id)?.steps.some(item=>item.id===step):!ids(kind).includes(id))continue;
       const message=identifierError(kind,id,step);
       if(message)return {issue:{kind:kind==='characters'?'role':kind==='states'?'material':'flow',id,step,field:'identifier'},message};
-    }
-    for(const [dir,kind,label] of [['characters','role','角色'],['states','material','材料']]){
-      for(const id of ids(dir)){
-        const name=doc(dir,id).name;
-        if(name!==undefined&&!name.trim())return {issue:{kind,id,field:'name'},message:t('请填写{label}名称。',{label:t(label)})};
-      }
-    }
-    for(const id of flowList()){
-      const flow=doc('flows',id);
-      if(flow.name!==undefined&&!flow.name.trim())return {issue:{kind:'flow',id,field:'name'},message:t('请填写流程名称。')};
-      const invalid=flow.steps.find(step=>step.name!==undefined&&!step.name.trim());
-      if(invalid)return {issue:{kind:'flow',id,step:invalid.id,field:'name'},message:t('请填写步骤名称。')};
     }
   }
   function persist(){
@@ -348,20 +336,25 @@ const agentStudio=(()=>{
     renderedObject=object;parent.replaceChildren();
     const isRole=editing==='role', id=isRole?selectedRole:selectedState;
     if(id){
-      const header=el('header','guide-heading');
+      const header=el('header','guide-heading'), fields=el('div','guide-heading-fields');
       const obj=doc(isRole?'characters':'states',id);
       const displayName=nameOf(isRole?'characters':'states',id);
       if(!isRole&&obj.kind==='project_goal'){
-        const heading=el('h2','',t('项目目标'));heading.tabIndex=-1;header.append(heading);
-        if(displayName!=='项目目标')header.append(el('p','studio-hint',displayName));
+        const copy=el('div','guide-heading-copy'),heading=el('h2','',t('项目目标'));heading.tabIndex=-1;copy.append(heading);
+        if(displayName!=='项目目标')copy.append(el('p','studio-hint',displayName));
+        fields.append(copy);
       }else{
-        const name=objectNameControl(header,isRole?t('角色名称'):t('材料名称'),displayName,obj,'object');
+        const dir=isRole?'characters':'states', path=paths(dir).find(p=>idOf(p)===id);
+        const authored=Object.hasOwn(obj,'name')?obj.name:(source.authoredLabels?.[path]?.name??'');
+        const initial=!isRole&&id===messageMaterial&&messagesReady()?displayName:authored;
+        const name=objectNameControl(fields,isRole?t('角色名称'):t('材料名称'),initial,obj,'object',undefined,id);
         name.classList.add('guide-name');
         if(!isRole&&id===messageMaterial&&messagesReady())name.readOnly=true;
       }
+      identifierControl(fields,isRole?'characters':'states',id);
+      header.append(fields);
       parent.append(header);
       if(isRole)rolePanel(parent);else materialPanel(parent);
-      identifierControl(parent,isRole?'characters':'states',id);
     }
     if(sameObject)for(const fold of parent.querySelectorAll('details[data-section]'))fold.open=opened.includes(fold.dataset.section);
     if(focused)[...parent.querySelectorAll('[aria-label]')].find(e=>e.getAttribute('aria-label')===focused)?.focus({preventScroll:true});
@@ -372,10 +365,10 @@ const agentStudio=(()=>{
   }
   function addRole(starter){
     const used=[...roleList(),...Object.keys(docs).filter(p=>p.startsWith('prompts/')).map(p=>p.slice(8,-3))];
-    const stem=starter?.name||'新角色';
+    const stem=starter?.id||'role';
     const id=used.includes(stem)?gen(stem,used):stem;
     const gid=Object.hasOwn(groups(),id)?gen(id,Object.keys(groups())):id;
-    docs['characters/'+id+'.yaml']={required_assets:['project.yaml'],permissions:{}};
+    docs['characters/'+id+'.yaml']={...(starter?.name?{name:starter.name}:{}),required_assets:['project.yaml'],permissions:{}};
     docs['prompts/'+id+'.md']=starter?.body||'';
     groups()[gid]={character:id,count:1};
     rights[id]={};
@@ -558,7 +551,7 @@ const agentStudio=(()=>{
     $('new-material-kind-label').hidden=creatingFolder;
     $('new-material-legend').textContent=creatingFolder?t('新建文件夹'):t('新建材料');
     $('new-material-name-title').textContent=creatingFolder?t('文件夹名称'):t('材料名称');
-    $('new-material-name').placeholder=creatingFolder?t('例如：原始资料'):t('例如：实验记录');
+    $('new-material-name').placeholder=creatingFolder?t('例如：原始资料（留空则使用自动标识）'):t('例如：实验记录（留空则使用自动标识）');
     $('material-dialog-title').textContent=creatingFolder?t('添加文件夹'):side?(t('选择{permission}材料',{permission:permissionLabel[side]})):t('添加材料');
     $('material-dialog-submit').textContent=creatingFolder?t('创建文件夹'):side?t('新建并关联'):t('新建材料');
     $('material-dialog-close').textContent=side?t('完成'):t('取消');
@@ -569,23 +562,23 @@ const agentStudio=(()=>{
   function materialIdentifier(name){
     const used=stateList().map(key=>key.toLowerCase());
     return validSchemeName(name)&&new TextEncoder().encode(name+'.yaml').length<=255&&!used.includes(name.toLowerCase())&&name!=='shared_files'
-      ?name:gen('材料',used);
+      ?name:gen('material',used);
   }
   function createMaterial(e){
     e.preventDefault();const name=$('new-material-name').value.trim(), kind=creatingFolder?'folder':$('new-material-kind').value;
     if(kind==='project_goal'){
       $('material-dialog-feedback').textContent=t('请从「项目目标」配置阶段。');return;
     }
-    if(!name||stateList().some(m=>nameOf('states',m).toLowerCase()===name.toLowerCase())){
-      $('material-dialog-feedback').textContent=name?t('已有同名材料，请选择已有材料或更换名称。'):t('请填写材料名称。');return;
+    if(name&&stateList().some(m=>nameOf('states',m).toLowerCase()===name.toLowerCase())){
+      $('material-dialog-feedback').textContent=t('已有同名材料，请选择已有材料或更换名称。');return;
     }
     const m=materialIdentifier(name);
     const state={kind,domain_fields:fileKind(kind)?{}:{正文:{type:'string',description:'正文',required:true}}};
-    if(m!==name)state.name=name;
+    if(name&&m!==name)state.name=name;
     if(kind==='list'&&$('new-material-disclosure').checked)state.disclose_submission_schema=true;
     if(fileKind(kind)){
       chooseFileLocation(state,$('new-file-location').value);
-      const directory=name.normalize('NFC').replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').replace(/^\.+|[. ]+$/g,'');
+      const directory=(name||m).normalize('NFC').replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').replace(/^\.+|[. ]+$/g,'');
       const duplicate=stateList().some(id=>{
         const other=doc('states',id);
         return other.kind===kind&&other.folder===state.folder&&(other.scope||'shared')===state.scope
@@ -1173,7 +1166,7 @@ const agentStudio=(()=>{
     function addField(){
       const label=name.value.trim(),fields=state.domain_fields;
       if(!label){composerFeedback.textContent=t('请输入字段名称。');name.focus();return;}
-      if(!validSchemeName(label)||label.includes('.')){composerFeedback.textContent=t('字段名请用文字、数字、下划线或短横线。');name.focus();return;}
+      if(!validFieldName(label)){composerFeedback.textContent=t('字段名请用文字、数字、下划线或短横线。');name.focus();return;}
       const key=label;
       if(Object.hasOwn(fields,key)){
         composerFeedback.textContent=t('已有同名字段。');name.focus();return;
@@ -1449,8 +1442,8 @@ const agentStudio=(()=>{
     }
   }
   function createFlow(){
-    selectedFlow=gen('流程',flowList());activeFlowStep=null;
-    docs['flows/'+selectedFlow+'.yaml']={steps:[{id:'步骤_1'}]};
+    selectedFlow=gen('flow',flowList());activeFlowStep=null;
+    docs['flows/'+selectedFlow+'.yaml']={steps:[{id:'step_1'}]};
     changed();setTab('flows');
     const name=labeledControl($('studio-flow-page'),'流程名称');name.focus();name.select();
   }
@@ -1733,11 +1726,17 @@ const agentStudio=(()=>{
     if(!selectedFlow){parent.append(el('p','studio-hint',t('先创建一个 Flow，再为它添加依次执行的步骤。')));return;}
     const f=doc('flows',selectedFlow),steps=f.steps;
     const flowPath=paths('flows').find(path=>idOf(path)===selectedFlow);
-    const stepName=id=>steps.find(step=>step.id===id)?.name||source.authoredLabels?.[flowPath]?.steps[id]||id;
-    objectNameControl(top,t('流程名称'),nameOf('flows',selectedFlow),f,'flow',()=>{
+    const stepName=id=>{
+      const step=steps.find(step=>step.id===id);
+      if(step&&Object.hasOwn(step,'name'))return (typeof step.name==='string'?step.name.trim():'')||id;
+      return source.authoredLabels?.[flowPath]?.steps[id]||id;
+    };
+    const identity=el('div','guide-heading-fields flow-heading-fields');parent.append(identity);
+    const flowLabel=Object.hasOwn(f,'name')?f.name:(source.authoredLabels?.[flowPath]?.name??'');
+    objectNameControl(identity,t('流程名称'),flowLabel,f,'flow',()=>{
       const opt=top.querySelector('select')?.selectedOptions[0];if(opt)opt.textContent=nameOf('flows',selectedFlow);
-    });
-    identifierControl(parent,'flows',selectedFlow);
+    },selectedFlow);
+    identifierControl(identity,'flows',selectedFlow);
     if(!steps.includes(activeFlowStep))activeFlowStep=steps[0];
     const layout=el('div','flow-layout'),overview=el('nav','flow-outline');
     overview.setAttribute('aria-label',t('流程步骤'));layout.append(overview);parent.append(layout);
@@ -1763,12 +1762,14 @@ const agentStudio=(()=>{
       const section=label=>{const box=el('section','flow-step-section');box.append(el('h4','',label));panel.append(box);return box;};
       const execution=section(step.wait_for?t('何时继续'):t('执行设置')),run=pair(execution);
       const task=section(t('本步任务'));
-      objectNameControl(task,t('步骤 {number} 名称',{number:i+1}),stepName(step.id),step,'step',()=>{title.textContent=stepName(step.id);});
+      const stepIdentity=el('div','guide-heading-fields');task.append(stepIdentity);
+      const stepLabel=Object.hasOwn(step,'name')?step.name:(source.authoredLabels?.[flowPath]?.steps[step.id]??'');
+      objectNameControl(stepIdentity,t('步骤 {number} 名称',{number:i+1}),stepLabel,step,'step',()=>{title.textContent=stepName(step.id);},identifierValue('steps',selectedFlow,step.id));
+      identifierControl(stepIdentity,'steps',selectedFlow,step.id);
       const prompt=input(task,t('步骤 {number} 提示词',{number:i+1}),step.prompt?docs[step.prompt]||'':'',v=>writeStepPrompt(selectedFlow,step,v),
         {multi:true,placeholder:t('写下本步骤的任务、输入和预期输出')});
       prompt.rows=8;
       task.append(el('p','studio-hint',t('本步提示词追加在角色和实例组说明之后；留空时沿用它们。')));
-      identifierControl(task,'steps',selectedFlow,step.id);
       const triggerChoices=Object.entries(root().triggers||{}).filter(([,r])=>{const s=doc('states',r.material);return s?.status_values?.length||Object.values(s?.domain_fields||{}).some(f=>f.type==='string'&&f.enum?.length);});
       const modes=[['single_round',t('单轮')],['goal',t('Goal · 目标模式')]];
       if((i>0 && !steps[i-1].wait_for && !steps[i+1]?.wait_for && triggerChoices.length) || step.wait_for)modes.push(['feedback',t('等待反馈 · 单轮')]);
@@ -1795,10 +1796,10 @@ const agentStudio=(()=>{
       savedPromptPanel(panel,{flow:selectedFlow,step:step.id});
     });
     const actions=el('footer','flow-actions');parent.append(actions);
-    actions.append(button(t('添加步骤'),()=>{activeFlowStep={id:gen('步骤',steps.map(s=>s.id)),...(steps.length?{input_from_step:steps.at(-1).id}:{})};steps.push(activeFlowStep);changed();redraw();}));
+    actions.append(button(t('添加步骤'),()=>{activeFlowStep={id:gen('step',steps.map(s=>s.id)),...(steps.length?{input_from_step:steps.at(-1).id}:{})};steps.push(activeFlowStep);changed();redraw();}));
     if(steps.length>1)actions.append(button(t('移除末步'),()=>{discardUnusedDraftPrompt(steps.pop().prompt);changed();redraw();}));
     actions.append(button(flowReturn?t('使用此 Flow 并返回角色'):t('完成并返回角色配置'),()=>{
-      if(!f.name?.trim()&&Object.hasOwn(f,'name'))throw Error(t('请填写 Flow 名称。'));
+      if(Object.hasOwn(f,'name')&&!(typeof f.name==='string'&&f.name.trim()))delete f.name;
       if(flowReturn){const e=flowReturn.owner.execution??={};e.mode='flow';e.flow=selectedFlow;selectedRole=flowReturn.role;flowReturn=null;changed();}
       editing='role';showWorkspacePanel('objects');
     },'primary'));
@@ -1837,7 +1838,7 @@ const agentStudio=(()=>{
     if(!keys.includes(selectedRule))selectedRule=keys[0];
     bar(parent,null,keys,selectedRule,k=>selectedRule=k,()=>{
       if(!shared.length||!roleList().length)throw Error(t('请先创建共享材料和角色。'));
-      const id=gen('触发',keys);(root().triggers??={})[id]={material:shared[0],roles:{[selectedRole||roleList()[0]]:1}};selectedRule=id;
+      const id=gen('trigger',keys);(root().triggers??={})[id]={material:shared[0],roles:{[selectedRole||roleList()[0]]:1}};selectedRule=id;
     },t('触发规则'));
     if(!selectedRule)return;
     const rule=rules[selectedRule];
@@ -1857,7 +1858,7 @@ const agentStudio=(()=>{
         for(const r of targets){
           ((rights[r]??={})[rule.material]??={}).read=true;
           if(!hasTriggerGroup(r)){
-            groups()[gen('触发组',Object.keys(groups()))]={character:r,max_concurrent:1};
+            groups()[gen('trigger_group',Object.keys(groups()))]={character:r,max_concurrent:1};
           }
         }
         changed();redraw();
@@ -2062,7 +2063,8 @@ const agentStudio=(()=>{
   }
   function handoffStepName(flow,step){
     const file=paths('flows').find(path=>idOf(path)===flow);
-    return step.name||source.authoredLabels?.[file]?.steps?.[step.id]||step.id;
+    if(Object.hasOwn(step,'name'))return (typeof step.name==='string'?step.name.trim():'')||step.id;
+    return source.authoredLabels?.[file]?.steps?.[step.id]||step.id;
   }
   function waitTargetOptions(author){
     return roleFlows(author).flatMap(flow=>{
@@ -2340,7 +2342,7 @@ const agentStudio=(()=>{
     const roleGroups=groupsFor(id),resident=roleGroups.filter(([,group])=>group.count>0);
     const capacity=roleGroups.filter(([,group])=>Object.hasOwn(group,'max_concurrent'));
     const convert=only&&roleGroups.length===1&&resident.length&&!capacity.length;
-    const added=capacity.length||convert?null:gen('交接',groupKeys);
+    const added=capacity.length||convert?null:gen('handoff_group',groupKeys);
     if(added)groupKeys.push(added);
     const read=rights[id]?.[material]?.read?null:(readFormal?'formal':'bound_record');
     const readScope=read==='bound_record'?'bound_record':limitsFor(id).read?.[material]?.records;
@@ -2533,7 +2535,7 @@ const agentStudio=(()=>{
         !result.every(status=>possibleDeliveryStatuses(material).includes(status)))){
       throw Error(t('这份材料暂时不能提交所选结论。请选可用的交付结果。'));
     }
-    const rules=root().triggers||{},previous=rules[editedHandoff],key=editedHandoff||gen('交接',Object.keys(rules));
+    const rules=root().triggers||{},previous=rules[editedHandoff],key=editedHandoff||gen('handoff',Object.keys(rules));
     const overlap=Object.entries(rules).some(([id,rule])=>id!==editedHandoff&&rule.material===material&&
       equalConditions(handoffWhere(rule),match)&&roster.some(([role])=>Object.hasOwn(rule.roles,role)));
     if(overlap)throw Error(t('同一材料和条件已安排了部分所选角色，请编辑已有交接。'));
@@ -2868,7 +2870,7 @@ const agentStudio=(()=>{
       if(renameFinal)doc('states',renameFinal.material).name=renameFinal.name;
       if(final&&attachment){
         const {author,flow,earlier}=attachment;
-        const publish=attachment.publish||{id:gen('保存定稿',earlier.map(s=>s.id)),input_from_step:step.id};
+        const publish=attachment.publish||{id:gen('publish_final',earlier.map(s=>s.id)),input_from_step:step.id};
         configureFinalMaterial(author,final,finalName);
         for(const previous of earlier){
           previous.permissions??=reviewStepScope(author,final);
@@ -2885,15 +2887,15 @@ const agentStudio=(()=>{
     if(!rights[author]?.[material]?.read)grantReviewFlow(author,material,'read',{records:'own_authored'});
     if(!proposal&&!rights[author]?.[material]?.write)grantReviewFlow(author,material,'write',{actions:['append']});
     if(final)configureFinalMaterial(author,final,finalName);
-    const dispatch={id:'提交审核'},reply={id:'等待审核结论',wait_for:wait},steps=[dispatch,reply];
-    const publish=final?{id:'保存定稿',input_from_step:reply.id}:null;
+    const dispatch={id:'submit_for_review'},reply={id:'await_review',wait_for:wait},steps=[dispatch,reply];
+    const publish=final?{id:'save_final_draft',input_from_step:reply.id}:null;
     if(publish){
       dispatch.permissions=reviewStepScope(author,final);
       reply.permissions=reviewStepScope(author,final);
       publish.permissions=reviewStepScope(author,final,true);
       steps.push(publish);
     }
-    const flow=gen('送审与定稿',flowList());
+    const flow=gen('review_and_finalize',flowList());
     docs['flows/'+flow+'.yaml']={steps};
     role.execution={...role.execution,mode:'flow',flow,loop:{...role.execution?.loop,max_cycles:1}};
     const route=JSON.stringify(wait.trigger),submission=material;
@@ -3194,9 +3196,11 @@ const agentStudio=(()=>{
   }
   function authoredDraft(path){
     const value=clone(docs[path]),labels=source.authoredLabels?.[path];
-    if(labels?.name&&!Object.hasOwn(value,'name'))value.name=labels.name;
+    if(Object.hasOwn(value,'name')&&!(typeof value.name==='string'&&value.name.trim()))delete value.name;
+    else if(labels?.name&&!Object.hasOwn(value,'name'))value.name=labels.name;
     if(path.startsWith('flows/'))for(const step of value.steps){
-      if(labels?.steps[step.id]&&!Object.hasOwn(step,'name'))step.name=labels.steps[step.id];
+      if(Object.hasOwn(step,'name')&&!(typeof step.name==='string'&&step.name.trim()))delete step.name;
+      else if(labels?.steps[step.id]&&!Object.hasOwn(step,'name'))step.name=labels.steps[step.id];
     }
     return value;
   }
@@ -3211,7 +3215,7 @@ const agentStudio=(()=>{
       if(source!==requested||saveKey!==stamp)return;
       const paths=Object.keys(files).filter(path=>path!=='agents.yaml').sort();
       const text=new Map(['agents.yaml',...paths].map(path=>[path,files[path]]));
-      const name=(editingExisting?baseName():$('studio-name').value|| (base==='blank'?'':baseName())).trim();
+      const name=(editingExisting&&!base.startsWith('user:')?baseName():$('studio-name').value|| (base==='blank'?'':baseName())).trim();
       yamlEdit={source,base,stamp,name,requestId:uid(),text,patches:new Map(),revision:editingExisting&&base.startsWith('user:')};
       yamlName.value=name;
     }
@@ -3233,8 +3237,9 @@ const agentStudio=(()=>{
     const feedback=$('studio-yaml-feedback'),file=$('studio-yaml-filename');
     const kind=$('studio-yaml-kind').value,extension=kind==='prompts'?'.md':'.yaml';
     const stem=file.value.trim().replace(/\.(?:ya?ml|md)$/i,'');
-    if(!/^[\p{L}\p{N}][\p{L}\p{N}_.-]*$/u.test(stem)){
-      feedback.textContent=t('文件名请使用文字、数字、下划线、短横线或点，并以文字或数字开头。');file.focus();return;
+    const valid=kind==='prompts'?/^[\p{L}\p{N}][\p{L}\p{N}_.-]*$/u.test(stem):validSchemeName(stem);
+    if(!valid){
+      feedback.textContent=t(kind==='prompts'?'文件名请使用文字、数字、下划线、短横线或点，并以文字或数字开头。':'标识须以英文字母或数字开头，只可包含英文字母、数字、下划线、点和短横线，最多 128 个字符。');file.focus();return;
     }
     const path=kind+'/'+stem+extension;
     if([...yamlEdit.text.keys()].some(other=>other.toLowerCase().replace(/\.yml$/i,'.yaml')===path.toLowerCase())){
@@ -3353,6 +3358,51 @@ const agentStudio=(()=>{
     const template=catalog.templates.find(item=>item.id===base);
     return template?templateName(template):baseName();
   }
+  function configurationNameForTitle(){
+    return editingExisting&&!base.startsWith('user:')?displayedBaseName():
+      $('studio-name').value.trim()||t('未命名配置');
+  }
+  function titleIsEditable(){
+    return Boolean(source&&(tab==='create'||tab==='flows')&&(!editingExisting||base.startsWith('user:')));
+  }
+  function paintPageTitle(){
+    const editor=tab==='create'||tab==='flows',editTab=tab==='edit'||(tab==='create'&&editingExisting);
+    const title=editor?configurationNameForTitle():
+      editTab?t('编辑已有智能体'):tab==='start'?t('创建智能体配置'):t('智能体配置库');
+    const editable=titleIsEditable(),button=$('studio-title-button');
+    $('studio-title-text').textContent=title;
+    button.disabled=!editable;
+    $('studio-title-edit-icon').hidden=!editable;
+    if(editable){
+      button.setAttribute('aria-label',t('修改名称：{name}',{name:title}));
+      button.title=t('点击修改名称');
+    }else{
+      button.removeAttribute('aria-label');
+      button.removeAttribute('title');
+    }
+    document.title=t('{title} · Cordate 科研工作台',{title});
+  }
+  function beginTitleEdit(){
+    if(titleEditing||busy||!titleIsEditable())return;
+    titleEditing=true;
+    const input=$('studio-title-input');
+    input.value=$('studio-name').value.trim();
+    $('studio-page-title').hidden=true;
+    input.hidden=false;
+    input.focus();input.select();
+  }
+  function finishTitleEdit(commit,{refocus=false}={}){
+    if(!titleEditing)return;
+    const input=$('studio-title-input'),next=input.value.trim(),current=$('studio-name').value.trim();
+    titleEditing=false;
+    input.hidden=true;$('studio-page-title').hidden=false;
+    if(commit&&next!==current&&(next||!(editingExisting&&base.startsWith('user:')))){
+      $('studio-name').value=next;
+      changed();
+    }
+    paintPageTitle();
+    if(refocus)$('studio-title-button').focus();
+  }
   function renderWorkspaceNavigation(){
     const panel=tab==='flows'?'flows':workspacePanel;
     const counts=[roleList().length,materialList().length,Object.keys(root().triggers||{}).length,flowList().length];
@@ -3375,13 +3425,12 @@ const agentStudio=(()=>{
     persist();
   }
   function setTab(value,repaint=true){
+    if(titleEditing)finishTitleEdit(true);
     tab=value;
     const editor=value==='create'||value==='flows', modifying=editingExisting&&editor;
     const personal=modifying&&base.startsWith('user:');
     const editTab=value==='edit'||(value==='create'&&editingExisting);
-    $('studio-page-title').textContent=editor?(editingExisting?displayedBaseName():$('studio-name').value.trim()||t('未命名配置')):
-      editTab?t('编辑已有智能体'):value==='start'?t('创建智能体配置'):t('智能体配置库');
-    document.title=t('{title} · Cordate 科研工作台',{title:$('studio-page-title').textContent});
+    paintPageTitle();
     const route=value==='library'?'':value==='start'?'#create':value==='create'?(editingExisting?'#edit/'+encodeURIComponent(base):'#design'):'#'+value;
     if(location.hash!==route)history.replaceState(null,'',location.pathname+(location.search||'')+route);
     $('studio-create').setAttribute('aria-pressed',String(value==='start'||(editor&&!editingExisting)));
@@ -3592,6 +3641,7 @@ const agentStudio=(()=>{
     if(handoffDialog.open)refreshHandoffWait();
   });
   $('studio-name-dialog').oncancel=e=>{if(busy)e.preventDefault();};
+  $('studio-name-dialog').addEventListener('close',()=>{if(!titleEditing)paintPageTitle();});
   $('studio-name-cancel').onclick=()=>$('studio-name-dialog').close();
 
   function savePathTarget(path, ids, prefixes=[''], renames={}){
@@ -3747,13 +3797,14 @@ const agentStudio=(()=>{
     $('studio-save-feedback').textContent='';
     saveRevision=editingExisting&&base.startsWith('user:')&&e.submitter!==$('studio-save-copy');
     if(editingExisting){
-      const name=baseName();
+      const name=$('studio-name').value.trim()||baseName();
       $('studio-name').value=saveRevision?name:name.slice(0,115)+' · 副本';
     }else if(!$('studio-name').value.trim()&&roleList().length===1){
       const [id]=roleList();
       const name=doc('characters',id).name?.trim();
       if(name)$('studio-name').value=name.slice(0,120);
     }
+    paintPageTitle();
     $('studio-name-title').textContent=saveRevision?t('保存修改'):editingExisting?t('保存为新配置'):t('保存智能体配置');
     $('studio-name-dialog').showModal();$('studio-name').focus();
   };
@@ -3805,7 +3856,14 @@ const agentStudio=(()=>{
     }
     finally{busy=false;form.inert=false;$('studio-form').inert=false;}
   };
-  $('studio-name').oninput=changed;
+  $('studio-name').oninput=()=>{changed();paintPageTitle();};
+  $('studio-title-button').onclick=beginTitleEdit;
+  $('studio-title-input').addEventListener('keydown',event=>{
+    if(event.isComposing||event.keyCode===229)return;
+    if(event.key==='Enter'){event.preventDefault();finishTitleEdit(true,{refocus:true});}
+    else if(event.key==='Escape'){event.preventDefault();finishTitleEdit(false,{refocus:true});}
+  });
+  $('studio-title-input').addEventListener('blur',()=>finishTitleEdit(true));
   $('studio-base').onchange=()=>act(async()=>{
     const next=$('studio-base').value;if(!canReplace()){$('studio-base').value=base;return;}
     await swap(next);changed();

@@ -6,7 +6,7 @@ from cordate.config.prompt_library import CONTENT, overrides
 from cordate.config.loader import FILE_MATERIAL_KINDS
 from cordate.errors import ResearchError
 from cordate.shared_folder import MATERIAL
-from cordate.spaces import location
+from cordate.spaces import INSTANCE_FILES, SHARED_FOLDER, location
 from cordate.state.permissions import path_allowed
 from cordate.state.session_access import field_scope, session_access
 from cordate.util import digest
@@ -164,7 +164,7 @@ def _artifacts(config, acl, tools, project, space):
             "在" + _quoted(material) + "中，你可以" + "，也可以".join(operations) + "。"
         )
         if material == MATERIAL:
-            path = project / "共享文件夹" / (space or "") / "artifacts"
+            path = project / SHARED_FOLDER / (space or "") / "artifacts"
             line += f"交付文件保存在 {path}，调用工具时使用 artifacts/<文件名>。交接时引用工具返回的文件记录。"
         lines.append(line)
     return lines
@@ -208,7 +208,7 @@ def _directories(config, store, resolved, tools, acl, directory_hint=None):
             "〈本实例当前读取范围的私有目录〉"
             if store is None
             else store.path.parent
-            / "实例资料"
+            / INSTANCE_FILES
             / acl.principal.instance_id
             / resolved["workspace_scope"]
         )

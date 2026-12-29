@@ -1,18 +1,18 @@
 name: 复核与定稿
 deployment:
   instance_groups:
-    整理: {character: 整理员, count: 1}
-    资料复核: {character: 资料复核员, max_concurrent: 1}
-    表达复核: {character: 表达复核员, max_concurrent: 1}
+    editing: {character: editor, count: 1}
+    source_review: {character: source_reviewer, max_concurrent: 1}
+    expression_review: {character: presentation_reviewer, max_concurrent: 1}
 triggers:
-  送审:
-    material: 待复核稿
+  submit_review:
+    material: draft_under_review
     where: {status: pending}
-    roles: {资料复核员: 1, 表达复核员: 1}
+    roles: {source_reviewer: 1, presentation_reviewer: 1}
     result: [accepted, revise]
     discussion: {wake: true}
 project:
   completion:
-    material: 定稿
+    material: final_draft
     where: {record_state: active}
-    writer_roles: [整理员]
+    writer_roles: [editor]

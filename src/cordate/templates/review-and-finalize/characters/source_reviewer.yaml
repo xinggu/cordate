@@ -1,0 +1,7 @@
+name: 资料复核员
+required_assets: [project.yaml]
+permissions:
+  read:
+    draft_under_review: {records: bound_record}
+  write:
+    draft_under_review: {records: bound_record, actions: [set_status], statuses: [accepted, revise]}

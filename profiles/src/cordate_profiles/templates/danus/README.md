@@ -56,7 +56,7 @@ python scripts/bootstrap.py
 .venv/bin/python -m cordate doctor workspace/danus
 ```
 
-配置执行端认证并填写 project.yaml 与 OPERATOR.md 后即可运行。课题采用后的完整方案位于 `智能体方案/<方案标识>/`，研究状态位于 `研究状态/<方案标识>/`；不要把新 schema 直接覆盖旧运行数据库。新建课题继承新默认模板，旧课题按 [上游行为核对与迁移](../../docs/upstream-profile-fidelity.md) 显式处理。
+配置执行端认证并填写 project.yaml 与 OPERATOR.md 后即可运行。课题采用后的完整方案位于 `agent-profiles/<方案标识>/`，研究状态位于 `research-state/<方案标识>/`；不要把新 schema 直接覆盖旧运行数据库。新建课题继承新默认模板，旧课题按 [上游行为核对与迁移](../../docs/upstream-profile-fidelity.md) 显式处理。
 
 tests/test_factgraph_profiles.py、test_research_state_repairs.py、test_upstream_profile_fidelity.py 使用真实 Node/Runtime/SQLite/工具权限，覆盖审核、版本修订、定义回流、跨实例复用、辅助任务、完成与隔离；科学决定是受控输入，未调用真实模型。
 

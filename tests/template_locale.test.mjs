@@ -20,3 +20,25 @@ test('only matching built-in material labels get localized captions', () => {
   assert.equal(materialName(profile, 'candidates', 'candidates'), '待核查的候选证明');
   assert.equal(materialName(profile, 'candidates', '自定名称'), '自定名称');
 });
+
+test('renamed review and paper templates keep their English role and material captions', () => {
+  const storage = new Map([['cordate-language', 'en']]);
+  const context = vm.createContext({
+    URL, Intl, location: new URL('http://127.0.0.1:8765/library/'),
+    navigator: {languages: ['en-US']},
+    localStorage: {getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value)},
+    sessionStorage: {getItem: () => null},
+  });
+  for (const file of ['i18n.js', 'i18n-templates.js', 'i18n-template-materials.js']) {
+    const path = new URL('../src/cordate/web/static/' + file, import.meta.url);
+    vm.runInContext(readFileSync(path, 'utf8'), context);
+  }
+  const {templateRoleName, templateMaterialName} = context.CordateI18n;
+  assert.equal(templateRoleName('review-and-finalize', 'editor', '整理员'), 'Editor');
+  assert.equal(templateRoleName('review-and-finalize', 'source_reviewer', '资料复核员'), 'Source Reviewer');
+  assert.equal(templateRoleName('review-and-finalize', 'presentation_reviewer', '表达复核员'), 'Presentation Reviewer');
+  assert.equal(templateMaterialName({template: 'review-and-finalize', material_labels: {final_draft: '定稿'}},
+    'final_draft', 'final_draft'), 'Final Drafts');
+  assert.equal(templateMaterialName({template: 'paper-simplification', material_labels: {manuscript: '论文稿件'}},
+    'manuscript', 'manuscript'), 'Manuscript Drafts');
+});

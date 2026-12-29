@@ -989,7 +989,7 @@ def create_app(
             raise ResearchError("invalid_role", "角色只需一个名称，名称与引用必须一致")
         key = name if name is not None else key
         if not isinstance(key, str) or not SCHEME_NAME.fullmatch(key):
-            raise ResearchError("invalid_role", "角色名称须以文字或数字开头，最多 128 个字符")
+            raise ResearchError("invalid_role", "角色标识须以英文字母或数字开头，只可包含英文字母、数字、下划线、点和短横线，最多 128 个字符")
         if not isinstance(prompt, str) or not prompt.strip():
             raise ResearchError("invalid_role", "请填写角色名称和工作说明")
         role_path, prompt_path = f"characters/{key}.yaml", f"prompts/{key}.md"

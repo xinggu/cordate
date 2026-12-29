@@ -27,9 +27,9 @@
       reviewer: ['审核者', 'Reviewer'],
     },
     'review-and-finalize': {
-      整理员: ['整理员', 'Editor'],
-      表达复核员: ['表达复核员', 'Presentation Reviewer'],
-      资料复核员: ['资料复核员', 'Source Reviewer'],
+      editor: ['整理员', 'Editor'],
+      presentation_reviewer: ['表达复核员', 'Presentation Reviewer'],
+      source_reviewer: ['资料复核员', 'Source Reviewer'],
     },
     aletheia: {
       coordinator: ['研究协调', 'Research Coordinator'],

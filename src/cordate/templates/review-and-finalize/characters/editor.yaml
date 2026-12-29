@@ -1,0 +1,12 @@
+name: 整理员
+required_assets: [project.yaml]
+permissions:
+  read:
+    draft_under_review: {records: own_authored}
+    final_draft: {records: own_authored}
+  write:
+    draft_under_review: {actions: [append]}
+    final_draft: {actions: [append]}
+execution:
+  flow: submit_and_finalize
+  loop: {max_cycles: 1}

@@ -429,9 +429,9 @@ class StorageFootprintTests(unittest.TestCase):
             initialize_project(root,template="blank",model="test-model",executor="codex")
             files={p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()}
             self.assertEqual(files,{"project.yaml",".cordate/spaces.json",
-                "智能体方案/单研究者/agents.yaml","智能体方案/单研究者/characters/researcher.yaml",
-                "智能体方案/单研究者/states/notes.yaml","智能体方案/单研究者/prompts/researcher.md"})
-            self.assertFalse((root/"研究状态").exists())
+                "agent-profiles/blank/agents.yaml","agent-profiles/blank/characters/researcher.yaml",
+                "agent-profiles/blank/states/notes.yaml","agent-profiles/blank/prompts/researcher.md"})
+            self.assertFalse((root/"research-state").exists())
 
     def test_idle_checkpoint_defers_to_reader_then_releases_the_wal(self):
         with tempfile.TemporaryDirectory() as tmp:

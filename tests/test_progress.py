@@ -85,7 +85,7 @@ class ProgressTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual([old], [item["id"] for item in progress.versions(root)["items"]])
             profile = spaces.catalog()["profiles"][spaces.key_for(target)]
             self.assertEqual(old, profile["progress_input"])
-            self.assertEqual([], list((progress.directory(root) / "附件").iterdir()))
+            self.assertEqual([], list((progress.directory(root) / "attachments").iterdir()))
             newer_id, = newer["result"]["record_ids"]
             self.assertIsNotNone(source.store.get_record("notes", newer_id))
 
@@ -133,7 +133,7 @@ class ProgressTests(unittest.IsolatedAsyncioTestCase):
                         "domain":{"body":"Pinned notes"},
                     }}, source.operator())
                     folder = progress.directory(root)
-                    database = folder / "进展.sqlite3"
+                    database = folder / "progress.sqlite3"
                     entered, release, finished = Event(), Event(), Event()
                     connect, atomic_write, capture = sqlite3.connect, progress.atomic_write, progress.capture
 
@@ -160,7 +160,7 @@ class ProgressTests(unittest.IsolatedAsyncioTestCase):
                         return connect(path, *args, **kwargs)
 
                     def publish(path, data, *args, **kwargs):
-                        if phase == "manifest" and path.name == "清单.md":
+                        if phase == "manifest" and path.name == "manifest.md":
                             pause()
                         return atomic_write(path, data, *args, **kwargs)
 
@@ -193,12 +193,12 @@ class ProgressTests(unittest.IsolatedAsyncioTestCase):
                     versions = progress.versions(root)["items"]
                     if phase == "before_commit":
                         self.assertEqual([], versions)
-                        self.assertEqual([], list(folder.glob("*/清单.json")))
+                        self.assertEqual([], list(folder.glob("*/manifest.json")))
                     else:
                         version, = versions
                         output = folder / version["id"]
-                        self.assertTrue((output / "清单.md").is_file())
-                        self.assertTrue((output / "清单.json").is_file())
+                        self.assertTrue((output / "manifest.md").is_file())
+                        self.assertTrue((output / "manifest.json").is_file())
                         self.assertEqual(1, progress.manifest_for(root, version["id"])["records"])
 
     @contextmanager
@@ -210,7 +210,7 @@ class ProgressTests(unittest.IsolatedAsyncioTestCase):
             sha = hashlib.sha256(data).hexdigest()
             source = store.ensure_content_dir() / sha
             source.write_bytes(data)
-            target = progress.directory(root) / "附件" / sha
+            target = progress.directory(root) / "attachments" / sha
             store.put_record("discussion", "shared", {
                 "id":"r", "record_type":"entry", "record_state":"active",
                 "domain":{"contribution":"see attachment"},
@@ -288,7 +288,7 @@ class ProgressTests(unittest.IsolatedAsyncioTestCase):
                 version=capture()
                 args={"action":"attachment","material":"discussion","id":"r"}
                 self.assertEqual(data[:progress.CHUNK],base64.b64decode(progress.read(root,version,args)["base64"]))
-                pinned=progress.directory(root)/"附件"/sha
+                pinned=progress.directory(root)/"attachments"/sha
                 for bad in (b"x"*len(data), data[:10]):
                     replacement=root/"replacement"
                     replacement.write_bytes(bad)
@@ -346,7 +346,7 @@ class ProgressTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(1,by["facts"]["void"])
                     self.assertEqual(1,by["facts"]["types"]["edge"])
                     self.assertEqual("incoming",by["facts"]["graph_links"]["predecessors"])
-                    self.assertIn("讨论正文",(progress.directory(root)/version/"清单.md").read_text())
+                    self.assertIn("讨论正文",(progress.directory(root)/version/"manifest.md").read_text())
                     self.assertEqual("parent",progress.read(root,version,{"action":"get","material":"debate","id":"m"})["record"]["reply_to"]["id"])
                     r=progress.read(root,version,{"action":"query","material":"facts","limit":1})
                     self.assertNotEqual(r["items"],progress.read(root,version,{"action":"query","material":"facts","limit":1,"after":r["after"]})["items"])

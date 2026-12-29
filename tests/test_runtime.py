@@ -1053,7 +1053,7 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
             data = await file(run,"read",path="sample.bin",encoding="base64")
             self.assertEqual("AP8=", data["result"]["text"])
             if iid == first:
-                stored = next((self.root/"实例资料"/first).rglob("草稿.tex"))
+                stored = next((self.root/"instance-files"/first).rglob("草稿.tex"))
                 (stored.parent/"outside").symlink_to(self.root)
                 denied = await file(run,"read",path="推导/outside/project.yaml")
                 self.assertEqual("failed",denied["status"])

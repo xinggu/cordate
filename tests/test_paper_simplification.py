@@ -54,7 +54,7 @@ class PaperSimplificationTests(unittest.IsolatedAsyncioTestCase):
 
     def ref(self, receipt):
         self.assertEqual("committed", receipt["status"], receipt)
-        return {"material": "论文稿件", "id": receipt["result"]["record_ids"][0]}
+        return {"material": "manuscript", "id": receipt["result"]["record_ids"][0]}
 
     async def rewrite(self, source, domain):
         await self.finish(await self.begin("simplifier", "simplify_proof"))
@@ -73,7 +73,7 @@ class PaperSimplificationTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_working_sections_never_trigger_review_and_only_latest_decision_can_finish(self):
         draft = self.ref(await self.node.state.call("state.append", {
-            "material": "论文稿件", "entry": {"domain": {"text": "Original", "brief": "Private author note"}},
+            "material": "manuscript", "entry": {"domain": {"text": "Original", "brief": "Private author note"}},
         }, self.node.operator()))
         section = await self.rewrite(draft, {"text": "Section 1 rewritten", "remaining": ["Section 2"]})
         first = await self.rewrite(section, {"text": "Full draft", "stage": "review", "brief": "Private author note"})

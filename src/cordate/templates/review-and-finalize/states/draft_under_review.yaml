@@ -1,3 +1,4 @@
+name: 待复核稿
 kind: list
 status_values: [pending, accepted, revise]
 initial_status: pending

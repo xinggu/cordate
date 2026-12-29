@@ -70,7 +70,8 @@ COMMON_ROLE_FIELDS = frozenset(
     }
 )
 IDENTIFIER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
-SCHEME_NAME = re.compile(r"[^\W_][\w.-]{0,127}")
+SCHEME_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}")
+FIELD_NAME = re.compile(r"[^\W_][\w.-]{0,127}")
 MAX_FILE_BYTES = 8 * 1024 * 1024
 CORE_FIELDS = frozenset(
     {
@@ -209,7 +210,13 @@ def _id(value, path):
 
 def scheme_name(value, path):
     if not isinstance(value, str) or not SCHEME_NAME.fullmatch(value):
-        _error("名称须以文字或数字开头，只可包含文字、数字、下划线、点和短横线，最长 128 个字符", path)
+        _error("标识须以英文字母或数字开头，只可包含英文字母、数字、下划线、点和短横线，最长 128 个字符", path)
+    return value
+
+
+def domain_field_name(value, path):
+    if not isinstance(value, str) or not FIELD_NAME.fullmatch(value):
+        _error("字段名须以文字或数字开头，只可包含文字、数字、下划线、点和短横线，最长 128 个字符", path)
     return value
 
 
@@ -1356,6 +1363,11 @@ def _load_project(path, *, baseline=None) -> ProjectConfig:
             "states." + name,
             {"kind", "domain_fields"},
         )
+        if "name" in state:
+            if not isinstance(state["name"], str):
+                _error("Material name must be text", "states." + name + ".name")
+            if not state["name"].strip():
+                state.pop("name")
         state.setdefault("name", name)
         state.setdefault("scope", "shared")
         _bool(state.setdefault("show_in_web", True), "states." + name + ".show_in_web")
@@ -1367,8 +1379,6 @@ def _load_project(path, *, baseline=None) -> ProjectConfig:
         _choice(
             state["scope"], {"shared", "node_private", "instance_private"}, "states." + name + ".scope"
         )
-        if not isinstance(state["name"], str) or not state["name"].strip():
-            _error("Material name must be nonempty text", "states." + name + ".name")
         if "offline_append" in state:
             _bool(state["offline_append"], "states." + name + ".offline_append")
             if state["offline_append"] and state["scope"] != "shared":
@@ -1415,7 +1425,7 @@ def _load_project(path, *, baseline=None) -> ProjectConfig:
                     _error("文件材料不定义业务字段", path + ".domain_fields")
                 state["domain_fields"] = {"path": {"type":"string", "required":True, "description":"文件或文件夹的相对路径。"}}
             elif "directory" in state:
-                _error("原有共享目录固定保存在课题的共享文件夹下", path + ".directory")
+                _error("原有共享目录固定保存在课题的 shared-folder 下", path + ".directory")
             definition = state["domain_fields"].get("path") if isinstance(state["domain_fields"], dict) else None
             if not isinstance(definition, dict) or definition.get("type") != "string" or not definition.get("required"):
                 _error("文件材料需要一个内部文件路径", path)
@@ -1426,7 +1436,7 @@ def _load_project(path, *, baseline=None) -> ProjectConfig:
         if not isinstance(state["domain_fields"], dict):
             _error("domain_fields must be a mapping", "states." + name)
         for key, definition in state["domain_fields"].items():
-            scheme_name(key, "states." + name + ".domain_fields")
+            domain_field_name(key, "states." + name + ".domain_fields")
             _object(
                 definition,
                 {
@@ -1742,11 +1752,14 @@ def _load_project(path, *, baseline=None) -> ProjectConfig:
             "characters." + role_id,
             set(),
         )
+        if "name" in role:
+            if not isinstance(role["name"], str):
+                _error("Role name must be nonempty text", role_id + ".name")
+            if not role["name"].strip():
+                role.pop("name")
         role.setdefault("name", role_id)
         role.setdefault("prompt", "prompts/" + role_id + ".md")
         paths(role, role_id)
-        if not isinstance(role["name"], str) or not role["name"].strip():
-            _error("Role name must be nonempty text", role_id + ".name")
         role.setdefault("permissions", {})
         limits = role.pop("permission_limits", None)
         if isinstance(limits, str):
@@ -1810,7 +1823,7 @@ def _load_project(path, *, baseline=None) -> ProjectConfig:
             if ("values" in complete) != custom or ("status_in" in complete) == custom:
                 _error("完成条件只能选择一种结果来源", role_id)
             if custom:
-                scheme_name(complete["field"], role_id + ".task_completion.field")
+                domain_field_name(complete["field"], role_id + ".task_completion.field")
             outcomes = complete["values"] if custom else complete["status_in"]
             _strings(outcomes, role_id + ".task_completion")
             if "after_round" in complete:
@@ -1935,8 +1948,11 @@ def _load_project(path, *, baseline=None) -> ProjectConfig:
             "flows." + flow_id,
             {"steps"},
         )
-        if "name" in flow and (not isinstance(flow["name"], str) or not flow["name"].strip()):
-            _error("Flow name must be nonempty text", flow_id + ".name")
+        if "name" in flow:
+            if not isinstance(flow["name"], str):
+                _error("Flow name must be nonempty text", flow_id + ".name")
+            if not flow["name"].strip():
+                flow.pop("name")
         if "limits" in flow:
             _limits(flow["limits"], flow_id + ".limits")
         if not isinstance(flow["steps"], list) or not flow["steps"]:
@@ -1975,8 +1991,11 @@ def _load_project(path, *, baseline=None) -> ProjectConfig:
             step.setdefault("mode", "single_round")
             step.setdefault("session", {"action": "new"})
             scheme_name(step["id"], flow_id + ".step.id")
-            if "name" in step and (not isinstance(step["name"], str) or not step["name"].strip()):
-                _error("Step name must be nonempty text", flow_id + ".step.name")
+            if "name" in step:
+                if not isinstance(step["name"], str):
+                    _error("Step name must be nonempty text", flow_id + ".step.name")
+                if not step["name"].strip():
+                    step.pop("name")
             if step["id"] in previous:
                 _error("Duplicate step ID", flow_id)
             _choice(step["mode"], {"single_round", "goal"}, flow_id + ".step.mode")

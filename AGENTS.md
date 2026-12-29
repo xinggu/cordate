@@ -24,7 +24,7 @@
 
 - 课题根目录的 project.yaml 保存题面、课题标识和可选的科研产出语言。智能体配置维持 agents.yaml、states、characters、flows、prompts、assets、tools 七类配置组织。共同触发规则集中在 agents.yaml 的 triggers，基础字段为 material、where、roles。交接约定正式结论时写 result，启用任务讨论时写 discussion。需要等独立结论时在 Flow 等待步骤写 join。不增加触发目录、事件总线或项目专用调度器。
 - 用户只写必要选择和差异，具体约定见 docs/configuration.md。材料、角色与 flow 使用文件名作为唯一标识，不重复写 id。角色默认使用同名提示词；模型和执行端共同默认值放 deployment.defaults，实例组只覆盖差异。不要为已固定的行为重新增加开关，也不要再建一套“简版配置”语法。
-- 新课题通过 `src/cordate/config_sources.toml` 定位共享智能体配置；采用后将完整智能体配置保存到课题根目录的 `智能体方案/<方案标识>/`，各智能体配置的数据库与附件保存在 `研究状态/<方案标识>/`。网页根据材料类型、状态和引用展示，执行实例列表仅显示常驻槽位。
+- 新课题通过 `src/cordate/config_sources.toml` 定位共享智能体配置；采用后将完整智能体配置保存到课题根目录的 `agent-profiles/<方案标识>/`，各智能体配置的数据库与附件保存在 `research-state/<方案标识>/`。网页根据材料类型、状态和引用展示，执行实例列表仅显示常驻槽位。
 - 源文件与运行时规范化视图分开。初始化、加入和发布使用 source_document() 取得源配置，不能把内部 id、默认值或派生 private_states、participation、存储结构回填进 YAML。普通配置编辑也须保留这个边界。
 - 省略默认值不能改变科研含义。保留显式 permissions: {}、fields: []、tools: [] 的拒绝语义，以及普通材料的可写结果、专用流程的状态转换、字段说明、模型准入、实际限额、必需工具和资料。默认值复用不等于权限或预算可以放宽。
 - 状态工具按实际操作列出业务字段；需要查时间、角色、操作历史或未完成名额时用同一个 state.query，并对筛选、排序和结果执行读取权限。普通列表的原处更新需显式授权 update。

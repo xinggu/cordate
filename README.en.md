@@ -84,17 +84,17 @@ Each project lives in a single directory containing its research question, adopt
 | Path | Purpose |
 | --- | --- |
 | `project.yaml` | Project identifier, name, research question, and optional output language |
-| `智能体方案/<profile-id>/agents.yaml` | Runtime defaults, shared triggers, total limits, local deployment, instance groups, executors, and models |
-| `智能体方案/<profile-id>/states/*.yaml` | State materials, field descriptions, sharing scope, and state transitions |
-| `智能体方案/<profile-id>/characters/*.yaml` | Role responsibilities, material permissions, tools, execution mode, loop, and completion conditions |
-| `智能体方案/<profile-id>/flows/*.yaml` | Flow steps, prompts, execution modes, session handoff, input selection, and limits |
-| `智能体方案/<profile-id>/prompts/*.md` | Role and step prompts |
-| `智能体方案/<profile-id>/assets/**` | Research rules, methods, and reference material |
-| `智能体方案/<profile-id>/tools/*.md`, `tools/scripts/` | Declarations, input/output schemas, and implementations for custom research tools |
-| `研究状态/<profile-id>/` | State database, attachments, and session data for that profile |
+| `agent-profiles/<profile-id>/agents.yaml` | Runtime defaults, shared triggers, total limits, local deployment, instance groups, executors, and models |
+| `agent-profiles/<profile-id>/states/*.yaml` | State materials, field descriptions, sharing scope, and state transitions |
+| `agent-profiles/<profile-id>/characters/*.yaml` | Role responsibilities, material permissions, tools, execution mode, loop, and completion conditions |
+| `agent-profiles/<profile-id>/flows/*.yaml` | Flow steps, prompts, execution modes, session handoff, input selection, and limits |
+| `agent-profiles/<profile-id>/prompts/*.md` | Role and step prompts |
+| `agent-profiles/<profile-id>/assets/**` | Research rules, methods, and reference material |
+| `agent-profiles/<profile-id>/tools/*.md`, `tools/scripts/` | Declarations, input/output schemas, and implementations for custom research tools |
+| `research-state/<profile-id>/` | State database, attachments, and session data for that profile |
 | `.cordate/` | Local private runtime data, node identity, and operator credentials |
 
-File names for materials, roles, and Flows serve as the stable identifiers used by tools and configuration, and may be written in Chinese. The web UI can assign a separate display name; renaming a **Configuration identifier** automatically updates structured references. Web forms and YAML files share the same validation rules.
+File names for materials, roles, and Flows serve as the stable identifiers used by tools and configuration. Identifiers may contain only English letters, digits, underscores, dots, and hyphens, must start with an English letter or digit, and cannot contain spaces; display names may still be written in Chinese or left blank to fall back to the identifier. The identifier field beside the display name updates structured references when renamed and saved. Web forms and YAML files share the same validation rules.
 
 Declare only your explicit choices and overrides. Shared defaults for models, executors, and reasoning effort live in `deployment.defaults`, while instance groups override only what differs. Default behaviors—such as sharing scope, fresh sessions, single-turn runs, and continuous loops—can be omitted. The loader fills in defaults internally without ever writing internal fields back into your YAML files. See the [configuration guide](docs/configuration.md) for minimal examples and defaults.
 
@@ -131,7 +131,7 @@ Running `cordate run <project-directory>` starts the local web workbench (defaul
 
 - **Project overview**: view the research question, project goal state, material progress, and run controls.
 - **Research state**: inspect shared materials as graphs, lists, or message boards, with filtering, history, pagination, graph-neighborhood browsing, and JSON export.
-- **Agent Configuration Library**: create, clone, and edit roles, materials, task handoffs, Flows, and prompts, or pull in roles and Flows from templates.
+- **Agent Configuration Library**: create, clone, and edit roles, materials, task handoffs, Flows, and prompts, or pull in roles and Flows from templates. Click the page title to rename a new draft or a personal configuration.
 - **Runtime settings**: manage instance groups, models and executors, node profile, node tokens, shared-material sync mode, and network publication history.
 - **Instance conversation**: inspect run history and public output per instance, and send "next round" or instant messages.
 - **Shared folders and file materials**: browse, upload, download, and map local sync directories; synchronization works even while no agents are running.

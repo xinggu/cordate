@@ -1,6 +1,0 @@
-required_assets: [project.yaml]
-permissions:
-  read:
-    待复核稿: {records: bound_record}
-  write:
-    待复核稿: {records: bound_record, actions: [set_status], statuses: [accepted, revise]}

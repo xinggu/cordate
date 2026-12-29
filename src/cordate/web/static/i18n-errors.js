@@ -58,7 +58,7 @@
     '新角色须由共同配置发布节点发布': 'Publish new roles from the shared-configuration publisher node.',
     '智能体配置已更新，请重新打开创建角色': 'The agent configuration changed. Reopen the role editor.',
     '角色只需一个名称，名称与引用必须一致': 'Use a single consistent role name and matching references.',
-    '角色名称须以文字或数字开头，最多 128 个字符': 'Start the role name with a letter or number and use at most 128 characters.',
+    '角色标识须以英文字母或数字开头，只可包含英文字母、数字、下划线、点和短横线，最多 128 个字符': 'Start the role ID with an English letter or digit. Only English letters, digits, underscores, dots, and hyphens are allowed. The limit is 128 characters.',
     '请填写角色名称和工作说明': 'Enter a role name and instructions.',
     '此角色标识或同名提示词已存在': 'This role ID or a prompt with the same name already exists.',
     '材料权限格式无效': 'Invalid material permission format.',

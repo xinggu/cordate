@@ -19,6 +19,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def make_config(root, node="a", network=False, mode="decentralized"):
+    class FixtureConfig(SimpleNamespace):
+        @property
+        def triggers(self):
+            return self.raw.get("triggers", {})
+
     source = ROOT / "examples" / "research"
     normalized = load_project(source)
     states = copy.deepcopy(normalized.states)
@@ -49,7 +54,7 @@ def make_config(root, node="a", network=False, mode="decentralized"):
         },
         "network": {"mode": mode, "initial_node_id": "a", "join": "invite"},
     }
-    return SimpleNamespace(
+    return FixtureConfig(
         root=Path(root),
         raw={
             "project": project,

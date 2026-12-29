@@ -1,3 +1,4 @@
+name: 论文稿件
 kind: list
 initial_status: pending
 status_values: [pending, revise, author_input, accepted]

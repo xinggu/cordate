@@ -146,7 +146,11 @@ function roleDisplayName(id, name, profile) {
 }
 
 function validSchemeName(name) {
-  return typeof name==='string' && /^[\p{L}\p{N}][\p{L}\p{N}_.-]{0,127}$/u.test(name);
+  return typeof name==='string' && /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/.test(name);
+}
+
+function validFieldName(name) {
+  return typeof name==='string' && /^[\p{L}\p{N}][\p{L}\p{N}_-]{0,127}$/u.test(name);
 }
 
 function runtimeDefaultsText(d){

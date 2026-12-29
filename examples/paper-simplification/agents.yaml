@@ -1,7 +1,7 @@
 name: 数学论文简化 · 逐节改写与独立审核
 project:
   completion:
-    material: 论文稿件
+    material: manuscript
     where: {status: accepted, domain.stage: review}
     writer_roles: [reviewer]
 executors:
@@ -11,6 +11,6 @@ deployment:
     editing: {character: simplifier, max_concurrent: 1}
     reviewing: {character: reviewer, max_concurrent: 1}
 triggers:
-  edit_section: {material: 论文稿件, where: {status: pending, domain.stage: null}, roles: {simplifier: 1}}
-  revise_paper: {material: 论文稿件, where: {status: revise}, roles: {simplifier: 1}}
-  review_paper: {material: 论文稿件, where: {status: pending, domain.stage: review}, roles: {reviewer: 1}}
+  edit_section: {material: manuscript, where: {status: pending, domain.stage: null}, roles: {simplifier: 1}}
+  revise_paper: {material: manuscript, where: {status: revise}, roles: {simplifier: 1}}
+  review_paper: {material: manuscript, where: {status: pending, domain.stage: review}, roles: {reviewer: 1}}

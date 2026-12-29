@@ -15,10 +15,12 @@ from uuid import uuid4
 
 from .config.loader import FILE_MATERIAL_KINDS
 from .errors import ResearchError
-from .spaces import location
+from .spaces import INPUTS, SHARED_FOLDER, location
 from .util import await_owned, digest, file_stamp, utc_now
 
 MATERIAL = "shared_files"
+FILE_MATERIALS = "file-materials"
+FILE_CONFLICTS = "file-conflicts"
 SCHEMA = """name: 共享文件夹
 kind: folder
 domain_fields:
@@ -256,20 +258,23 @@ class SharedFolder:
 
     @property
     def root(self):
-        shared = self.project / "共享文件夹" / (self.space or "")
+        shared = self.project / SHARED_FOLDER / (self.space or "")
         if self.material == MATERIAL:
             return shared
         schema = self.schema
-        base = self.project / "课题材料" / "文件材料" / (self.space or "默认") / ("本机" if self.private_files else "共享")
+        base = (
+            self.project / INPUTS / FILE_MATERIALS / (self.space or "default")
+            / ("local" if self.private_files else "shared")
+        )
         directory = schema["directory"]
         if schema["kind"] == "folder":
-            return base / "文件夹" / directory / "文件"
+            return base / "folders" / directory / "files"
         parent = schema.get("folder")
         if parent == MATERIAL:
             return shared / ".cordate-materials" / directory
         if parent:
-            return base / "文件夹" / self.node.config.states[parent]["directory"] / "材料" / directory
-        return base / "其他" / directory
+            return base / "folders" / self.node.config.states[parent]["directory"] / "materials" / directory
+        return base / "other" / directory
 
     def principal(self):
         operator = self.node.operator()
@@ -459,7 +464,7 @@ class SharedFolder:
                     if here != old and not any(c["id"] == conflict_id for c in conflicts):
                         # Retain the local alternative before applying the network version.
                         saved = (
-                            await io(_retain, safe_child(root, name), self.private / "文件冲突", name)
+                            await io(_retain, safe_child(root, name), self.private / FILE_CONFLICTS, name)
                             if here not in (None, DIRECTORY)
                             else None
                         )
@@ -510,7 +515,7 @@ class SharedFolder:
                 if value not in (None, DIRECTORY):
                     saved = Path(item["local"])
                     base = saved.parents[len(item["path"].split("/")) - 1]
-                    if base.parent != self.private / "文件冲突":
+                    if base.parent != self.private / FILE_CONFLICTS:
                         raise ResearchError("invalid_path", "本机冲突副本位置无效")
                 if value != signature(rec):
                     await self.push(base, item["path"], value, rec)

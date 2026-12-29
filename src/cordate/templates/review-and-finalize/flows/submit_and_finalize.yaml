@@ -1,0 +1,27 @@
+name: 提交与定稿
+steps:
+  - id: submit_full_text
+    name: 提交全文
+    prompt: prompts/submit_full_text.md
+    permissions:
+      read: {draft_under_review: {records: own_authored}}
+      write: {draft_under_review: {actions: [append]}}
+  - id: await_review
+    name: 等待复核
+    prompt: prompts/await_review.md
+    permissions:
+      read: {draft_under_review: {records: own_authored}}
+      write: {draft_under_review: {actions: [append]}}
+    wait_for:
+      trigger: submit_review
+      required: true
+      join: [source_reviewer, presentation_reviewer]
+      finish_on: [accepted]
+      repeat_on: [revise]
+  - id: save_final_draft
+    name: 保存定稿
+    input_from_step: await_review
+    prompt: prompts/save_final_draft.md
+    permissions:
+      read: {draft_under_review: {records: own_authored}}
+      write: {final_draft: {actions: [append]}}

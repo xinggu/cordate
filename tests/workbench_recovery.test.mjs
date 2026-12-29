@@ -55,8 +55,11 @@ test('roles display their actual reference name in every scheme',()=>{
   const app=load('client',{location:{hostname:'localhost',pathname:'/library/'},sessionStorage:{getItem:()=>null}});
   assert.equal(app.roleDisplayName('worker','数学研究员'),'worker');
   assert.equal(app.roleDisplayName('独立核验员'),'独立核验员');
-  assert.equal(app.validSchemeName('观测记录'),true);
-  assert.equal(app.validSchemeName('../观测记录'),false);
+  assert.equal(app.validSchemeName('observations'),true);
+  assert.equal(app.validSchemeName('观测记录'),false);
+  assert.equal(app.validSchemeName('../observations'),false);
+  assert.equal(app.validFieldName('观测温度'),true);
+  assert.equal(app.validFieldName('观测.温度'),false);
 });
 
 test('only exact built-in role labels gain an English display name',()=>{

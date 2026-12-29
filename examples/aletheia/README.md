@@ -12,7 +12,7 @@
 .venv/bin/python -m cordate run workspace/aletheia --no-auto-drive
 ```
 
-在工作台配置页编辑根目录 `project.yaml` 的 `problem` 换题，编辑 `assets/limits.json` 的 `max_attempts` 设置候选版本上限。磁盘题面路径是 `workspace/aletheia/project.yaml`，上限在 `workspace/aletheia/智能体方案/Aletheia/assets/limits.json`。结束预览并执行 `run workspace/aletheia` 可启动研究。默认题是 ACGKMP 的二进区间计数问题。协调者首次运行会固定题面和上限，后续轮次沿用同一条记录。每个项目运行一道题。
+在工作台配置页编辑根目录 `project.yaml` 的 `problem` 换题，编辑 `assets/limits.json` 的 `max_attempts` 设置候选版本上限。磁盘题面路径是 `workspace/aletheia/project.yaml`，上限在 `workspace/aletheia/agent-profiles/aletheia/assets/limits.json`。结束预览并执行 `run workspace/aletheia` 可启动研究。默认题是 ACGKMP 的二进区间计数问题。协调者首次运行会固定题面和上限，后续轮次沿用同一条记录。每个项目运行一道题。
 
 模型、执行端和可选思考程度沿用框架部署设置。每个科学角色都使用新会话。默认允许三个候选版本，包含初稿、修订稿和重做稿。这个数由本案例选择，论文只说明预设尝试上限。失败 worker 的重试、协调轮次和工具调用单独计数。可按运行成本另外设置框架支持的项目配额。
 

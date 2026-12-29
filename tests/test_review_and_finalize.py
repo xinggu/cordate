@@ -53,61 +53,61 @@ class ReviewAndFinalize(unittest.IsolatedAsyncioTestCase):
         return receipt["result"].get("result")
 
     async def send_draft(self, author, text):
-        receipt = await self.call(author, "task.delegate", {"rule": "送审", "fields": {"正文": text}})
+        receipt = await self.call(author, "task.delegate", {"rule": "submit_review", "fields": {"正文": text}})
         await self.finish(author)
-        return {"material": "待复核稿", "id": receipt["record_ids"][0]}
+        return {"material": "draft_under_review", "id": receipt["record_ids"][0]}
 
     async def test_wait_for_both_revise_and_finalize(self):
-        self.assertEqual(["整理员"], [item["role_id"] for item in self.runtime.list_instances()])
-        author = await self.begin("整理员", "提交全文")
-        final = {"material": "定稿", "entry": {"domain": {"正文": "经核实的完整稿"}}}
+        self.assertEqual(["editor"], [item["role_id"] for item in self.runtime.list_instances()])
+        author = await self.begin("editor", "submit_full_text")
+        final = {"material": "final_draft", "entry": {"domain": {"正文": "经核实的完整稿"}}}
         await self.call(author, "state.append", final, expected="rejected")
         initial = await self.send_draft(author, "初稿有一条事实待澄清")
-        self.assertEqual("waiting_feedback", self.active("整理员")["status"])
+        self.assertEqual("waiting_feedback", self.active("editor")["status"])
 
-        evidence = await self.begin("资料复核员")
-        expression = await self.begin("表达复核员")
+        evidence = await self.begin("source_reviewer")
+        expression = await self.begin("presentation_reviewer")
         self.assertEqual(initial, evidence["task_ref"])
         self.assertEqual(initial, expression["task_ref"])
         question = await self.call(evidence, "task.discuss", {
             "text": "这条事实的出处是什么？", "notify": "requester", "wait": True,
         })
         await self.finish(evidence)
-        self.assertEqual("waiting_discussion", self.active("资料复核员")["status"])
+        self.assertEqual("waiting_discussion", self.active("source_reviewer")["status"])
         await self.call(expression, "task.reply", {"result": "accepted"})
         await self.finish(expression)
 
-        response = await self.begin("整理员", "等待复核")
+        response = await self.begin("editor", "await_review")
         self.assertIn("discussion_wake", response)
         await self.call(response, "task.discuss", {"text": "资料表第 2 项", "reply_to": question["sequence"]})
         await self.finish(response)
-        self.assertEqual("waiting_feedback", self.active("整理员")["status"])
-        resumed = await self.begin("资料复核员")
+        self.assertEqual("waiting_feedback", self.active("editor")["status"])
+        resumed = await self.begin("source_reviewer")
         self.assertEqual(evidence["instance_id"], resumed["instance_id"])
         self.assertEqual(initial, resumed["task_ref"])
         await self.call(resumed, "task.reply", {"result": "revise", "reason": "请为原文加上出处。"})
         await self.finish(resumed)
 
-        revision = await self.begin("整理员", "等待复核")
+        revision = await self.begin("editor", "await_review")
         self.assertEqual("repeat_on", revision["feedback"]["branch"])
         updated = await self.send_draft(revision, "新稿已注明资料表第 2 项")
         self.assertNotEqual(initial, updated)
-        evidence = await self.begin("资料复核员")
+        evidence = await self.begin("source_reviewer")
         self.assertEqual(updated, evidence["task_ref"])
         await self.call(evidence, "task.reply", {"result": "accepted"})
         await self.finish(evidence)
-        self.assertEqual("waiting_feedback", self.active("整理员")["status"])
+        self.assertEqual("waiting_feedback", self.active("editor")["status"])
         self.assertFalse(self.node.state.project_complete())
 
-        expression = await self.begin("表达复核员")
+        expression = await self.begin("presentation_reviewer")
         self.assertEqual(updated, expression["task_ref"])
         await self.call(expression, "task.reply", {"result": "accepted"})
         await self.finish(expression)
-        accepted = await self.begin("整理员", "等待复核")
+        accepted = await self.begin("editor", "await_review")
         self.assertEqual("finish_on", accepted["feedback"]["branch"])
         self.assertEqual(updated, accepted["feedback"]["record"])
         await self.finish(accepted)
-        publish = await self.begin("整理员", "保存定稿")
+        publish = await self.begin("editor", "save_final_draft")
         self.assertFalse(self.node.state.project_complete())
         self.assertIn("经过复核后保存的最终全文", publish["system_prompt"])
         await self.call(publish, "state.append", final)
@@ -123,4 +123,4 @@ class ReviewAndFinalize(unittest.IsolatedAsyncioTestCase):
                                      headers=headers) as client:
             summary = (await client.get("/api/workbench/summary")).json()
         self.assertEqual({"mode": "system", "status": "completed",
-                          "completion_material": {"material": "定稿", "name": "定稿"}}, summary["goal_phase"])
+                          "completion_material": {"material": "final_draft", "name": "final_draft"}}, summary["goal_phase"])

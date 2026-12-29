@@ -298,7 +298,7 @@ class ScaffoldTests(unittest.TestCase):
             "disabled", joined.deployment["network"]["iroh"]["relay_profile"]
         )
         self.assertEqual(
-            str(Path("研究状态") / local_directory(joined.root).name), joined.deployment["state_storage"]["directory"]
+            str(Path("research-state") / local_directory(joined.root).name), joined.deployment["state_storage"]["directory"]
         )
         for filename in ("join.json", "endpoint.key"):
             self.assertEqual(

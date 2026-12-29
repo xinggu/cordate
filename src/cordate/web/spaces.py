@@ -19,7 +19,7 @@ from ..config import agent_profiles
 from ..config.sources import config_paths, content_digest
 from ..errors import ResearchError
 from ..scaffold import initialize_project
-from ..spaces import PROFILES, STATE, check_key, load_spaces, profile_path, save_catalog, write_profile
+from ..spaces import PROFILES, STATE, check_key, load_spaces, profile_path, save_catalog, slug_key, write_profile
 from ..util import await_owned, utc_now
 
 
@@ -84,7 +84,7 @@ class ProjectSpaces:
                     existing = await asyncio.to_thread(adopted_alias,template,paths)
                     if existing is not None:
                         return paths[existing]
-            key = re.sub(r"[^A-Za-z0-9_-]+","-",template).strip("-")[:80] or "profile"
+            key = slug_key(template, "profile")
             if key in doc["profiles"]:
                 raise ResearchError("workspace_conflict","该智能体配置标识已存在")
             target = profile_path(self.root,key)

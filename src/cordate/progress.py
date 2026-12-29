@@ -17,7 +17,7 @@ import tempfile
 
 from .config.sources import atomic_write
 from .errors import ResearchError
-from .spaces import INPUTS, STATE, check_key, historical_field_orders, ordered_fields
+from .spaces import INPUTS, PROGRESS, STATE, check_key, historical_field_orders, ordered_fields
 from .state.content import _ChecksumMismatch, verify_file_digest
 from .state.permissions import project_fields
 from .util import canonical_json, digest, file_stamp, utc_now
@@ -35,7 +35,7 @@ CHUNK = 12000
 
 
 def directory(root):
-    return Path(root)/INPUTS/"研究进展"
+    return Path(root)/INPUTS/PROGRESS
 
 
 def schema_for(material, state):
@@ -130,7 +130,7 @@ def capture(root, space, name, config, store, source, captured, *, readable=None
         if check is not None:
             check()
         folder.mkdir(parents=True,exist_ok=True,mode=0o700)
-        dest = resources.enter_context(closing(sqlite3.connect(folder/"进展.sqlite3",timeout=60)))
+        dest = resources.enter_context(closing(sqlite3.connect(folder/"progress.sqlite3",timeout=60)))
         dest.executescript(SCHEMA)
         dest.execute("BEGIN IMMEDIATE")
         materials=[]
@@ -166,7 +166,7 @@ def capture(root, space, name, config, store, source, captured, *, readable=None
                     types[record.get("record_type") or "item"]+=1
                     recent=sorted([*recent,(record.get("created_at",""),rid)],reverse=True)[:3]
                 if record.get("content_ref"):
-                    archive_attachment(folder / "附件", store.content_dir, record["content_ref"], check=check)
+                    archive_attachment(folder / "attachments", store.content_dir, record["content_ref"], check=check)
             if check is not None:
                 check()
             collection=checksum.hexdigest()
@@ -189,8 +189,8 @@ def capture(root, space, name, config, store, source, captured, *, readable=None
     output=folder/version
     output.mkdir(exist_ok=True)
     guide=with_examples(folder,manifest)
-    atomic_write(output/"清单.md",markdown(guide).encode())
-    atomic_write(output/"清单.json",(json.dumps(guide,ensure_ascii=False,indent=2)+"\n").encode())
+    atomic_write(output/"manifest.md",markdown(guide).encode())
+    atomic_write(output/"manifest.json",(json.dumps(guide,ensure_ascii=False,indent=2)+"\n").encode())
     return manifest
 
 
@@ -212,7 +212,7 @@ def label_for(item,record):
 
 def with_examples(folder,manifest):
     materials=[]
-    with closing(sqlite3.connect((folder/"进展.sqlite3").as_uri()+"?mode=ro",uri=True)) as conn:
+    with closing(sqlite3.connect((folder/"progress.sqlite3").as_uri()+"?mode=ro",uri=True)) as conn:
         for item in manifest["materials"]:
             order=field_order(folder.parent.parent,manifest,item)
             item={**item,"domain_fields":ordered_fields(item["domain_fields"],order)}
@@ -296,7 +296,7 @@ def visible_manifest(manifest, cap):
 def manifest_for(root,version):
     if not isinstance(version,str) or not re.fullmatch("[0-9a-f]{64}",version):
         raise ResearchError("invalid_progress","无效的进展版本")
-    db=directory(root)/"进展.sqlite3"
+    db=directory(root)/"progress.sqlite3"
     if db.is_file():
         with closing(sqlite3.connect(db.as_uri()+"?mode=ro",uri=True)) as conn:
             row=conn.execute("SELECT manifest FROM versions WHERE id=?",(version,)).fetchone()
@@ -331,7 +331,7 @@ def read(root, version, args, *, for_web=False):
     if not item:raise ResearchError("not_found_or_not_visible","请从已交接的材料清单选择材料")
     if action=="schema":
         return _chunk(markdown(with_examples(directory(root),{**manifest,"materials":[item]})),offset)
-    db=directory(root)/"进展.sqlite3"
+    db=directory(root)/"progress.sqlite3"
     with closing(sqlite3.connect(db.as_uri()+"?mode=ro",uri=True)) as conn:
         base=" FROM members JOIN objects USING(sha) WHERE collection=?"
         if action=="query":
@@ -366,7 +366,7 @@ def read(root, version, args, *, for_web=False):
         return _chunk(json.dumps(record,ensure_ascii=False,separators=(",",":")),offset)
     ref=json.loads(row[0]).get("content_ref")
     if not ref:raise ResearchError("content_missing","记录没有附件")
-    path = directory(root)/"附件"/ref["sha256"]
+    path = directory(root)/"attachments"/ref["sha256"]
     try:
         with path.open("rb") as f:
             stamp = file_stamp(os.fstat(f.fileno()))
@@ -416,7 +416,7 @@ def prompt_for(manifest, can_read):
 
 
 def versions(root,before=""):
-    db=directory(root)/"进展.sqlite3"
+    db=directory(root)/"progress.sqlite3"
     if not db.is_file():return {"items":[],"before":None}
     with closing(sqlite3.connect(db.as_uri()+"?mode=ro",uri=True)) as conn:
         # rowid is a stable cursor in this append-only catalog.

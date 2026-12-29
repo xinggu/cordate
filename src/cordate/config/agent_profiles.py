@@ -580,6 +580,23 @@ def _writable(name):
         all(piece not in ("", ".", "..") for piece in name.split("/")) and "\\" not in name)
 
 
+def _without_blank_names(path, value):
+    """Omit optional display names left blank so they default to identifiers."""
+    if not isinstance(value, dict):
+        return value
+    cleaned = dict(value)
+    if isinstance(cleaned.get("name"), str) and not cleaned["name"].strip():
+        cleaned.pop("name")
+    if path.startswith("flows/") and isinstance(cleaned.get("steps"), list):
+        steps = []
+        for step in cleaned["steps"]:
+            if isinstance(step, dict) and isinstance(step.get("name"), str) and not step["name"].strip():
+                step = {key: item for key, item in step.items() if key != "name"}
+            steps.append(step)
+        cleaned["steps"] = steps
+    return cleaned
+
+
 def _asset_reader(config):
     for tool_id, spec in config.tools.items():
         if spec.get("implementation") == "cordate_tools:read_asset":
@@ -771,7 +788,7 @@ def draft_files(data, scope, *, publishing=False):
         elif path.startswith("prompts/") and isinstance(value, str):
             files[path] = value.encode()
         elif not path.startswith("prompts/") and isinstance(value, dict):
-            files[path] = yaml_bytes(value)
+            files[path] = yaml_bytes(_without_blank_names(path, value))
         else:
             raise ResearchError("invalid_profile", "文件内容格式有误", {"path":path})
     switches = data.get("permissions", {})

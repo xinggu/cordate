@@ -30,7 +30,7 @@
       "user_messages": ["用户消息", "User Messages"],
     },
     "paper-simplification": {
-      "论文稿件": ["论文稿件", "Manuscript Drafts"],
+      "manuscript": ["论文稿件", "Manuscript Drafts"],
     },
     "pharos": {
       "goal": ["项目目标阶段", "Project Goal Phase"],
@@ -67,8 +67,8 @@
       "working_notes": ["实例工作笔记模板", "Instance Notes Template"],
     },
     "review-and-finalize": {
-      "定稿": ["定稿", "Final Drafts"],
-      "待复核稿": ["待复核稿", "Drafts for Review"],
+      "final_draft": ["定稿", "Final Drafts"],
+      "draft_under_review": ["待复核稿", "Drafts for Review"],
     },
     "sciagents": {
       "campaign": ["科学流程完成信号", "Scientific Workflow Completion"],

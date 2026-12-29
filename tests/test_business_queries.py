@@ -19,9 +19,9 @@ class BusinessQueryTests(unittest.IsolatedAsyncioTestCase):
         root = Path(self.temp.name)
         reviewer = {
             "permissions": {
-                "read": {"送审": {}},
+                "read": {"submission": {}},
                 "write": {
-                    "送审": {
+                    "submission": {
                         "actions": ["update"],
                         "fields": ["domain.结论", "domain.意见"],
                     }
@@ -30,8 +30,8 @@ class BusinessQueryTests(unittest.IsolatedAsyncioTestCase):
         }
         author = {
             "permissions": {
-                "read": {"送审": {}},
-                "write": {"送审": {"actions": ["append"], "fields": ["domain.版本"]}},
+                "read": {"submission": {}},
+                "write": {"submission": {"actions": ["append"], "fields": ["domain.版本"]}},
             }
         }
         material = {
@@ -56,33 +56,33 @@ class BusinessQueryTests(unittest.IsolatedAsyncioTestCase):
             "deployment": {
                 "node_id": "test",
                 "instance_groups": {
-                    "编辑": {"character": "编辑", "count": 1},
-                    "审核": {"character": "审核", "max_concurrent": 1},
+                    "editor": {"character": "editor", "count": 1},
+                    "reviewer": {"character": "reviewer", "max_concurrent": 1},
                 },
             },
-            "triggers": {"审核任务": {"material": "送审", "roles": {"审核": 1}}},
+            "triggers": {"review_task": {"material": "submission", "roles": {"reviewer": 1}}},
         }
         files = {
             name: yaml_bytes(obj)
             for name, obj in {
                 "agents.yaml": manifest,
-                "states/送审.yaml": material,
-                "characters/编辑.yaml": author,
-                "characters/审核.yaml": reviewer,
+                "states/submission.yaml": material,
+                "characters/editor.yaml": author,
+                "characters/reviewer.yaml": reviewer,
             }.items()
         }
-        files.update({"prompts/审核.md": b"Review", "prompts/编辑.md": b"Edit"})
+        files.update({"prompts/reviewer.md": b"Review", "prompts/editor.md": b"Edit"})
         self.config = agent_profiles._validate(root, files)
         self.store = SQLiteStore(root / "test.sqlite")
         self.addCleanup(self.store.close)
         self.state = StateService(self.config, self.store)
-        self.author = Principal(self.config.project_id, "test", "编辑", "editor-1")
-        self.reviewer = Principal(self.config.project_id, "test", "审核", "reviewer-1")
+        self.author = Principal(self.config.project_id, "test", "editor", "editor-1")
+        self.reviewer = Principal(self.config.project_id, "test", "reviewer", "reviewer-1")
 
     async def submit(self, version):
         receipt = await self.state.call(
             "state.append",
-            {"material": "送审", "entry": {"版本": version}},
+            {"material": "submission", "entry": {"版本": version}},
             self.author,
         )
         self.assertEqual("committed", receipt["status"], receipt)
@@ -91,14 +91,14 @@ class BusinessQueryTests(unittest.IsolatedAsyncioTestCase):
     async def update(self, rid, values, **opts):
         return await self.state.call(
             "state.update",
-            {"material": "送审", "id": rid, "fields": values, **opts},
+            {"material": "submission", "id": rid, "fields": values, **opts},
             self.reviewer,
         )
 
     async def query(self, view="records", principal=None, **args):
         return await self.state.call(
             "state.query",
-            {"material": "送审", "view": view, **args},
+            {"material": "submission", "view": view, **args},
             principal or self.author,
         )
 
@@ -134,8 +134,8 @@ class BusinessQueryTests(unittest.IsolatedAsyncioTestCase):
         )
         current = await self.query(
             filter={
-                "author.role_id": "编辑",
-                "updated_by.role_id": "审核",
+                "author.role_id": "editor",
+                "updated_by.role_id": "reviewer",
                 "结论": "通过",
             },
             fields=["id", "版本", "意见"],
@@ -148,7 +148,7 @@ class BusinessQueryTests(unittest.IsolatedAsyncioTestCase):
             "history",
             filter={
                 "time": {"within_days": 7},
-                "actor.role_id": "审核",
+                "actor.role_id": "reviewer",
                 "结论": "退修",
             },
             fields=["id", "actor.id", "意见"],
@@ -176,7 +176,7 @@ class BusinessQueryTests(unittest.IsolatedAsyncioTestCase):
                 "limit": 1,
                 "fields": ["id"],
                 "filter": (
-                    {"role": "审核"} if view == "pending" else {"action": "append"}
+                    {"role": "reviewer"} if view == "pending" else {"action": "append"}
                 ),
             }
             page = await self.query(view, **args)
@@ -195,10 +195,10 @@ class BusinessQueryTests(unittest.IsolatedAsyncioTestCase):
         await self.update(rid, {"意见": "隐藏意见", "结论": "退修"})
         blind = replace(
             self.author,
-            permission_layers=({"read": {"送审": {"fields": ["id", "domain.版本"]}}},),
+            permission_layers=({"read": {"submission": {"fields": ["id", "domain.版本"]}}},),
         )
         with self.assertRaises(ResearchError):
-            await self.query("history", blind, filter={"actor.role_id": "审核"})
+            await self.query("history", blind, filter={"actor.role_id": "reviewer"})
         visible = await self.query("history", blind, filter={"action": "update"})
         self.assertEqual([], visible["items"])
 
@@ -208,7 +208,7 @@ class BusinessQueryTests(unittest.IsolatedAsyncioTestCase):
         admin = replace(self.author, kind="operator", admin=True)
         receipt = await self.state.call(
             "state.invalidate",
-            {"material": "送审", "id": rid, "reason": "已提交后继记录"},
+            {"material": "submission", "id": rid, "reason": "已提交后继记录"},
             admin,
         )
         self.assertEqual("committed", receipt["status"])
@@ -235,7 +235,7 @@ class BusinessQueryTests(unittest.IsolatedAsyncioTestCase):
         view = await restored.call(
             "state.query",
             {
-                "material": "送审",
+                "material": "submission",
                 "view": "history",
                 "filter": {"结论": "退修"},
                 "fields": ["id", "意见"],
@@ -246,9 +246,9 @@ class BusinessQueryTests(unittest.IsolatedAsyncioTestCase):
         tasks = await restored.call(
             "state.query",
             {
-                "material": "送审",
+                "material": "submission",
                 "view": "pending",
-                "filter": {"role": "审核"},
+                "filter": {"role": "reviewer"},
                 "fields": ["id"],
             },
             self.author,

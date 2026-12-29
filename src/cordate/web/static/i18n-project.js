@@ -240,7 +240,7 @@ CordateI18n.register({
   "参考组 · ": "Reference group · ",
   "角色默认值": "Role defaults",
   "实例组标识": "Instance group ID",
-  "字母或数字开头，可使用字母、数字、点、短横线和下划线。": "Start with a letter or number. Letters, numbers, periods, hyphens, and underscores are allowed.",
+  "须以英文字母或数字开头，只可使用英文字母、数字、点、短横线和下划线。": "Start with an English letter or digit. Only English letters, digits, periods, hyphens, and underscores are allowed.",
   "请输入有效的实例组标识。": "Enter a valid instance group ID.",
   "此实例组标识已存在。": "This instance group ID already exists.",
   "保存实例组": "Save instance group",

@@ -34,7 +34,17 @@
 .studio-condition{display:flex;gap:10px;align-items:end}.studio-condition>label{flex:1}.studio-condition>button{white-space:nowrap}
 
 .library-main:has(#studio-form:not([hidden])) {padding-block:28px 48px}
-.library-main #studio-page-title {margin:0 0 12px;font-size:clamp(24px,3vw,31px);letter-spacing:-.04em}
+.studio-title-row {display:flex;align-items:center;gap:10px;min-width:0;margin:0 0 12px}
+.library-main #studio-page-title {margin:0;min-width:0;font-size:clamp(24px,3vw,31px);letter-spacing:-.04em}
+.studio-title-button {all:unset;display:inline-block;max-width:100%;border-radius:8px;color:inherit;font:inherit;letter-spacing:inherit;line-height:inherit;overflow-wrap:anywhere}
+.studio-title-button:disabled {opacity:1;-webkit-text-fill-color:currentColor;cursor:default}
+.studio-title-button:not(:disabled) {cursor:text}
+.studio-title-button:not(:disabled):hover {background:var(--soft);box-shadow:0 0 0 4px var(--soft)}
+.studio-title-button:focus-visible {outline:2px solid var(--focus);outline-offset:4px}
+.studio-title-edit-icon {display:inline-block;margin-left:.42em;color:var(--muted);font-size:.58em;font-weight:500;vertical-align:.15em;letter-spacing:0}
+.studio-title-input {flex:1 1 24rem;width:min(100%,42rem);min-width:0;margin:-4px 0;padding:2px 8px;border:1px solid var(--accent);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:clamp(24px,3vw,31px);font-weight:680;line-height:1.28;letter-spacing:-.025em}
+.studio-title-input:focus-visible {outline:2px solid var(--focus);outline-offset:2px}
+.studio-title-row #studio-page-title[hidden],.studio-title-input[hidden],.studio-title-edit-icon[hidden] {display:none!important}
 .studio-toolbar,.studio-save-actions,.studio-outline header,.guide-links header,.studio-dialog header,.studio-dialog footer {
   display:flex;align-items:center;justify-content:space-between;gap:10px
 }
@@ -72,6 +82,15 @@
 .outline-material-kind {display:block;margin-top:2px;color:var(--muted);font-size:11px;font-weight:400}
 .studio-editor {min-width:0;padding:clamp(16px,2.3vw,28px)}
 #agent-studio .guide-heading label {margin:0 0 8px}
+.guide-heading-fields {display:grid;grid-template-columns:minmax(0,1fr);gap:12px 18px;align-items:start;min-width:0}
+.guide-heading-fields:has(.studio-identifier) {grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+#agent-studio .guide-heading-fields>label,#agent-studio .studio-identifier>label {margin:0 0 8px}
+#agent-studio .guide-heading-copy {min-width:0}
+#agent-studio .guide-heading-copy h2 {margin:0}
+#agent-studio .guide-heading-copy .studio-hint {margin:6px 0 0}
+#agent-studio .studio-identifier {min-width:0}
+#agent-studio .studio-identifier .studio-hint {margin:6px 0 0;line-height:1.45}
+#agent-studio .flow-heading-fields {margin:0 0 16px}
 #agent-studio .guide-name {font-size:19px;line-height:1.4;font-weight:600}
 #agent-studio .studio-editor textarea {min-height:64px}
 .guide-access {display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0 16px}
@@ -154,6 +173,7 @@
   .studio-outline .studio-goal-entry,.studio-outline #studio-project-goal {border:0;padding:0;margin:0}
   .studio-outline #studio-project-goal {color:var(--focus);font-weight:550;font-size:13px;padding:5px 2px}
   .studio-role-overview {grid-template-columns:max-content minmax(0,1fr)}
+  #agent-studio .guide-heading-fields:has(.studio-identifier) {grid-template-columns:minmax(0,1fr)}
   .guide-access {gap:7px}.guide-links {padding:9px}
   .studio-workspace-views {width:100%;order:1}
   .studio-workspace-views button {padding-inline:7px}
@@ -217,7 +237,7 @@
  .guide-access {grid-template-columns:minmax(0,1fr)}
 }
 
-#studio-flow-page .flow-toolbar {display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;margin:0 0 16px}
+#studio-flow-page .flow-toolbar {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;margin:0 0 16px}
 #studio-flow-page .flow-toolbar label {max-width:none}
 #studio-flow-page .flow-layout {display:grid;grid-template-columns:minmax(155px,.32fr) minmax(0,1fr);gap:16px;align-items:start}
 #studio-flow-page .flow-outline {display:grid;align-content:start;margin:0;padding:0;gap:7px;position:sticky;top:14px;max-height:75vh;overflow:auto}
@@ -237,7 +257,6 @@
 }
 @media(max-width:540px){
  #studio-flow-page .flow-toolbar {grid-template-columns:minmax(0,1fr) auto}
- #studio-flow-page .flow-toolbar label:last-child {grid-column:1/-1}
 }
 
 .goal-roles{border:1px solid var(--line,#d5dfd7);border-radius:7px;margin:.7rem 0;padding:.6rem .8rem;display:flex;flex-wrap:wrap;gap:.6rem 1rem}

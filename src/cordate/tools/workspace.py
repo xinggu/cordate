@@ -10,6 +10,7 @@ from pathlib import PureWindowsPath
 
 from ..config.loader import WORKSPACE_TOOLS as TOOLS
 from ..errors import ResearchError
+from ..spaces import INSTANCE_FILES
 from .builtins import obj, text
 
 PAGE = 200
@@ -78,7 +79,7 @@ def _directory(root, parts, create=False):
 
 
 def ensure_directory(root, instance):
-    with _directory(root, ["实例资料", instance], create=True):
+    with _directory(root, [INSTANCE_FILES, instance], create=True):
         pass
 
 
@@ -137,7 +138,7 @@ def access(root, instance, scope, tool, args):
     if not listing and not parts:
         raise ResearchError("invalid_path", "请填写相对文件名")
     try:
-        with _directory(root, ["实例资料", instance, scope], create=True) as base:
+        with _directory(root, [INSTANCE_FILES, instance, scope], create=True) as base:
             with _directory(base, parts if listing else parts[:-1], create=tool == "workspace.write") as folder:
                 if listing:
                     return _list(folder, args.get("after", ""))

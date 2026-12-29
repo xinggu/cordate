@@ -14,9 +14,9 @@ class ReadablePrompts(unittest.TestCase):
     def render(self, role, *, limited=False):
         instructions = "🍃 自定义职责\n\n## 材料目录\n用户自写的 state.get 标记和 <em>标签</em>。\n"
         readings = {
-            "样本": {"fields": ["id", "record_state"]} if limited else {},
-            "图谱甲": {},
-            "意见板": {},
+            "samples": {"fields": ["id", "record_state"]} if limited else {},
+            "graph_data": {},
+            "opinions": {},
         }
         files = {
             path: yaml_bytes(value)
@@ -25,32 +25,32 @@ class ReadablePrompts(unittest.TestCase):
                     "deployment": {
                         "node_id": "local",
                         "instance_groups": {
-                            "值班": {"character": role, "max_concurrent": 1}
+                            "duty": {"character": role, "max_concurrent": 1}
                         },
                     },
-                    "triggers": {"登记": {"material": "图谱甲", "roles": {role: 1}}},
+                    "triggers": {"register": {"material": "graph_data", "roles": {role: 1}}},
                 },
-                "states/样本.yaml": {
+                "states/samples.yaml": {
                     "kind": "list",
                     "domain_fields": {
                         "浓度": {"type": "integer", "description": "测量值"}
                     },
                 },
-                "states/图谱甲.yaml": {
+                "states/graph_data.yaml": {
                     "kind": "graph",
                     "domain_fields": {
                         "依据": {
                             "type": "record_ref",
                             "description": "实验来源",
                             "reference_where": {
-                                "material": "样本",
+                                "material": "samples",
                                 "record_state": "active",
                                 "domain.浓度": 37,
                             },
                         }
                     },
                 },
-                "states/意见板.yaml": {
+                "states/opinions.yaml": {
                     "kind": "message_board",
                     "domain_fields": {
                         "内容": {"type": "string", "description": "讨论正文"}
@@ -59,7 +59,7 @@ class ReadablePrompts(unittest.TestCase):
                 f"characters/{role}.yaml": {
                     "permissions": {
                         "read": readings,
-                        "write": {"意见板": {"actions": ["reply_assigned"]}},
+                        "write": {"opinions": {"actions": ["reply_assigned"]}},
                     },
                     "tools": [
                         "state.get",
@@ -84,18 +84,18 @@ class ReadablePrompts(unittest.TestCase):
         return row
 
     def test_different_roles_use_same_prose_and_keep_authored_text_exact(self):
-        first = self.render("样品协调员")
-        second = self.render("归档管理员")
+        first = self.render("sample_coordinator")
+        second = self.render("archive_manager")
         self.assertEqual(
-            first["system_prompt"].replace("样品协调员", "归档管理员"),
+            first["system_prompt"].replace("sample_coordinator", "archive_manager"),
             second["system_prompt"],
         )
-        self.assertIn("「样本」中有效的记录，「浓度」为37", first["system_prompt"])
-        self.assertIn("图谱甲（项目共享的图谱）", first["system_prompt"])
-        self.assertIn("意见板（项目共享的留言板）", first["system_prompt"])
+        self.assertIn("「samples」中有效的记录，「浓度」为37", first["system_prompt"])
+        self.assertIn("graph_data（项目共享的图谱）", first["system_prompt"])
+        self.assertIn("opinions（项目共享的留言板）", first["system_prompt"])
         self.assertIn("可回复指定主题", first["system_prompt"])
-        self.assertIn("规则「登记」已触发", first["prompt"])
-        limited = self.render("访客", limited=True)
+        self.assertIn("规则「register」已触发", first["prompt"])
+        limited = self.render("visitor", limited=True)
         self.assertNotIn("37", limited["system_prompt"])
         self.assertIn("目标记录须符合配置的引用条件", limited["system_prompt"])
 

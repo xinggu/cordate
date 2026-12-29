@@ -20,7 +20,7 @@ node_modules/
 .research-agent/
 workspace/
 artifacts/
-研究状态/
+research-state/
 state/
 !/src/cordate/state/
 .env

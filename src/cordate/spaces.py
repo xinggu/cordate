@@ -12,10 +12,17 @@ from pathlib import Path
 from .errors import ResearchError
 from .config.sources import atomic_write
 
-PROFILES = "智能体方案"
-STATE = "研究状态"
-INPUTS = "课题材料"
+PROFILES = "agent-profiles"
+STATE = "research-state"
+INPUTS = "inputs"
+ORIGINALS = "originals"
+PROGRESS = "progress"
+INSTANCE_FILES = "instance-files"
+SHARED_FOLDER = "shared-folder"
+PRIVATE_PROFILES = "spaces"
+CONFIG_BACKUP = "config-backup"
 CATALOG = ".cordate/spaces.json"
+KEY = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,99}")
 
 
 def load_spaces(root):
@@ -46,9 +53,25 @@ def load_spaces(root):
 
 
 def check_key(key):
-    if not isinstance(key, str) or not re.fullmatch(r"[\w-]{1,100}", key) or key in (".",".."):
-        raise ResearchError("invalid_workspace", "无效的智能体配置标识")
+    if not isinstance(key, str) or not KEY.fullmatch(key):
+        raise ResearchError(
+            "invalid_workspace",
+            "智能体配置标识只能包含英文字母、数字、下划线、点和短横线，并以英文字母或数字开头",
+        )
     return key
+
+
+def slug_key(value, fallback="primary"):
+    text = value if isinstance(value, str) else ""
+    slug = re.sub(r"[^A-Za-z0-9_.-]+", "-", text).strip("-._")[:100].lower()
+    return check_key(slug or fallback)
+
+
+def default_key(label=None, template=None):
+    """Choose a portable profile directory name from the template or display name."""
+    if isinstance(template, str) and KEY.fullmatch(template):
+        return check_key(template)
+    return slug_key(label, "primary")
 
 
 def location(root):
@@ -89,7 +112,7 @@ def ordered_fields(fields, order):
 def private_directory(root):
     project,key = location(root)
     if key and Path(root)!=project:
-        return project/".cordate"/"方案"/key
+        return project/".cordate"/PRIVATE_PROFILES/key
     return Path(root)/".cordate"
 
 
@@ -105,7 +128,7 @@ def write_profile(folder, files):
 def finish_new_project(staged, config, *, idle=False):
     """Commit a new, unpublished scaffold. Its config/ is disposable build input."""
     label = config.raw.get("name") or config.source_reference.get("template") or "智能体配置"
-    key = check_key(re.sub(r"[^\w-]+","-",label).strip("-")[:100] or "primary")
+    key = default_key(label, config.source_reference.get("template"))
     write_profile(profile_path(staged,key), config._files)
     entry = {"name":label}
     if template := config.source_reference.get("template"):
@@ -134,7 +157,7 @@ def organize(root, *, key=None, name=None):
         else:
             config = load_project(root)
             label = name or config.raw.get("name") or (config.source_reference or {}).get("template") or "原有智能体配置"
-            key = check_key(key or re.sub(r"[^\w-]+","-",label).strip("-")[:100] or "primary")
+            key = check_key(key) if key is not None else default_key(label, config.source_reference.get("template"))
             src = (root/config.deployment["state_storage"]["directory"]).resolve()
             dst = root/STATE/key
             folder = profile_path(root,key)
@@ -179,19 +202,19 @@ def organize(root, *, key=None, name=None):
                 raise ResearchError("migration_conflict","迁移源和目标同时存在")
             os.replace(src,dst)
         dst.mkdir(exist_ok=True)
-        (root/INPUTS/"原始资料").mkdir(parents=True,exist_ok=True)
+        (root/INPUTS/ORIGINALS).mkdir(parents=True,exist_ok=True)
         doc = current or {"format":1,"primary":key,"profiles":{key:{"name":plan["name"]}},
                           "execution":{"space":key,"mode":"continuous"}}
         if plan.get("template"):
             doc["profiles"][key]["template"]=plan["template"]
         save_catalog(root,doc)
         if (root/"config").is_dir():
-            backup = private/"迁移前配置"
+            backup = private/CONFIG_BACKUP
             if backup.exists():
                 raise ResearchError("migration_conflict","旧配置备份已存在")
             os.replace(root/"config",backup)
         elif (root/"agents.yaml").is_file():
-            backup=private/"迁移前配置"
+            backup=private/CONFIG_BACKUP
             backup.mkdir(exist_ok=True)
             for child in (*CONFIG_DIRS,"agents.yaml"):
                 if (root/child).exists():

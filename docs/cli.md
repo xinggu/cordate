@@ -22,7 +22,7 @@ cordate init ./aletheia-project --template aletheia --model YOUR_ACTUAL_MODEL_ID
 
 创建或加入节点时可使用 `--display-name`、`--owner-name` 和 `--owner-email` 填写本节点资料。Danus 默认通过 Codex 用 `gpt-6.2-astra` 审核，允许的型号见 [Danus 说明](../examples/danus/README.md)。
 
-Pharos 默认使用 Codex App Server，其他参考案例通常默认使用 Pi。这些案例不设置硬限额，不重复填写空限额。用课题根目录的 `project.yaml` 配置科研题面，用 `智能体方案/<方案标识>/agents.yaml` 配置本机实例及执行端。智能体配置的其他文件保存在同一目录。原提示词、状态权限、项目工具、宿主能力要求与具体差异见 [参考配置指南](reference-profiles.md)。`init --model` 不会验证账户实际权限。
+Pharos 默认使用 Codex App Server，其他参考案例通常默认使用 Pi。这些案例不设置硬限额，不重复填写空限额。用课题根目录的 `project.yaml` 配置科研题面，用 `agent-profiles/<方案标识>/agents.yaml` 配置本机实例及执行端。智能体配置的其他文件保存在同一目录。原提示词、状态权限、项目工具、宿主能力要求与具体差异见 [参考配置指南](reference-profiles.md)。`init --model` 不会验证账户实际权限。
 
 这些模板也接受 `--execution-source host`、`--lan`、`--participation network`。能够创建配置不等于所选执行端满足能力要求；这些案例当前均使用普通轮次和原生状态工具，不额外要求原消息序列、独立消息层级或提交工具结束本轮。位置限制以各角色的 `placement` 为准：协调角色通常仅在主节点，Virtual Lab、STORM 的任务角色以及 Danus/Pharos 的研究角色可按各自配置分布执行，Xean 与 SciAgents 的默认配置保留主节点限制。
 
@@ -214,7 +214,7 @@ cordate mcp-proxy --url http://127.0.0.1:8765/mcp --token-file ./execution.token
 
 没有执行端、凭证、模型或网络条件时，命令会给出明确错误。安装检查和单机自动化测试不构成外部服务或跨 NAT 实网验收。
 
-已有课题可以在停止本节点后运行 `cordate migrate-spaces 课题目录 --name 方案名`。迁移使用节点独占锁，并将同一份数据库和内容目录移动到课题内的研究状态目录。
+已有课题可以在停止本节点后运行 `cordate migrate-spaces 课题目录 --name 方案名`。迁移使用节点独占锁，并将同一份数据库和内容目录移动到课题内的 `research-state/` 目录。
 
 在首页「项目」标签点击「创建项目」。默认创建本地项目，填写研究题目、核对推荐的智能体方案后即可确认创建。要与其他节点协作，选择「联网项目」。确认创建时，工作台会检查节点名称、联系人和一种联系方式，只要求补齐缺项。识别到数学题面时推荐 Pharos，也可直接选择其他内置或自定义方案。工作台以题目首行作为初始项目名称，创建后打开本机项目。「加入项目」只需粘贴发布节点签发的邀请码。工作台核验签名，创建本机节点身份，等待成员确认和共享状态同步，然后进入同一课题。在同一台机器上重复使用同一邀请码会打开已有节点。关闭节点后，可在首页按原身份重新打开。创建或加入后，点击课题右上角「启动运行」才开始承接任务；含未绑定模型的配置可在开始前补齐。本机浏览器管理身份沿用工作台已有的验证方式。
 

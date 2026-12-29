@@ -648,7 +648,7 @@ const projectSettings = (() => {
     const edit=draft,path=['deployment','instance_groups'],groups=snapshot.root.deployment.instance_groups;
     edit.doc.setIn([...path,id],edit.doc.createNode(g));
     const name=el('input');name.value=id;name.required=true;name.maxLength=128;
-    field(cordateText("实例组标识"),name,cordateText("字母或数字开头，可使用字母、数字、点、短横线和下划线。"));
+    field(cordateText("实例组标识"),name,cordateText("须以英文字母或数字开头，只可使用英文字母、数字、点、短横线和下划线。"));
     name.oninput=()=>{
       const key=name.value.trim();
       name.setCustomValidity(!validSchemeName(key)?cordateText("请输入有效的实例组标识。"):

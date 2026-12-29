@@ -55,22 +55,47 @@ class AgentProfileTests(unittest.IsolatedAsyncioTestCase):
         return {"request_id":uuid.uuid4().hex, "name":"Evidence method","base":base,"base_version":view["version"],
                 "documents":{}}
 
-    def test_chinese_names_are_native_references_and_saved_editor_version_can_be_reused(self):
+    def test_english_identifiers_are_native_references_and_saved_editor_version_can_be_reused(self):
         data = self.draft()
-        data.update(return_source=True,renames={"states":{"notes":"观测记录"},"characters":{"researcher":"实验员"}})
+        data.update(return_source=True,renames={"states":{"notes":"observations"},"characters":{"researcher":"experimenter"}})
         data["documents"]["prompts/researcher.md"] = "读取notes。state.get(material=notes)。保留 notes.tex。"
         first = agent_profiles.save_editor(data,None,None)
         view = first["source"]
-        self.assertIn("states/观测记录.yaml",view["documents"])
-        self.assertIn("观测记录",view["permissions"]["实验员"])
-        self.assertEqual("读取观测记录。state.get(material=观测记录)。保留 notes.tex。",view["documents"]["prompts/实验员.md"])
+        self.assertIn("states/observations.yaml",view["documents"])
+        self.assertIn("observations",view["permissions"]["experimenter"])
+        self.assertEqual("读取observations。state.get(material=observations)。保留 notes.tex。",view["documents"]["prompts/experimenter.md"])
         second = agent_profiles.save_editor({"request_id":uuid.uuid4().hex,"base":first["id"],"base_version":view["version"],
-              "name":first["name"],"renames":{"states":{"观测记录":"测量记录"}},"return_source":True},
+              "name":first["name"],"renames":{"states":{"observations":"measurements"}},"return_source":True},
               None,None,base=first["id"])
         self.assertEqual(first["id"],second["id"])
-        self.assertNotIn("states/观测记录.yaml",second["source"]["documents"])
-        self.assertIn("states/测量记录.yaml",second["source"]["documents"])
-        self.assertIn("读取测量记录",second["source"]["documents"]["prompts/实验员.md"])
+        self.assertNotIn("states/observations.yaml",second["source"]["documents"])
+        self.assertIn("states/measurements.yaml",second["source"]["documents"])
+        self.assertIn("读取measurements",second["source"]["documents"]["prompts/experimenter.md"])
+
+    def test_identifiers_require_english_letters_and_digits(self):
+        for invalid in ("实验员", "研究者_1", "café", "角色.one", "not an id"):
+            data = self.draft()
+            data["renames"] = {"characters": {"researcher": invalid}}
+            with self.assertRaises(ResearchError) as caught:
+                agent_profiles.save(data)
+            self.assertEqual("characters.researcher.identifier", caught.exception.details["path"])
+
+    def test_blank_optional_names_are_omitted_and_default_to_identifiers(self):
+        source = agent_profiles.source_view("blank")["documents"]
+        data = self.draft()
+        data.update(preserve_labels=True, return_source=True, documents={
+            "characters/researcher.yaml": {**source["characters/researcher.yaml"], "name": "   "},
+            "states/notes.yaml": {**source["states/notes.yaml"], "name": ""},
+            "flows/flow.yaml": {"name": " ", "steps": [
+                {"id": "step_1", "name": "  ", "prompt": "prompts/researcher.md"},
+            ]},
+        })
+        saved = agent_profiles.save_editor(data, None, None)
+        docs = saved["source"]["documents"]
+        self.assertNotIn("name", docs["characters/researcher.yaml"])
+        self.assertNotIn("name", docs["states/notes.yaml"])
+        self.assertNotIn("name", docs["flows/flow.yaml"])
+        self.assertNotIn("name", docs["flows/flow.yaml"]["steps"][0])
 
     def test_editor_labels_are_independent_of_identifiers_and_references(self):
         data = self.draft()
@@ -161,9 +186,9 @@ class AgentProfileTests(unittest.IsolatedAsyncioTestCase):
         draft = self.draft()
         manifest = agent_profiles.source_view("blank")["documents"]["agents.yaml"]
         manifest["deployment"]["instance_groups"] = {"review": {"character":"researcher","max_concurrent":1}}
-        manifest["triggers"] = {"送审":{"material":"notes","roles":{"researcher":1}}}
+        manifest["triggers"] = {"submit_review":{"material":"notes","roles":{"researcher":1}}}
         draft["documents"] = {"agents.yaml":manifest,"prompts/researcher.md":"核对材料，最后提交意见。",
-                              "flows/独立流程.yaml":{"steps":[{"id":"计算","prompt":"prompts/calculate.md"}]},
+                              "flows/independent_flow.yaml":{"steps":[{"id":"calculate","prompt":"prompts/calculate.md"}]},
                               "prompts/calculate.md":"逐项计算。"}
         saved = agent_profiles.save(draft)
         key = saved["id"]
@@ -174,9 +199,9 @@ class AgentProfileTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("### notes",row["system_prompt"])
         self.assertIn("核对材料，最后提交意见。",row["system_prompt"])
         self.assertIn("〈任务编号〉",row["prompt"])
-        self.assertIn("规则「送审」已触发",row["prompt"])
+        self.assertIn("规则「submit_review」已触发",row["prompt"])
         self.assertIn("state.query",{t["name"] for t in row["tools"]})
-        lone = agent_profiles.prompt_previews(key,version,flow="独立流程",step="计算")["item"]
+        lone = agent_profiles.prompt_previews(key,version,flow="independent_flow",step="calculate")["item"]
         self.assertTrue(lone["unbound"])
         self.assertIn("运行时填入已确认的课题状态", lone["system_prompt"])
         self.assertIn("逐项计算。",lone["system_prompt"])
@@ -476,7 +501,7 @@ class AgentProfileTests(unittest.IsolatedAsyncioTestCase):
             from cordate.spaces import location, profile_path
             project,space=location(node.root)
             self.assertTrue((profile_path(project,space)/"agents.yaml").is_file())
-            self.assertTrue(node.store.path.is_relative_to(project/"研究状态"/space))
+            self.assertTrue(node.store.path.is_relative_to(project/"research-state"/space))
             projects.append(node)
         receipt = await projects[0].state.call("append",{"material":"notes","entry":{"domain":{"body":"first only"}}},projects[0].operator())
         self.assertEqual("committed",receipt["status"])
