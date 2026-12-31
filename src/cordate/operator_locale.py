@@ -96,6 +96,10 @@ _BUILTIN_NAMES = {
         "数学论文简化 · 逐节改写与独立审核",
         "Mathematics Paper Simplification · Section-by-Section Revision and Independent Review",
     ),
+    "paper-handoffs": (
+        "数学论文简化 · 工单与交接卡",
+        "Mathematics Paper Simplification · Work Orders and Handoff Cards",
+    ),
     "software_team": ("大型程序开发", "Large-Scale Software Development"),
     "film_crew": ("短片制作", "Short Film Production"),
     "public_opinion": ("舆情分析", "Public Opinion Analysis"),

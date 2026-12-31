@@ -39,6 +39,7 @@ MCP 只承载模型工具。可信 controller 才负责实际启动 session、�
     "native_goal": false,
     "resume_session": true,
     "context_isolation": true,
+    "host_environment": false,
     "tools": true,
     "usage_tokens": true,
     "usage_time": true,
@@ -58,6 +59,8 @@ MCP 只承载模型工具。可信 controller 才负责实际启动 session、�
 
 新执行需要 `separate_system_prompt: true`。宿主将 `system_prompt` 作为本轮完整的 developer/system 指令，并把 `prompt` 或有序的 `input_messages` 作为任务输入，工具单独提供。续接也需应用当前指令。按需声明的其它能力包括：`end_on_tool` 在带有 `ends_round: true` 的工具首次成功提交后结束本轮，失败提交仍由同一 worker 处理。两项只接受布尔值，未实现时保持 false。确需原多消息协议的其它配置按实际需求另行检查，不能仅为了通过检查而声明能力。
 
+`host_environment: true` 表示该受信宿主能在 `execution.environment: host` 下提供运行端原生 shell、文件和网络工具；它仍需节点本机开启 `deployment.allow_host_environment`，且不能替代 `context_isolation`、工具授权或其他正常能力。桌面绑定升级后可用原绑定命令加 `--refresh-capabilities` 更新此标记。
+
 
 每次 `prepare` 必须先完成共同执行准入，拿到 `launch_allowed` 才启动真实后端；资格不符时没有科研调用。受信宿主登记是执行前的路由约定，不是模型供应商证明，详细规则见 [执行前准入](execution-admission.md)。
 
@@ -67,7 +70,7 @@ MCP 只承载模型工具。可信 controller 才负责实际启动 session、�
 
 `await host.instances()` 可查看包括历史实例在内的完整列表。宿主调度循环可用 `await host.instances(include_history=False)` 获取调度所需的实例，包括常驻槽位、仍有当前执行或待释放任务的实例。对应接口为 `GET /api/host/instances?include_history=false`。
 
-桌面控制器用 `dispatch_candidates=true` 请求空闲实例和可继续准备的本宿主轮次。节点只返回实例编号、角色、状态、常驻槽位、触发绑定和当前执行编号。项目暂停、节点未就绪或本方案未承接执行时返回空列表。按指定输入执行时，候选须同时匹配任务引用和角色。候选仍须通过预检、`prepare` 和启动许可。配对较早版本的节点时，控制器可以接收完整列表，并在模型预检前查询原轮次状态。
+桌面控制器用 `dispatch_candidates=true` 请求空闲实例和可继续准备的本宿主轮次。节点只返回实例编号、角色、状态、常驻槽位、触发绑定、`claim_candidate` 标记和当前执行编号。候选查询也会识别未绑定任务的 `claim_candidate` 认领工作实例（由可认领的 `max_concurrent` 组按需创建），确保它们能被实际调度并在首轮调用 `task.available` / `task.claim`。项目暂停、节点未就绪或本方案未承接执行时返回空列表。按指定输入执行时，候选须同时匹配任务引用和角色。候选仍须通过预检、`prepare` 和启动许可。配对较早版本的节点时，控制器可以接收完整列表，并在模型预检前查询原轮次状态。
 
 以下是连接层代码轮廓，`backend` 代表你实际使用的软件 SDK，不是框架自带的另一个模型：
 
@@ -218,3 +221,5 @@ MCP 去重身份包含 MCP session ID 和 JSON-RPC request ID，保证同一 tra
 Codex 插件包装和桌面加载方法见 [OpenAI Docs](https://developers.openai.com/plugins/build/plugins)。
 
 工作台插件在 `configuration_directories` 中用 `kind=projects` 管理课题目录和默认保存位置，`open_workbench(target="folder")` 直接打开所选课题的文件夹。联网操作返回 `needs_profile` 时，按 missing/invalid 补齐，调用 `manage_project(action="continue", continuation=原编号, node_profile=补充字段)`。可明确用 `use_defaults` 补齐已有课题。取消用 `cancel`。待办只保存在本次插件进程内，30 分钟后过期。
+
+工作台插件还提供 `task_center` 与 `dispatch_task`：前者只读查看任务中心列表/详情或预览资格条件；后者在向用户展示规则、任务字段、资格条件、`max_claims`、派发模式与影响并取得确认后，通过 `/api/coordinator/tasks/dispatch` 主动派发科研任务。派发复用既有交办规则与状态回执，`request_id` 用于幂等，审核交接规则会被拒绝。`fields.dispatch_mode: "passive_claim"` 时只创建任务记录并进入任务池，不自动创建绑定执行；`eligible_groups` 只计入有效 `claimable` 的实例组（缺省 `count` 常驻组允许、`max_concurrent` 组不允许，显式 `claimable: true` 可开启），`dispatch.note` 说明任务进入任务池、本次派发不自动创建执行；`fields.max_claims` 随任务写入并回显在回执的 `requirements` 中。`active_trigger` 仍由运行器正常承接。详见[任务中心与资格派发](task-center.md)。

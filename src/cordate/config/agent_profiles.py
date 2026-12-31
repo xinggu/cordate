@@ -24,7 +24,7 @@ from urllib.parse import urlsplit
 
 from ..errors import ResearchError
 from ..util import digest, file_stamp, utc_now
-from .loader import SCHEME_NAME, FILE_MATERIAL_KINDS, LEGACY_PROBLEM_PATHS, MAX_FILE_BYTES, STATE_TOOLS, TASK_TOOLS, AGENT_TOOLS, WORKSPACE_TOOLS, SHARED_TOOLS, _read_yaml, load_project, material_switches, set_material_switches, split_sources, validate_output_language, yaml_bytes
+from .loader import SCHEME_NAME, FILE_MATERIAL_KINDS, LEGACY_PROBLEM_PATHS, MAX_FILE_BYTES, STATE_TOOLS, TASK_TOOLS, CLAIM_TOOLS, AGENT_TOOLS, WORKSPACE_TOOLS, SHARED_TOOLS, _read_yaml, load_project, material_switches, set_material_switches, split_sources, validate_output_language, yaml_bytes
 from .scheme_names import rename_scheme
 from .status_sources import simplify_status_sources
 from .publication import _write_files
@@ -647,14 +647,24 @@ def source_view(base, scope=None):
     uses_presets = any(path.startswith("characters/") and isinstance(doc,dict) and
                        doc.get("permission_limits") == preset_path for path, doc in docs.items())
     presets = _read_yaml(files[preset_path], preset_path) if uses_presets else {}
+    # The editor can only save authored material documents. Generated materials
+    # (for example a compiled workflow's ticket material) stay derived and are
+    # never written back as role switches.
+    authored_states = {
+        Path(name).stem: config.states[Path(name).stem]
+        for name in files
+        if name.startswith("states/") and DOC_PATH.fullmatch(name)
+        and Path(name).stem in config.states
+    }
     return {"version":version, **({"save_request_id":revision} if revision else {}),
             "documents":docs, "preset_limits":presets,
             "runtime_defaults":runtime_summary(config.source_document("agents.yaml")),
-            "permissions":{key:material_switches(role["permissions"],config.states)
+            "permissions":{key:material_switches(role["permissions"],authored_states)
                            for key,role in config.characters.items()},
-            "write_actions":{key:{mat:grant.get("actions", []) for mat,grant in role["permissions"].get("write",{}).items()}
+            "write_actions":{key:{mat:grant.get("actions", []) for mat,grant in role["permissions"].get("write",{}).items()
+                                  if mat in authored_states}
                              for key,role in config.characters.items()},
-            "tools":sorted(set(config.tools) | STATE_TOOLS | (TASK_TOOLS if config.triggers else set()) | WORKSPACE_TOOLS |
+            "tools":sorted(set(config.tools) | STATE_TOOLS | (TASK_TOOLS | CLAIM_TOOLS if config.triggers else set()) | WORKSPACE_TOOLS |
                            (AGENT_TOOLS if config.states.get("user_messages", {}).get("scope") == "node_private" else set()) |
                            (SHARED_TOOLS if any(s["kind"] in FILE_MATERIAL_KINDS for s in config.states.values()) else set())),
             "asset_reader":_asset_reader(config)[0],

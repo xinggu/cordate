@@ -1,4 +1,4 @@
-"""Isolated Codex App Server threads with execution-bound function tools."""
+"""Isolated and host Codex App Server threads with execution-bound function tools."""
 
 from __future__ import annotations
 
@@ -19,6 +19,20 @@ from .cli import CLIAdapter
 from .codex_host import CodexHost, CodexChannel
 
 
+ENVIRONMENTS = ("isolated", "host")
+
+
+def normalize_environment(value=None):
+    environment = "isolated" if value is None else value
+    if environment not in ENVIRONMENTS:
+        raise ResearchError(
+            "executor_configuration",
+            "Codex execution environment must be isolated or host",
+            {"environment": environment},
+        )
+    return environment
+
+
 def write_isolated_catalog(entry, path):
     """Keep the chosen model and remove its implicit code-mode and collaboration tools."""
     entries = entry if isinstance(entry,list) else [entry]
@@ -28,34 +42,52 @@ def write_isolated_catalog(entry, path):
     path.write_text(json.dumps({"models":models}))
 
 
+def write_host_catalog(entry, path):
+    """Keep the chosen models and their native shell, editing and code-mode settings."""
+    entries = entry if isinstance(entry,list) else [entry]
+    models = [copy.deepcopy(row) for row in entries]
+    path.write_text(json.dumps({"models":models}))
 
-def app_server_command(command, catalog, overrides=None):
-    # No inherited config, skills, agents, session history, or user MCP servers.
-    options = {
-        "web_search": "disabled",
-        "project_doc_max_bytes": 0,
-        "tools.update_plan.enabled": False,
-        "tools.experimental_request_user_input.enabled": False,
-        "model_catalog_json": str(catalog),
-        "model_provider": "openai",
-    }
-    for feature in (
-        "shell_tool",
-        "unified_exec",
-        "view_image",
-        "apps",
-        "plugins",
-        "remote_plugin",
-        "memories",
-        "hooks",
-        "multi_agent",
-        "multi_agent_v2",
-        "code_mode",
-        "code_mode_host",
-        "default_mode_request_user_input",
-        "goals",
-    ):
-        options["features." + feature] = False
+
+def app_server_command(command, catalog, overrides=None, environment="isolated"):
+    environment = normalize_environment(environment)
+    if environment == "host":
+        # Leave native tools, web search, project docs, MCP/plugins, code mode
+        # and network behavior at their Codex defaults.
+        options = {
+            "model_catalog_json": str(catalog),
+            "model_provider": "openai",
+            "features.shell_tool": True,
+            "features.unified_exec": True,
+            "features.view_image": True,
+        }
+    else:
+        # No inherited config, skills, agents, session history, or user MCP servers.
+        options = {
+            "web_search": "disabled",
+            "project_doc_max_bytes": 0,
+            "tools.update_plan.enabled": False,
+            "tools.experimental_request_user_input.enabled": False,
+            "model_catalog_json": str(catalog),
+            "model_provider": "openai",
+        }
+        for feature in (
+            "shell_tool",
+            "unified_exec",
+            "view_image",
+            "apps",
+            "plugins",
+            "remote_plugin",
+            "memories",
+            "hooks",
+            "multi_agent",
+            "multi_agent_v2",
+            "code_mode",
+            "code_mode_host",
+            "default_mode_request_user_input",
+            "goals",
+        ):
+            options["features." + feature] = False
     if overrides:
         options.update(overrides)
     args = [command, "app-server", "--listen", "stdio://"]
@@ -64,19 +96,33 @@ def app_server_command(command, catalog, overrides=None):
     return args
 
 
-def isolated_thread(model, directory, descriptors, provider="openai", *, persist=False):
+def thread_start_params(model, directory, descriptors, provider="openai", *, persist=False,
+                        environment="isolated"):
+    environment = normalize_environment(environment)
     return {
         "model": model,
         "modelProvider": provider,
         "ephemeral": not persist,
         "cwd": str(directory),
         "approvalPolicy": "never",
-        "sandbox": "read-only",
+        "sandbox": "danger-full-access" if environment == "host" else "read-only",
         "environments": [],
         "allowProviderModelFallback": False,
         "selectedCapabilityRoots": [],
         "dynamicTools": descriptors,
     }
+
+
+def isolated_thread(model, directory, descriptors, provider="openai", *, persist=False):
+    return thread_start_params(
+        model, directory, descriptors, provider, persist=persist, environment="isolated"
+    )
+
+
+def host_thread(model, directory, descriptors, provider="openai", *, persist=False):
+    return thread_start_params(
+        model, directory, descriptors, provider, persist=persist, environment="host"
+    )
 
 
 def turn_params(thread, spec, effort):
@@ -287,6 +333,7 @@ class CodexAppAdapter(CLIAdapter):
             reasoning_effort=self._effort_protocol,
             resume_session=self._isolated_protocol and self._resume_protocol,
             instant_message=self._isolated_protocol and self._steer_protocol,
+            host_environment=self._isolated_protocol,
         )
         if self._isolated_protocol:
             caps.pop("limitations", None)
@@ -362,7 +409,8 @@ class CodexAppAdapter(CLIAdapter):
                     proc.kill()
                     await proc.wait()
 
-    async def preflight(self, model):
+    async def preflight(self, model, environment="isolated"):
+        environment = normalize_environment(environment)
         self._check_probe_open()
         report = await super().preflight(model)
         if not report["available"] or not report["context_isolation"]:
@@ -376,7 +424,9 @@ class CodexAppAdapter(CLIAdapter):
                 {"model": model, "command": self.command},
             )
         signature = digest(entry)
-        if self._checked_models.get(model) != signature:
+        # The exact-tool probe proves isolation. Host runs admit native tools, so
+        # only protocol and model admission apply there.
+        if environment == "isolated" and self._checked_models.get(model) != signature:
             await self._shared_probe(("tools", model, signature), self._check_model_tools, model, entry, signature)
             if self._catalog.get(model) != entry:
                 raise ResearchError("model_preflight_failed", "Codex model catalog changed during the tool probe")
@@ -425,11 +475,12 @@ class CodexAppAdapter(CLIAdapter):
                 # cancel it during startup, before the subprocess is registered.
                 await await_owned(asyncio.gather(*probes, return_exceptions=True))
 
-    async def _host(self, home, entry, env, auth):
+    async def _host(self, home, entry, env, auth, environment="isolated"):
+        environment = normalize_environment(environment)
         home = home.resolve()
         async with self._host_lock:
             self._check_probe_open()
-            key = (home, digest(entry))
+            key = (home, environment, digest(entry))
             host = self._hosts.get(key)
             if host and (host.failed or host.closing):
                 await host.exited.wait()
@@ -449,17 +500,25 @@ class CodexAppAdapter(CLIAdapter):
                     link.symlink_to(auth.resolve())
                 except FileExistsError:
                     pass
-            catalog = home / "models.json"
+            catalog = home / ("models.json" if environment == "isolated" else "models-host.json")
             # Multiple controllers can briefly overlap during an upgrade.
             with tempfile.NamedTemporaryFile(dir=home, delete=False) as temp:
                 pending = Path(temp.name)
             try:
-                write_isolated_catalog(entry, pending)
+                if environment == "host":
+                    write_host_catalog(entry, pending)
+                else:
+                    write_isolated_catalog(entry, pending)
                 os.replace(pending, catalog)
             finally:
                 pending.unlink(missing_ok=True)
+            command = (
+                app_server_command(self.command, catalog, environment="host")
+                if environment == "host"
+                else app_server_command(self.command, catalog)
+            )
             host = await CodexHost.start(
-                app_server_command(self.command, catalog), home, {**env, "CODEX_HOME": str(home)}
+                command, home, {**env, "CODEX_HOME": str(home)}
             )
             self._hosts[key] = host
             return host
@@ -544,11 +603,12 @@ class CodexAppAdapter(CLIAdapter):
         return restored
 
     async def _run_bound(self, spec, context):
+        environment = normalize_environment(spec.get("environment"))
         session = spec["session"]
         if spec["mode"] != "single_round" or session["action"] not in {"new", "resume"}:
             raise ResearchError(
                 "capability_mismatch",
-                "Isolated app-server runs require a single round with a new or resumed thread",
+                "Codex app-server runs require a single round with a new or resumed thread",
             )
         eid = spec["execution_id"]
         tools = {}
@@ -579,13 +639,15 @@ class CodexAppAdapter(CLIAdapter):
         persistent = spec.get("requires_session_resume", False) or resume_id is not None
         root = workdir.parent if workdir.name == spec.get("instance_id") else workdir
         # Keep private history in the node, and grant resume by an instance-scoped receipt.
-        scope = digest(
-            [
-                spec.get(key)
-                for key in ("project_id", "node_id", "instance_id", "role_id", "owner", "model_admission")
-            ]
-            + [descriptors]
-        )
+        # Host sessions use a distinct scope so a thread is never resumed under another
+        # environment's sandbox and native-tool configuration.
+        scope_parts = [
+            spec.get(key)
+            for key in ("project_id", "node_id", "instance_id", "role_id", "owner", "model_admission")
+        ] + [descriptors]
+        if environment == "host":
+            scope_parts.append("host")
+        scope = digest(scope_parts)
         binding = workdir / "codex-sessions" / scope
         legacy = None
         if resume_id and not (binding / digest(resume_id)).is_file():
@@ -611,7 +673,11 @@ class CodexAppAdapter(CLIAdapter):
             "usage": {"tokens": 0, "execution_seconds": 0},
         }
         try:
-            checked = await self.preflight(spec["model"])
+            checked = (
+                await self.preflight(spec["model"], environment="host")
+                if environment == "host"
+                else await self.preflight(spec["model"])
+            )
             await context.checkpoint()
         except asyncio.CancelledError as exc:
             raise ConfirmedCancellation(not_started) from exc
@@ -627,10 +693,13 @@ class CodexAppAdapter(CLIAdapter):
         if resume_id and not effort and (checked or {}).get("reasoning_effort"):
             effort = self._catalog[spec["model"]].get("default_reasoning_level")
         entry = [self._catalog[key] for key in sorted(self._catalog)]
+        home_scope = [self.config, str(auth_home), spec.get("project_id"), spec.get("node_id")]
+        if environment == "host":
+            home_scope.append("host")
         home = (
             root
             / ".codex-hosts"
-            / digest([self.config, str(auth_home), spec.get("project_id"), spec.get("node_id")])
+            / digest(home_scope)
         )
         if legacy:
             # Paginated histories also depend on the original native database and
@@ -648,7 +717,11 @@ class CodexAppAdapter(CLIAdapter):
                 home = previous
         start = time.monotonic()
         try:
-            host = await self._host(home, entry, env, auth_home / "auth.json")
+            host = (
+                await self._host(home, entry, env, auth_home / "auth.json", environment="host")
+                if environment == "host"
+                else await self._host(home, entry, env, auth_home / "auth.json")
+            )
         except asyncio.CancelledError as exc:
             raise ConfirmedCancellation(not_started) from exc
         except OSError as exc:
@@ -693,14 +766,19 @@ class CodexAppAdapter(CLIAdapter):
             if resume_id:
                 channel.bind(resume_id)
                 overrides = {"model_reasoning_effort": effort} if effort else {}
+                resume_params = {
+                    "threadId": resume_id,
+                    "excludeTurns": True,
+                    "config": overrides,
+                    "developerInstructions": spec.get("system_prompt") or None,
+                }
+                if environment == "host":
+                    # Host threads must not inherit a restricted sticky sandbox or
+                    # an interactive approval policy from an older binding.
+                    resume_params.update(approvalPolicy="never", sandbox="danger-full-access")
                 result = await rpc(
                     "thread/resume",
-                    {
-                        "threadId": resume_id,
-                        "excludeTurns": True,
-                        "config": overrides,
-                        "developerInstructions": spec.get("system_prompt") or None,
-                    },
+                    resume_params,
                 )
                 if result["thread"]["id"] != resume_id:
                     raise ResearchError("invalid_session", "Codex restored a different thread")
@@ -708,7 +786,10 @@ class CodexAppAdapter(CLIAdapter):
                 result = await rpc(
                     "thread/start",
                     {
-                        **isolated_thread(spec["model"], workdir, descriptors, persist=persistent),
+                        **thread_start_params(
+                            spec["model"], workdir, descriptors, persist=persistent,
+                            environment=environment,
+                        ),
                         "developerInstructions": spec.get("system_prompt") or None,
                     },
                 )

@@ -189,6 +189,68 @@ def create_server(plugin_client=None, *, language=None):
 
         return await status(project, execution_id)
 
+    @server.tool(annotations=ToolAnnotations(readOnlyHint=True), description=text(
+        "只读查看任务中心或预览资格条件。list 分页查看任务（默认 30 条，可按 q、status、kind、role、dispatch_mode、eligibility、cursor 过滤）；get 查看单个任务详情；preview 仅评估资格条件且无副作用。此工具不写状态、不启动执行。",
+        "Read the task center or preview eligibility. Use list to page through tasks (default 30; filter by q, status, kind, role, dispatch_mode, eligibility, and cursor), get to inspect one task, and preview to evaluate eligibility without side effects. This tool never writes state or starts execution."))
+    @operator_result
+    async def task_center(
+        project: str = "",
+        action: Literal["list", "get", "preview"] = "list",
+        task_id: str = "",
+        status: str = "",
+        kind: str = "",
+        role: str = "",
+        dispatch_mode: str = "",
+        eligibility: str = "",
+        q: str = "",
+        cursor: str = "",
+        limit: int = 30,
+        requirements: dict | None = None,
+        configuration: str = "",
+    ) -> dict:
+        from .workbench_projects import task_center as center
+
+        return await center(
+            project,
+            action=action,
+            task_id=task_id,
+            status=status,
+            kind=kind,
+            role=role,
+            dispatch_mode=dispatch_mode,
+            eligibility=eligibility,
+            q=q,
+            cursor=cursor,
+            limit=limit,
+            requirements=requirements,
+            configuration=configuration,
+        )
+
+    @server.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True), description=text(
+        "主动触发/派发入口：按受控派发规则创建正式任务记录，并可能触发子智能体执行。调用前必须向用户展示 rule、fields（尤其是 required_capabilities、allowed_roles、allowed_models、allowed_executors、dispatch_mode）、replace_id 及预期影响，等待用户明确确认。request_id 用于幂等，重试必须复用同一 request_id；不得自动用改动后的 body 重试。带 result 的审核规则会被服务端拒绝；本工具不能代替审核或写研究结论，也不得替用户伪造能力标签。",
+        "Active dispatch entry point: creates a formal task record through a controlled dispatch rule and may trigger sub-agents. Before calling, show the user the rule, fields (especially required_capabilities, allowed_roles, allowed_models, allowed_executors, dispatch_mode), replace_id, and expected impact, and wait for explicit confirmation. request_id provides idempotency; reuse the same request_id on retry. Never retry automatically with a changed body. Review rules with result are rejected by the server. This tool cannot replace review or write research conclusions, and you must not fabricate capability labels for the user."))
+    @operator_result
+    async def dispatch_task(
+        project: str,
+        rule: str,
+        fields: dict,
+        request_id: str = "",
+        replace_id: str = "",
+        expected_revision: int | None = None,
+        configuration: str = "",
+    ) -> dict:
+        from .workbench_projects import dispatch_task as dispatch
+
+        return await dispatch(
+            project,
+            rule,
+            fields,
+            request_id=request_id,
+            replace_id=replace_id,
+            expected_revision=expected_revision,
+            configuration=configuration,
+        )
+
     @server.tool(description=text(
         '创建课题先用 create 预览；模型默认按当前插件选择，用户指定时可在 create 传 runtime.model。problem 填用户原题，题意含糊可另传 proposed_problem 草案。向用户展示推荐方案与最终题面，用户确认后才用 confirm 和原 continuation 创建。数学题推荐 Pharos，用户可选其他配置或原题。缺名片用 continue 补齐，取消用 cancel。也支持加入、打开、启停课题和手动单轮。加载时向用户说明 runtime_settings 及网页和会话调整入口。runtime 操作省略 project、指定 configuration 可查方案初始值，修改并另存方案时提供 save_as。指定 project 调整当前课题，可选 configuration 选择已采用的方案。省略 runtime 查看设置，传入所需字段调整，例如 {"executor":"pi","model":"供应商/型号","reasoning_effort":"high","capacities":{"workers":2}}。',
         'Preview with create. Set problem to the user’s original wording and use proposed_problem for a separate draft when needed. The current plugin selects the default model. If the user specifies a model, pass runtime.model to create. Show the recommended configuration and final problem. Use confirm with the original continuation after the user approves both. Recommend Pharos for mathematics and offer the original wording and other configurations when applicable. Use continue for missing node details and cancel to stop. Other actions include joining, opening, starting, pausing, resuming, and running a manual round. Show runtime_settings and where to adjust them in the browser and conversation. With action=runtime, select a configuration without project to inspect defaults, and supply save_as to save a modified copy. With project, select an adopted configuration if needed. Omit runtime to read settings or send fields to update, for example {"executor":"pi","model":"provider/model","reasoning_effort":"high","capacities":{"workers":2}}.'))

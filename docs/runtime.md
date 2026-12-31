@@ -50,7 +50,7 @@
 本机延迟投递使用已保存的操作回执。接收终局回执的同一笔事务把已确认消息列为待送，把被拒绝的消息标为拒绝。节点通过待送消息的专用索引查找工作，重新核对原轮次、权限和材料正文。等待材料确认、已送达和送达状态待确认的记录都留在索引之外。同一轮次的补送逐条进行，最多八个轮次同时补送。配置检查和其他轮次可以在慢执行端响应期间继续。原轮次已经结束的消息记为未投递。
 
 
-角色配置给出职责、权限、运行模式、默认循环及任务完成条件。一个角色可以有多个不同模型/执行端/工具的实例组。组中的 `count` 表示本机常驻数量，`max_concurrent` 表示本机能够承接的触发实例容量，二者必须且只能指定一个；角色不再包含 `activation`。
+角色配置给出职责、权限、运行模式、默认循环及任务完成条件。一个角色可以有多个不同模型/执行端/工具的实例组。组中的 `count` 表示本机常驻数量，`max_concurrent` 表示本机能够承接的触发实例容量，二者必须且只能指定一个；角色不再包含 `activation`。组还可选填 `claimable` 决定能否参与 `passive_claim` 认领：缺省 `count` 为 `true`、`max_concurrent` 为 `false`，显式布尔值覆盖默认。
 
 模型、执行端和思考程度可集中放在 `deployment.defaults`，选择顺序为步骤、实例组、角色、部署默认值。默认角色执行为单轮、新会话、无限循环；填写 `execution.flow` 即可选择 flow，不必再重复声明模式。有限轮数、原生 goal 与会话续接等真实差异仍显式配置。各类默认值与保留条件见 [配置入门](configuration.md)。
 
@@ -76,7 +76,29 @@
 - `goal`：执行端真实原生 Goal。`goal_duration_seconds` 以正整数秒设置。角色的时长默认不限。角色以 Goal 运行时，实例组可调整时长，留空继承角色。Flow 中的 Goal 步骤使用该步骤的时长。每次 Goal 从确认启动起累计活动时长，暂停期间停止计时。到时执行检查点要求停止，独立执行端或宿主取消工作，收到真实退出回执后才推进。项目和轮次硬限额仍独立校验。缺少此能力的执行端会在准入时被拒绝。
 - `flow`：多个单轮或原生 goal 组成一次 flow。通过 `input_from_step` 可传递指定前序步骤的最终输出，且与会话选择相互独立；普通输出仅在读权限范围一致时传递。见[网页配置与三步示例](configuration.md#在网页创建和使用-flow)。步骤可以新开会话，或续接本次 flow 内指定的较早步骤；不跨 flow、实例、节点，也不跨不兼容执行端/模型。
 
+### 执行环境
+
+`execution.environment` 控制实例使用运行端工具的方式，可在角色配置并由实例组覆盖：
+
+- `isolated`（默认，省略即为此值）：只向模型提供 Cordate 的 MCP 工具（`state.*`、`workspace.*` 等），关闭运行端原生 shell、文件和代码执行工具，不授予宿主机访问权。
+- `host`：本机完全放开。运行端启用原生 shell、文件、代码执行和网络能力，以节点进程的系统账户权限运行，不再由 Cordate 提供文件或网络沙箱。Cordate 的 MCP 工具仍会同时提供，正式材料、任务状态和交接仍应通过 `state.*` 等工具提交；轮次、循环、预算与停止控制继续生效，但这些控制不能限制原生命令直接访问本机资源。
+
+`host` 模式必须同时满足两个条件：
+
+1. 本机项目配置 `deployment.allow_host_environment: true`。该开关只保存在本机部署中，新建课题和加入协作项目时不会从方案模板或共同配置继承。
+2. 所选执行端声明并兑现 `host_environment` 能力。启动前能力核对不通过的运行端会被拒绝，不会静默降级。
+
+切换执行环境与切换执行端、模型或读取范围一样，需要新会话或重启实例；已有会话不会跨 `isolated` / `host` 复用。`host` 模式下的网络与文件访问不受 Cordate 的读取范围、workspace 目录或共享材料权限约束，UI 和实例详情会明确标记该环境。
+
 角色的 `execution.loop.max_cycles` 定义默认运行轮次，省略时不限。运行设置可按实例组覆盖该值。省略组值继承角色，显式 `null` 表示该组不限。单轮和 Goal 按轮计数，Flow 按完整流程周期计数。实例组的参数在新的运行边界使用，已经准入的执行使用当轮冻结的配置。
+
+循环还可以按时间安排下一轮：
+
+- `execution.loop.interval_seconds`：非负整数秒。每个完整循环周期结束后至少等待这么久，才允许准备和派发下一轮。Flow 的中间步骤不等待；只配置间隔时首轮立即开始。设为 `0` 或显式 `null` 表示不等待。
+- `execution.loop.daily_at`：一个或一组 24 小时制当地时间（`HH:MM`），例如 `09:00` 或 `["09:00", "18:00"]`。配置后，下一轮在完成时间加上间隔之后的下一个定时时刻开始；新实例和重启后的实例首轮也等待下一个定时时刻。显式 `null` 或空列表表示不按每日时刻限定。
+- `execution.loop.timezone`：`daily_at` 使用的 IANA 时区名，例如 `Asia/Shanghai`；省略或 `null` 时使用执行节点本机时区。
+
+运行器在完整周期结算时把 `next_run_at` 持久化到实例记录。本地驱动、宿主候选查询和准备执行都会核对这个时间；未到期时不会启动模型，也不会产生 token。等待期间实例保持空闲，不占执行时长或 Goal 时长。修改循环时间配置后，已排定的等待从下一次完成周期或重启实例起更新。`max_cycles` 仍是独立的总轮次限制；最后一个允许的周期结束后会直接进入轮次耗尽关闭，不再等待间隔。
 
 普通 `single_round` 循环使用 `execution.session: {action: resume}` 时，运行器在首次启动或上一条会话明确为临时时创建会话，之后使用本实例最近的可恢复 ID。显式续接从第一轮就检查后端的 `resume_session` 能力。flow 中使用 `session: {action: resume, step: draft}` 引用本次 flow 的较早步骤；进入新 flow 后重新建立会话。模型、执行来源、材料读取范围变化或指定的历史不可用时，恢复请求会报告错误。
 
@@ -90,6 +112,18 @@
 4. 后端产生实际句柄后报告 `started`；期间报告累计真实用量。
 5. 可信执行端确认 worker 真正退出后报告 `finished`，以 JSON 布尔值 `ended_confirmed: true` 表达退出事实。字段缺省或为 `false` 表示退出尚待核实，字符串和数字会被拒绝。业务结果与用量可以单独缺失。
 6. 确认没有仍在运行的工具 handler 后，以独立的退出控制记录结束旧执行权限并推进轮次/flow。用量结算和已经提交的远端状态操作在后台继续按原 ID 对账，不重新运行 worker。
+
+绑定触发任务的源记录如果声明了 `required_capabilities`、`allowed_roles`、`allowed_models`、`allowed_executors`，运行器在 `reconcile` 生成候选实例时只选择满足条件的实例组，并在 `prepare_execution` 占用预算、槽位和共享准入之前按当前配置与步骤级解析结果再次复核；不匹配返回 `eligibility_denied`，不留下执行授权或资源占用。没有这些字段的旧任务保持原行为。能力标签只能来自操作员配置，不能用模型自述或任务字段扩大权限。`dispatch_mode: passive_claim` 的任务不走自动绑定候选创建，见下段；`max_claims` 控制同一任务跨全部匹配触发事件、角色和席位统计的**同时有效**认领上限，缺省不设额外上限，`0` 禁止被动认领，负数、布尔值或非整数按 `invalid_task_requirements` fail closed。详见[任务中心与资格派发](task-center.md)。
+
+`dispatch_mode: passive_claim` 的任务不在自动绑定候选路径中：`Runtime.reconcile()` 不会为它创建绑定 `trigger`/`task_key` 的候选执行，任务留在任务池并保持触发事件和席位开放。具体路径取决于实例组的有效 `claimable`（缺省 `count` 常驻组为 `true`、`max_concurrent` 组为 `false`；显式布尔值覆盖默认）：
+
+- **常驻 `count` 且 claimable 的组**：仍由常驻未绑定实例主动调用 `task.available` → `task.claim`。未绑定指 `status` 为 `idle`/`prepared`、无 `task_ref`/`trigger`/`close_mode`；允许有 `current_execution`（正在未绑定轮次中调用 claim 工具）和 `slot`。
+- **可认领的 `max_concurrent` 组**（显式 `claimable: true` 且两个 claim 工具都已显式启用）：`Runtime.reconcile()` 在有适合该组且开放的 passive 席位时，按容量创建**未绑定**认领工作实例：无 `trigger`/`task_key`/`task_ref`，标记 `claim_candidate: true`，不设置 `close_mode`（避免阻塞调度器）。有限 `max_concurrent` 按容量（非 closed 实例数 < 上限）；`max_concurrent: null` 按组内未绑定数量与开放席位数限制，重复 reconcile 不会无限增发。认领工作实例第一轮调用 `task.available` / `task.claim`；认领成功后绑定本机实例、清除 `claim_candidate`，本轮结束，下一轮绑定执行任务；任务完成/终止后按现有逻辑关闭并释放 claim；若第一轮没有认领到任务（例如席位已被其他实例抢走），本轮结束后自动关闭（`close_reason: no_bound_task`），不无限循环。桌面/主机调度候选查询（`store.host_dispatch_candidates` 与 `desktop_plugin._candidates`）也会识别 `claim_candidate` 未绑定实例，确保它们能被实际调度。
+- `prepare_execution()` 允许 `max_concurrent` 组的未绑定轮次运行，仅当该组有效 `claimable` 且两个 claim 工具都已显式启用；否则仍返回 `trigger_required`。
+
+`task.available` / `task.claim` 不会被 `tools: all` 自动启用：必须至少一个显式 `tools` 列表包含它们，且所有显式层（角色/实例组/步骤）交集都保留；项目需有 `triggers`，组必须有效 `claimable`。认领通过共享控制命令 `kind="claim_task"` 在现有 `control/claims/*` 中写入 `mode: "passive_claim"` 的 claim：共享事务校验执行 grant、身份、未绑定执行、slot、event/source 状态、`dispatch_mode`、`allowed_roles`、`max_claims`、单实例单 claim 与项目状态；同一实例/席位重复提交幂等，其他实例抢同一席位返回 `task_claimed`，同实例已有另一 claim 返回 `instance_already_claimed`，达到 `max_claims` 返回 `claim_limit_reached`（控制层 details `{"max_claims": N}`），`admit` 新建 passive claim 时同样执行 `max_claims`。工具层在提交前核对能力、模型、执行端、角色资格与来源可读性，并立即绑定本机实例的 `task_key`/`task_ref`/`trigger`/`current_task`；当前轮执行保持未绑定，下一轮才收到绑定任务输入并开始执行，成功回执带 `next_round: true`。每实例仍是单活跃任务（执行模型结构约束，不是可配置策略）；需要更多并发时配置更多常驻 `count` 实例、可认领的 `max_concurrent` 组容量或更多实例组。
+
+释放与租约沿用现有路径：任务未终局时（无 `event.resolution`、无该席位 `event.results`、不匹配角色 `task_completion`、源记录未作废或缺失），实例停止/关闭触发 `release` 只删除 claim、保留开放席位供其他合格可认领实例重新认领；任务已终局时沿用 `close_claim` 标记 `event.closed`，不再开放该席位；节点租约到期时现有 `expire_leases` 会 fence 旧执行并删除 claim/slot，不伪造退出，任务席位保持可重新认领。没有独立的 `task.release`/`task.renew` 工具或 claim TTL。详见[任务中心与资格派发](task-center.md)。
 
 节点在同一笔本地事务中保存 `started` 回执、会话历史和本轮用户消息的投递标记。报告被拒绝或事务回滚时，节点保留此前的报告序号。宿主 SDK 可用 `recover(execution_id)` 重新读取该序号再提交。恢复同一个执行句柄时沿用首次确认的启动时间。节点重启后，已有启动记录的原宿主可按序补报公开输出和逐请求用量，执行保持 `unknown` 直至收到生命周期回执。缺少实际启动记录时仍拒绝这两类报告。迟到的终局计量会保留原退出报告的摘要，原报告即使稍后再到也只确认一次。
 

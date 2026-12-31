@@ -15,7 +15,9 @@ Cordate 全称为 **Configurable Orchestration for Research with Distributed Age
 | 能力 | 说明 |
 | --- | --- |
 | 配置即科研流程 | 用 YAML 定义材料、角色、权限、提示词、Flow 和触发规则；网页表单与 YAML 共用同一套校验 |
+| 工单与交接卡 | 可选 `workflow` 作者层：用工单、交接卡和值守规则写交接，加载时编译成原生材料、触发规则、角色授权和结项条件；只用原生 `triggers` 的配置行为不变 |
 | 科研状态原生管理 | 支持图谱、列表、留言板三种材料，读写统一走 `state.*` 工具，提供字段级权限、提案审核、引用关联和历史追溯 |
+| 任务中心与资格派发 | 将任务材料、触发名额和执行回执统一投影为任务中心视图；支持能力标签、允许角色/模型/执行端、任务级资格过滤、Coordinator 受控派发；实例组可用 `claimable` 配置是否允许被动认领，任务可用 `max_claims` 限制同时有效认领数，`count` 常驻组与显式开启的 `max_concurrent` 组都可通过 `task.available`/`task.claim` 认领 `passive_claim` 任务 |
 | 可靠的长程运行 | 每次调用前核验模型和后端能力，支持预算与限额、会话续接、Flow 等待反馈、退出确认和失败恢复 |
 | 多节点协作 | 基于 iroh 直连或中继同步共享状态，支持邀请加入、写入签名、检查点恢复和离线暂存 |
 | 可插拔执行端 | 支持 Codex、Pi、Claude Code 和 DeepSeek Harness，也可交由可信的宿主程序接管执行 |
@@ -94,9 +96,9 @@ $env:CORDATE_LANG = "zh-CN"
 | `research-state/<方案标识>/` | 该方案的状态数据库、附件和会话数据 |
 | `.cordate/` | 本机私有运行数据、节点身份和操作员凭证 |
 
-材料、角色和 Flow 的标识就是各自的文件名，工具和配置都以这个文件名为准。标识只能使用英文字母、数字、下划线、点和短横线，须以英文字母或数字开头，不能包含空格；显示名称仍可使用中文，也可以留空（留空时使用标识）。在名称旁的标识输入框中改名并保存时，系统会同步更新所有结构化引用。YAML 文件和网页表单共用同一套校验规则。
+材料、角色和 Flow 的标识就是各自的文件名，工具和配置都以这个文件名为准。标识只能使用英文字母、数字、下划线、点和短横线，须以英文字母或数字开头，不能包含空格；显示名称仍可使用中文，也可以留空（留空时使用标识）。在名称前的标识输入框中改名并保存时，系统会同步更新所有结构化引用。YAML 文件和网页表单共用同一套校验规则。
 
-配置时只需写明实际选择和非默认的差异。模型、执行端、思考程度等共同默认值统一写在 `deployment.defaults` 中，实例组只覆盖有差异的项；共享范围、新会话、单轮或持续循环这些默认行为都可以省略。加载器会在内部补齐默认值，但绝不会把内部字段写回用户的 YAML 文件。最小配置和默认值说明见[配置入门](docs/configuration.md)。
+配置时只需写明实际选择和非默认的差异。模型、执行端、思考程度等共同默认值统一写在 `deployment.defaults` 中，实例组只覆盖有差异的项；共享范围、新会话、单轮或持续循环这些默认行为都可以省略。循环间隔和每日定时可在 `execution.loop` 中设置，并可由实例组覆盖。默认执行环境仅提供受控 Cordate 工具；需要可信本机完全放开原生 shell、文件和网络能力时，可显式设置 `execution.environment: host` 并在本机允许。加载器会在内部补齐默认值，但绝不会把内部字段写回用户的 YAML 文件。最小配置和默认值说明见[配置入门](docs/configuration.md)。
 
 日常科研状态一律用原生材料保存。只有外部检索、数值计算、形式证明这类原生配置做不了的操作，才需要在 `tools/` 下编写工具脚本，详见[配置自带科研工具与脚本](docs/project-tools.md)。
 
@@ -123,6 +125,8 @@ $env:CORDATE_LANG = "zh-CN"
 
 角色之间通过 `task.delegate` 登记任务并触发承办角色，通过 `task.reply` 提交绑定到当前任务和材料版本的正式结论。一条交接可以配置为等待全部承办方、只等指定角色、采用首份有效结论，或等待同一结论获得过半支持；任务讨论还可以点名唤醒正在等待的角色。详见[配置与角色交接](docs/configuration.md)和[运行规则](docs/runtime.md)。
 
+任务材料还可以声明可选的 `required_capabilities`、`allowed_roles`、`allowed_models`、`allowed_executors`、`dispatch_mode` 和 `max_claims`。运行器在生成候选和准备执行前按操作员声明的角色/实例组能力标签复核资格，不满足条件的实例组不能承接。实例组可用 `claimable` 决定能否被动认领（缺省 `count` 常驻组允许、`max_concurrent` 组不允许，显式布尔值可覆盖）：`passive_claim` 任务由可认领的 `count` 常驻实例主动认领；显式 `claimable: true` 的 `max_concurrent` 组会按容量创建未绑定认领工作实例，首轮认领、下一轮执行。`task.available` 和 `task.claim` 不会被 `tools: all` 自动启用，需要显式选择。`max_claims` 限制同一任务跨全部匹配触发事件、角色和席位同时有效的认领数，不是累计次数；每实例同一时间仍只执行一个任务，且没有独立 claim TTL。详见[任务中心与资格派发](docs/task-center.md)。
+
 每次调用模型前，模型、执行来源和后端能力都要通过准入检查：执行端先做预检，运行器在取得共同确认的执行授权后，才会发起这一轮调用；共同策略发生变化时会重新核验。预算、限额、停止和恢复都由运行器统一管理。在前一个 worker 被确认真正退出之前，运行器不会重叠启动新的 worker；确认退出后，即使业务结果或用量记录尚未补齐，也会按配置进入下一轮。
 
 ### 2.4 本机工作台
@@ -130,6 +134,7 @@ $env:CORDATE_LANG = "zh-CN"
 运行 `cordate run <课题目录>` 会启动本机网页工作台，默认地址是 <http://127.0.0.1:8765>；也可以直接运行 `cordate workbench`，只打开工作台首页。主要入口如下：
 
 - **课题总览**：查看研究题面、项目目标状态、材料进展和运行控制。
+- **任务中心**：只读汇总跨模板的任务、触发名额、执行与审核状态；可按状态、角色、派发模式和可领性筛选，并查看能力标签、允许模型/执行端、认领上限、资格候选与 `claim_state` 申领徽章。详见[任务中心与资格派发](docs/task-center.md)。
 - **研究状态**：用图谱、列表或留言板浏览共享材料，支持筛选、查看历史、分页、浏览图谱邻居和导出 JSON。
 - **智能体配置库**：创建、复制和编辑角色、材料、任务交接、Flow 和提示词，也可以直接从模板添加角色或流程；点击页首标题即可给新建草稿或个人配置改名。
 - **运行设置**：管理实例组、模型和执行端、节点资料、节点 Token、共享材料同步模式和联网发布记录。
@@ -211,6 +216,7 @@ $env:CORDATE_LANG = "zh-CN"
 | `sciagents` | 由知识图谱驱动的科学假说生成、批评、建模和实验建议 |
 | `aletheia` | 数学证明生成、独立验证和修订，支持设置尝试次数上限 |
 | `paper-simplification` | 数学论文逐节简化和独立审核 |
+| `paper-handoffs` | 同一流程的工单与交接卡写法：稿件不再承载路由字段 |
 | `software_team` | 大型程序开发团队：需求、架构、开发、集成和验收 |
 | `film_crew` | 短片制作团队：剧本、分镜、画面、剪辑和验收 |
 | `public_opinion` | 舆情分析团队：并行调查、补充证据、编辑和报告验收 |
@@ -266,15 +272,17 @@ macOS 本机的「Cordate 科研工作台」插件提供了一组快捷入口，
 
 ## 7. 文档导航
 
-本 README 与 [README.en.md](README.en.md) 同步维护。`docs/` 下的大部分指南目前用简体中文撰写，其中 [external-tasks.md](docs/external-tasks.md) 和 [localization.md](docs/localization.md) 提供中英双语版本。
+本 README 与 [README.en.md](README.en.md) 同步维护。`docs/` 下的大部分指南目前用简体中文撰写，其中 [external-tasks.md](docs/external-tasks.md)、[localization.md](docs/localization.md)、[task-center.md](docs/task-center.md) 和 [workflow.md](docs/workflow.md) 提供中英双语版本。
 
 | 主题 | 文档 |
 | --- | --- |
 | 安装、模板与命令 | [命令行与项目创建](docs/cli.md) |
 | 配置、角色、交接、Flow 与目录 | [配置入门](docs/configuration.md) |
+| 工单、交接卡与值守规则 | [工作流：工单与交接卡](docs/workflow.md) |
 | 材料接口与查询 | [状态接口](docs/state-api.md) |
 | 权限、提案与留言板 | [权限说明](docs/permissions.md)、[材料内提案](docs/material-proposals.md) |
 | 触发、执行与完成 | [任务与事件触发](docs/triggers.md)、[运行规则](docs/runtime.md)、[执行前准入](docs/execution-admission.md) |
+| 任务中心与资格派发 | [任务中心与资格派发](docs/task-center.md) |
 | 执行端与宿主接入 | [执行端](docs/executors.md)、[宿主 SDK 与 MCP](docs/host.md) |
 | 外部任务与协作 | [外部任务接口](docs/external-tasks.md)、[网络协议](docs/network.md) |
 | 工具与脚本 | [配置自带科研工具与脚本](docs/project-tools.md) |

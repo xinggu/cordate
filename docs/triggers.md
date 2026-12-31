@@ -28,6 +28,8 @@ triggers:
 
 不再重复配置 `source` 包装、`on`、`input.fields`、`source_access` 或角色激活标志。来源标识、记录版本和触发发生标识由框架生成；输入字段复用有效读取权限。规则只引用角色，本地执行选择由部署默认值和实例组提供，遵循角色及步骤的实际约束。
 
+需要按「工单 + 交接卡 + 值守规则」组织交接时，可以在 `agents.yaml` 顶层写可选的 `workflow`：它在加载时编译成本章的原生 `triggers`、承办角色对工单材料的读写授权，以及 `finish` 结论对应的 `project.completion`，触发名额、权限和结项判断仍按本章与状态接口的现有规则执行。只写原生 `triggers` 的配置行为不变。语法与 v1 边界见[工作流：工单与交接卡](workflow.md)。
+
 ## 2. 何时算一次触发
 
 共享记录从不匹配变成匹配时，产生一个触发发生项。新增一条匹配记录也属于这个变化。持续匹配时的普通状态更新、重复扫描、网络同步及进程重启不会重复产生同一次工作；记录离开条件后再次进入，形成新的发生项。
@@ -60,7 +62,8 @@ deployment:
 
 - `count`：本节点保持多少个常驻实例。
 - `max_concurrent`：本组在本节点的触发容量。正整数设置并发上限，0 暂停承接，显式填 `null` 表示按待办承接、不设本组上限。
-- `triggers.<规则>.roles.<角色>`：一次发生项需要的全网处理数量。
+- `triggers.<规则>.roles.<角色>`：一次发生项需要的全网处理数量，按角色展开为同样数量的席位；每个席位同时最多一个 live claim。
+- 实例组可选 `claimable`：决定该组能否被动认领 `passive_claim` 席位。缺省 `count` 常驻组为 `true`、`max_concurrent` 组为 `false`；显式 `true`/`false` 可覆盖默认。`claimable` 不影响 `active_trigger` 的承接。
 
 同一角色可以同时有常驻组和触发组。节点可使用不同组名、模型和容量，角色的共同模型政策、主节点限制及全项目并发限制仍然有效。
 
@@ -102,7 +105,11 @@ permissions:
 - `task.reply` 提交当前执行绑定的正式结论。例如 `{"result":"accepted","reason":"关键推导与引文已核对"}`。框架核对材料版本、角色权限、理由和证据要求。使用原有单人模式时，它更新绑定材料状态。启用 Flow `wait_for.join` 时，它记录每个承办名额的独立结论，阈值以确认后的结论为准，承办实例在当前轮确认退出后收尾。共同的科研状态可由具备权限的汇总角色更新。需要完整独立产物时，每位承办者可先写自己的成果记录，在结论附上引用。
 - `task.discuss` 读取或追加本次任务的讨论消息。交接的 `discussion` 配置决定讨论和点名唤醒是否启用。讨论使用同一任务的参与权限，正式推进仍取决于 Flow 选定的结论条件。[任务讨论与点名唤醒](runtime.md#任务讨论与点名唤醒)
 
-工具复用本章的触发配置和状态事务。项目可以令审核员按需启动，也可以使用既有执行者。案例见[数学论文简化](../examples/paper-simplification/README.md)。
+工具复用本章的触发配置和状态事务。项目可以令审核员按需启动，也可以使用既有执行者。案例见[数学论文简化](../examples/paper-simplification/README.md)；同一流程用工单与交接卡写成的版本见[数学论文简化 · 工单与交接卡](../examples/paper-handoffs/README.md)。
+
+任务材料记录还可以声明可选的资格字段 `required_capabilities`、`allowed_roles`、`allowed_models`、`allowed_executors`、`dispatch_mode` 与认领上限 `max_claims`。候补实例组必须同时满足触发规则的角色名额与这些资格限制；不代表审核结果，也不授予额外材料、工具或模型权限。`max_claims` 是同一任务跨全部匹配触发事件、角色和席位统计的**同时有效**认领上限（不是累计次数）：省略表示除开放席位外没有额外上限，`0` 表示不可被动认领，负数、布尔值或非整数按 `invalid_task_requirements` fail closed。操作员可在工作台「任务中心」只读查看统一任务视图、资格候选、`dispatch.claim_state` 申领状态和执行状态，或通过操作员侧 MCP 工具在确认后主动派发任务；详见[任务中心与资格派发](task-center.md)。
+
+`dispatch_mode: passive_claim` 的任务不会由触发规则自动创建绑定任务/触发规则的候选实例，而是保留触发事件和开放席位在任务池中，由有效 `claimable` 的实例组认领。`claimable` 缺省时 `count` 常驻组允许、`max_concurrent` 组不允许；显式 `claimable: true` 允许 `max_concurrent` 组参与，此时 `Runtime.reconcile()` 会在有适合该组且开放的被动席位时按容量创建**未绑定**的认领工作实例（`claim_candidate: true`，无 `trigger`/`task_key`/`task_ref`，不设置 `close_mode`；`max_concurrent: null` 按未绑定数量与开放席位限制，不会重复增发）。认领工作实例第一轮调用 `task.available` / `task.claim`，认领成功后绑定本机实例、清除 `claim_candidate`，本轮结束，下一轮执行绑定任务；未认领到任务则本轮结束后以 `no_bound_task` 关闭。`count` 常驻组仍由未绑定常驻实例自行调用这两个工具。`task.available` / `task.claim` 不会被 `tools: all` 自动启用，必须至少一个显式 `tools` 列表包含它们，且所有显式层（角色/实例组/步骤）交集都保留；项目需有 `triggers`，组必须有效 `claimable`。提交成功后当前轮保持未绑定，下一轮才收到绑定任务输入并开始执行。任务未终局时实例停止/关闭触发的 `release` 只删除 claim 并保留开放席位，任务已终局时沿用 `close_claim` 标记 `event.closed`，节点租约到期由既有 `expire_leases` 释放 claim/slot。每实例同一时间只能绑定/执行一个任务；没有独立的 `task.release`/`task.renew` 工具或 claim TTL。详见[任务中心与资格派发](task-center.md)。
 
 `where` 只决定何时产生工作。任务由 `pending` 改成 `processing` 不会仅因不再匹配而关闭所有实例。
 

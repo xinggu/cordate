@@ -14,7 +14,7 @@
     return;
   }
   // Fragments are not part of an HTTP request. Preserve existing project bookmarks.
-  const projectRoute=/^#(?:overview|config|work|inputs|review|graph|memory|board|states|documents|permissions)(?:\/|$)/;
+  const projectRoute=/^#(?:overview|tasks|config|work|inputs|review|graph|memory|board|states|documents|permissions)(?:\/|$)/;
   function openBookmark(){
     if(/^#create-agent(?:\/library)?$/.test(location.hash)){location.replace(location.hash.endsWith('/library')?'/library/':'/library/#create');return true;}
     if(onNode && projectRoute.test(location.hash)){location.replace('/project/'+location.hash);return true;}

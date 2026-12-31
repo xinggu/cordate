@@ -5,6 +5,7 @@ from cordate.config.loader import handoff_outcomes
 from .control_rows import control_changes
 from .permissions import fail
 from .triggers import rule_enabled, slot_label, source_key, validate_slot
+from .workflow import check_subject_pin
 
 
 def validate_status(config, event, status):
@@ -27,6 +28,8 @@ def validate_bound_result(service, control, event, execution, args):
     if (control["trigger_sources"].get(identity) != event["id"]
             or service.store.record_revision(ref["material"], ref["id"], "shared") != event["source_revision"]):
         fail("conflict", "任务绑定的材料版本已经变化，请重新送交")
+    # A workflow ticket also pins the version of the record it is about.
+    check_subject_pin(service, ref, execution)
 
 
 def record_result(service, command, acl, execution, *, itemized):

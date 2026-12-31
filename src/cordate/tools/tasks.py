@@ -7,7 +7,44 @@ import copy
 from cordate.config.loader import handoff_outcomes
 from cordate.config.schema import json_value_key
 from cordate.errors import ResearchError
-from cordate.state.triggers import rule_enabled, source_key
+from cordate.state.triggers import (
+    matching,
+    rule_enabled,
+    slot_key,
+    slot_label,
+    source_key,
+    task_result_matches,
+)
+from cordate.state.workflow import check_subject_pin
+from cordate.task_requirements import (
+    event_group_eligibility,
+    group_claimable,
+    requirements_from_record,
+)
+from cordate.util import digest
+
+
+CLAIM_DEFAULT_LIMIT = 20
+CLAIM_MAX_LIMIT = 50
+CLAIM_REQUIREMENT_FIELDS = (
+    "required_capabilities",
+    "allowed_roles",
+    "allowed_models",
+    "allowed_executors",
+    "dispatch_mode",
+    "max_claims",
+)
+CLAIM_TITLE_FIELDS = (
+    "title",
+    "goal",
+    "task",
+    "question",
+    "statement",
+    "body",
+    "name",
+    "summary",
+    "description",
+)
 
 
 def delegate_rule(config, rule_id):
@@ -148,6 +185,9 @@ def reply(state, principal, args):
             or args.get("expected_revision", revision) != revision
             or state.store.record_revision(ref["material"], ref["id"], "shared") != revision):
         raise ResearchError("conflict", "任务绑定的材料版本已经变化，请重新送审")
+    # A workflow ticket also pins the version of the record it is about; the
+    # authoritative check runs again in state validation.
+    check_subject_pin(state, ref, execution)
     completion = state.config.characters[principal.role_id].get("task_completion", {})
     value = args["result"]
     rule = state.config.triggers[event["trigger_id"]]
@@ -169,4 +209,415 @@ def reply(state, principal, args):
     return "state.set_status", {
         **ref, "status": value, "expected_revision": revision,
         **{key: args[key] for key in ("reason", "evidence_refs") if key in args},
+    }
+
+
+def _claim_limit(arguments):
+    if not isinstance(arguments, dict):
+        raise ResearchError("invalid_arguments", "Arguments must be an object")
+    if set(arguments) - {"limit"}:
+        raise ResearchError("invalid_arguments", "task.available accepts only limit")
+    limit = arguments.get("limit", CLAIM_DEFAULT_LIMIT)
+    if isinstance(limit, bool) or not isinstance(limit, int):
+        raise ResearchError("invalid_arguments", "limit must be an integer")
+    return max(1, min(CLAIM_MAX_LIMIT, limit))
+
+
+def _bound_to_task(record):
+    return bool(
+        isinstance(record, dict)
+        and (record.get("task_key") or record.get("task_ref") or record.get("trigger"))
+    )
+
+
+def _claim_execution(state, principal):
+    if (
+        getattr(principal, "kind", None) != "instance"
+        or not getattr(principal, "instance_id", None)
+        or not getattr(principal, "execution_id", None)
+    ):
+        raise ResearchError(
+            "claim_requires_resident_instance",
+            "Only a registered instance execution can use task claim tools",
+        )
+    control = state._control()
+    execution = control.get("executions", {}).get(principal.execution_id)
+    if (
+        not isinstance(execution, dict)
+        or execution.get("finished")
+        or execution.get("fenced")
+        or any(
+            execution.get(key) != getattr(principal, key)
+            for key in ("node_id", "role_id", "instance_id")
+        )
+    ):
+        raise ResearchError(
+            "execution_not_active",
+            "Task claim tools require a current confirmed execution grant",
+        )
+    instance = state.store.get_local("instances", principal.instance_id)
+    if not isinstance(instance, dict):
+        raise ResearchError(
+            "claim_requires_resident_instance",
+            "The claiming instance is not registered on this node",
+        )
+    return control, execution, instance
+
+
+def _claim_group(state, principal, instance):
+    config = state.config
+    group_id = instance.get("group_id")
+    group = config.groups.get(group_id) if isinstance(group_id, str) else None
+    if (
+        not isinstance(group, dict)
+        or group.get("character") != principal.role_id
+        or instance.get("role_id") != principal.role_id
+        or not group_claimable(config, group_id)
+    ):
+        raise ResearchError(
+            "claim_not_enabled",
+            "This instance group is not enabled for passive claiming",
+            {"group": group_id},
+        )
+    resolved = config.resolve(group_id)
+    return group_id, resolved
+
+
+def _visible_title(state, principal, material, record, record_id):
+    try:
+        projected = state._guard(principal).read(material, record)
+    except ResearchError:
+        return None
+    if not isinstance(projected, dict):
+        return None
+    domain = projected.get("domain") if isinstance(projected.get("domain"), dict) else {}
+    candidates = [projected.get("title"), projected.get("topic_title")]
+    candidates.extend(domain.get(field) for field in CLAIM_TITLE_FIELDS)
+    candidates.append(projected.get("body"))
+    for value in candidates:
+        if isinstance(value, str):
+            text_value = " ".join(value.split())
+            if text_value:
+                return text_value[:240]
+    return f"{material} · {record_id}"
+
+
+def _claim_candidates(state, control, principal, group_id, resolved, *, target=None):
+    from cordate.task_center import encode_task_id
+
+    config = state.config
+    claims = control.get("claims", {})
+    events = control.get("trigger_events", {})
+    ordered = []
+    for event_id, event in events.items():
+        if not isinstance(event, dict) or not isinstance(event.get("id"), str):
+            continue
+        if event.get("superseded") or not rule_enabled(config, event):
+            continue
+        ref = event.get("source")
+        if not isinstance(ref, dict):
+            continue
+        if target is not None and (ref.get("material"), ref.get("id")) != target:
+            continue
+        ordered.append(event)
+    ordered.sort(key=lambda item: (str(item.get("id")), str(item.get("trigger_id") or "")))
+    candidates, failures = [], []
+    for event in ordered:
+        ref = event["source"]
+        material, record_id = ref.get("material"), ref.get("id")
+        if not isinstance(material, str) or not isinstance(record_id, str):
+            continue
+        record = state.store.get_record(material, record_id)
+        if not isinstance(record, dict) or record.get("record_state") != event.get("source_state"):
+            failures.append({"code": "task_not_claimable", "reason": "source_unavailable"})
+            continue
+        raw_rule = config.raw.get("triggers", {}).get(event.get("trigger_id"))
+        if not isinstance(raw_rule, dict) or not matching(raw_rule, record):
+            failures.append({"code": "task_not_claimable", "reason": "condition_not_matched"})
+            continue
+        try:
+            requirements = requirements_from_record(record)
+        except ResearchError:
+            failures.append({"code": "task_not_claimable", "reason": "invalid_requirements"})
+            continue
+        if requirements.get("dispatch_mode") != "passive_claim":
+            failures.append({"code": "task_not_claimable", "reason": "not_passive_claim"})
+            continue
+        max_claims = requirements.get("max_claims")
+        if max_claims is not None:
+            live = sum(
+                1
+                for claim in claims.values()
+                if isinstance(claim, dict) and claim.get("task_ref") == ref
+            )
+            if live >= max_claims:
+                failures.append({"code": "claim_limit_reached"})
+                continue
+        role_id = principal.role_id
+        event_roles = event.get("roles") if isinstance(event.get("roles"), dict) else {}
+        role_count = event_roles.get(role_id, 0)
+        if isinstance(role_count, bool) or not isinstance(role_count, int) or role_count <= 0:
+            failures.append({"code": "task_not_claimable", "reason": "role_not_in_event"})
+            continue
+        role = config.characters.get(role_id, {})
+        completion = role.get("task_completion") or {}
+        if (
+            completion
+            and completion.get("material") in (None, material)
+            and task_result_matches(record, completion)
+        ):
+            failures.append({"code": "task_not_claimable", "reason": "task_completed"})
+            continue
+        eligibility = event_group_eligibility(
+            config, group_id, event, requirements, resolved=resolved
+        )
+        if not eligibility.get("matched"):
+            failures.append(
+                {
+                    "code": "eligibility_denied",
+                    "group_id": group_id,
+                    "reasons": copy.deepcopy(eligibility.get("reasons", [])),
+                }
+            )
+            continue
+        try:
+            readable = state.check_trigger_input(
+                {"event_id": event["id"], "index": 0, "attempt": 0},
+                principal,
+                allow_omission=True,
+            )
+        except ResearchError:
+            readable = False
+        if readable is not True:
+            failures.append({"code": "trigger_source_unreadable"})
+            continue
+        title = _visible_title(state, principal, material, record, record_id)
+        if title is None:
+            failures.append({"code": "trigger_source_unreadable"})
+            continue
+        event_results = event.get("results") if isinstance(event.get("results"), dict) else {}
+        event_closed = event.get("closed") if isinstance(event.get("closed"), dict) else {}
+        for index in range(role_count):
+            slot = slot_label(role_id, index)
+            if event.get("resolution") is not None or slot in event_results:
+                failures.append({"code": "task_not_claimable", "reason": "task_completed"})
+                continue
+            if slot in event_closed:
+                failures.append({"code": "task_not_claimable", "reason": "slot_closed"})
+                continue
+            key = slot_key(event["id"], role_id, index)
+            if claims.get(key) is not None:
+                failures.append({"code": "task_claimed"})
+                continue
+            normalized = {
+                field: copy.deepcopy(requirements[field])
+                for field in CLAIM_REQUIREMENT_FIELDS
+            }
+            item = {
+                "task_id": encode_task_id(material, record_id),
+                "material": material,
+                "record_id": record_id,
+                "title": title,
+                "rule_id": event.get("trigger_id"),
+                "event_id": event["id"],
+                "role_id": role_id,
+                "index": index,
+                "requirements": copy.deepcopy(normalized),
+                "created_at": record.get("created_at"),
+            }
+            candidates.append(
+                {
+                    "item": item,
+                    "task_key": key,
+                    "task_ref": {"material": material, "id": record_id},
+                    "trigger": {"event_id": event["id"], "index": index, "attempt": 0},
+                    "sort_key": (
+                        str(record.get("created_at") or ""),
+                        str(event["id"]),
+                        str(event.get("trigger_id") or ""),
+                        role_id,
+                        index,
+                        item["task_id"],
+                    ),
+                }
+            )
+    candidates.sort(key=lambda candidate: candidate["sort_key"])
+    return candidates, failures
+
+
+def available_claimable(state, principal, arguments):
+    """Read-only projection of passive_claim seats this instance may claim."""
+    limit = _claim_limit(arguments)
+    control, execution, instance = _claim_execution(state, principal)
+    if instance.get("status") == "closed":
+        return {"items": [], "reason": "instance_closed"}
+    if _bound_to_task(execution) or _bound_to_task(instance):
+        return {"items": [], "reason": "task_already_bound"}
+    if not state.config.raw.get("triggers"):
+        return {"items": [], "reason": "no_triggers"}
+    try:
+        group_id, resolved = _claim_group(state, principal, instance)
+    except ResearchError as exc:
+        return {"items": [], "reason": exc.code}
+    candidates, _ = _claim_candidates(
+        state, control, principal, group_id, resolved
+    )
+    items = [copy.deepcopy(candidate["item"]) for candidate in candidates[:limit]]
+    if not items:
+        return {"items": [], "reason": "no_claimable_tasks"}
+    return {"items": items}
+
+
+async def claim_passive_task(state, principal, arguments, *, operation_id):
+    """Claim one eligible passive_claim seat and bind it for the next round."""
+    if not isinstance(arguments, dict) or set(arguments) != {"task_id"}:
+        raise ResearchError("invalid_arguments", "task.claim accepts only task_id")
+    task_id = arguments.get("task_id")
+    if not isinstance(task_id, str) or not task_id.strip():
+        raise ResearchError("invalid_task_id", "A nonempty task identifier is required")
+    from cordate.task_center import decode_task_id
+
+    material, record_id = decode_task_id(task_id)
+    control, execution, instance = _claim_execution(state, principal)
+    if instance.get("status") == "closed" or instance.get("close_mode") == "immediate":
+        raise ResearchError(
+            "claim_requires_resident_instance",
+            "Closed or stopping instances cannot claim tasks",
+        )
+    if _bound_to_task(execution) or _bound_to_task(instance):
+        raise ResearchError(
+            "task_already_bound",
+            "This instance already has a bound task",
+        )
+    if not state.config.raw.get("triggers"):
+        raise ResearchError("task_not_claimable", "No trigger rules are configured")
+    group_id, resolved = _claim_group(state, principal, instance)
+    record = state.store.get_record(material, record_id)
+    if not isinstance(record, dict):
+        raise ResearchError("task_not_claimable", "Task record is absent")
+    try:
+        requirements = requirements_from_record(record)
+    except ResearchError:
+        raise ResearchError(
+            "task_not_claimable", "Task eligibility metadata is invalid"
+        ) from None
+    if requirements.get("dispatch_mode") != "passive_claim":
+        raise ResearchError("task_not_claimable", "Task is not dispatched as passive_claim")
+    candidates, failures = _claim_candidates(
+        state,
+        control,
+        principal,
+        group_id,
+        resolved,
+        target=(material, record_id),
+    )
+    if not candidates:
+        for code, message in (
+            ("claim_limit_reached", "Task has reached its passive claim limit"),
+            ("task_claimed", "Task seat already has a live claimant"),
+            ("eligibility_denied", "This instance group is not eligible for the task"),
+            ("trigger_source_unreadable", "This instance cannot read the task source"),
+        ):
+            failure = next((row for row in failures if row.get("code") == code), None)
+            if failure is not None:
+                details = {key: value for key, value in failure.items() if key != "code"}
+                raise ResearchError(code, message, details or None)
+        reasons = sorted({row.get("reason") for row in failures if row.get("reason")})
+        raise ResearchError(
+            "task_not_claimable",
+            "No open passive_claim seat matches this instance",
+            {"reasons": reasons} if reasons else None,
+        )
+    chosen = candidates[0]
+    task_key = chosen["task_key"]
+    task_ref = copy.deepcopy(chosen["task_ref"])
+    trigger = copy.deepcopy(chosen["trigger"])
+    command = {
+        "kind": "claim_task",
+        "execution_id": principal.execution_id,
+        "instance_id": principal.instance_id,
+        "node_id": principal.node_id,
+        "role_id": principal.role_id,
+        "task_key": task_key,
+        "task_ref": task_ref,
+        "trigger": trigger,
+        "claim_id": "claim_" + digest([operation_id, task_key]),
+    }
+    # Bind the resident instance locally *before* committing the shared claim.
+    # A crash before the control commit leaves a trigger-bound instance with no
+    # claim, which the normal reconciler safely stops without stranding a
+    # shared claim in the pool.  A crash after the commit then already has the
+    # local binding needed for the next round.
+    local_before = state.store.get_local("instances", principal.instance_id)
+    if not isinstance(local_before, dict):
+        raise ResearchError(
+            "claim_requires_resident_instance",
+            "The claiming instance is not registered on this node",
+        )
+    if _bound_to_task(local_before):
+        raise ResearchError(
+            "task_already_bound",
+            "This instance already has a bound task",
+        )
+    local = copy.deepcopy(local_before)
+    local.update(
+        task_key=task_key,
+        task_ref=copy.deepcopy(task_ref),
+        trigger=copy.deepcopy(trigger),
+        current_task=copy.deepcopy(task_ref),
+    )
+    local.pop("claim_candidate", None)
+    local.pop("next_run_at", None)
+    try:
+        state.store.put_local("instances", principal.instance_id, local)
+    except Exception as exc:
+        raise ResearchError(
+            "local_binding_failed",
+            "The local task binding could not be saved before claiming",
+            {"type": type(exc).__name__},
+        ) from exc
+    try:
+        receipt = await state.submit_control_change(command, operation_id=operation_id)
+    except BaseException:
+        state.store.put_local("instances", principal.instance_id, local_before)
+        raise
+    if not isinstance(receipt, dict):
+        # The shared result is uncertain. Keep the local binding so the normal
+        # reconciler either admits it (if the claim committed) or stops the
+        # unclaimed trigger without reopening a duplicate path.
+        return {
+            "status": "unknown",
+            "operation_id": operation_id,
+            "task_id": task_id,
+            "error": {
+                "code": "invalid_control_receipt",
+                "message": "Task claim receipt was not an object",
+            },
+        }
+    status = receipt.get("status")
+    if status == "rejected":
+        state.store.put_local("instances", principal.instance_id, local_before)
+        error = receipt.get("error")
+        return {
+            "status": "rejected",
+            "operation_id": receipt.get("operation_id", operation_id),
+            "task_id": task_id,
+            "error": copy.deepcopy(error)
+            if isinstance(error, dict)
+            else {"code": "claim_rejected", "message": "The shared claim was rejected"},
+        }
+    if status != "committed":
+        return {
+            **copy.deepcopy(receipt),
+            "status": status if isinstance(status, str) and status else "unknown",
+            "operation_id": receipt.get("operation_id", operation_id),
+            "task_id": task_id,
+        }
+    result = copy.deepcopy(receipt.get("result", receipt))
+    return {
+        "status": "committed",
+        "operation_id": receipt.get("operation_id", operation_id),
+        "task_id": task_id,
+        "result": result,
+        "next_round": True,
     }

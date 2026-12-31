@@ -258,6 +258,13 @@ const projectSettings = (() => {
     summary(values,cordateText("思考程度"),defs.reasoning_effort||cordateText("执行端默认"));
     defaults.append(values);panel.append(defaults);
 
+    const access=sheet(cordateText("本机执行权限"),'lock',button(cordateText("编辑"),editHostAccess),'host-access');
+    const accessValues=el('dl','setting-values');
+    summary(accessValues,cordateText("完全放开执行"),
+      snapshot.root.deployment.allow_host_environment===true?cordateText("已允许"):cordateText("未允许"));
+    access.append(accessValues,el('p','settings-hint',cordateText("开启后，设为「完全放开」的实例组可使用运行端原生 shell、文件和网络工具；仅影响本机。")));
+    panel.append(access);
+
     const add=button(cordateText("添加实例组"),addGroup,'settings-button add-instance-group');
     const plus=el('span','','+');plus.setAttribute('aria-hidden','true');add.prepend(plus);
     const byRole=groupsByRole();
@@ -588,6 +595,21 @@ const projectSettings = (() => {
       return doc;
     };
   }
+  async function editHostAccess(){
+    if(!await begin('agents.yaml',cordateText("本机执行权限"),cordateText("本机部署")))return;
+    const input=el('input');input.type='checkbox';
+    input.setAttribute('aria-label',cordateText("允许本机完全放开执行"));
+    input.checked=draft.doc.getIn(['deployment','allow_host_environment'])===true;
+    const label=el('label','setting-check');
+    label.append(input,document.createTextNode(cordateText("允许本机完全放开执行")));
+    fields.append(label,el('p','settings-hint',
+      cordateText("开启后，设为「完全放开」的实例组可使用运行端原生 shell、文件和网络工具，并访问本节点进程账户可访问的资源。此开关只影响本机，不会随共同配置发布。")));
+    input.onchange=()=>{
+      if(input.checked)draft.doc.setIn(['deployment','allow_host_environment'],true);
+      else remove(['deployment','allow_host_environment']);
+      touch();
+    };
+  }
   function publicationChoice(){
     if(!mayPublish())return;
     $('settings-scope').hidden=false;
@@ -689,6 +711,59 @@ const projectSettings = (() => {
       touch();
     };
   }
+  function runtimeInterval(parent,title,path,inherited){
+    const placeholder=inherited!=null&&inherited>0
+      ?cordateText("继承角色 · ")+inherited+cordateText(" 秒")
+      :cordateText("继承角色 · 不等待");
+    const input=textInput(title,path,{type:'number',min:0,placeholder,
+      hint:cordateText("0 表示不等待；留空继承角色。")});
+    parent.append(input.closest('label'));
+  }
+  function runtimeDailyAt(parent,title,path,inherited){
+    const raw=draft.doc.getIn(path);
+    const inheritedText=Array.isArray(inherited)?inherited.join(', '):(inherited||'');
+    const input=el('input');input.type='text';
+    input.value=Array.isArray(raw)?raw.join(', '):(raw??'');
+    input.placeholder=inheritedText?cordateText("继承角色 · ")+inheritedText:cordateText("继承角色 · 不定时");
+    const label=field(title,input,cordateText("每天的执行节点本地时间（HH:MM），多个用逗号分隔；留空继承角色。"));
+    input.oninput=()=>{
+      const values=input.value.split(/[,，\s]+/).map(item=>item.trim()).filter(Boolean);
+      if(!values.length)remove(path);
+      else draft.doc.setIn(path,values.length===1?values[0]:values);
+      touch();
+    };
+    parent.append(label);
+  }
+  function runtimeTimezone(parent,title,path,inherited){
+    const placeholder=inherited?cordateText("继承角色 · ")+inherited:cordateText("继承角色 · 本机时区");
+    const input=textInput(title,path,{placeholder,
+      hint:cordateText("IANA 时区名，例如 Asia/Shanghai；留空按执行节点本机时区。")});
+    parent.append(input.closest('label'));
+  }
+  function runtimeEnvironment(parent,path,inherited){
+    const allowed=snapshot.root.deployment.allow_host_environment===true;
+    const value=draft.doc.getIn(path)||'';
+    const select=el('select');
+    select.add(new Option(cordateText("继承角色 · ")+(inherited==='host'?cordateText("完全放开"):cordateText("受限")),''));
+    select.add(new Option(cordateText("受限（仅 Cordate 工具）"),'isolated'));
+    select.add(new Option(cordateText("完全放开（本机原生工具与网络）"),'host'));
+    select.value=value;
+    const warning=el('p','settings-hint settings-warning');warning.setAttribute('role','status');
+    const label=field(cordateText("运行环境"),select,cordateText("实例组可覆盖角色的运行环境。"));
+    parent.append(label,warning);
+    const sync=()=>{
+      const effective=select.value||inherited||'isolated';
+      warning.hidden=effective!=='host';
+      warning.textContent=effective!=='host'?'':allowed
+        ?cordateText("本运行组可使用运行端原生 shell、文件和网络工具，并访问本机进程账户可访问的资源。")
+        :cordateText("完全放开尚未在本机启用；请先在「本机执行权限」中允许，否则运行前会被拒绝。");
+    };
+    select.onchange=()=>{
+      if(select.value)draft.doc.setIn(path,select.value);else remove(path);
+      sync();touch();
+    };
+    sync();
+  }
   function executionFields(path,g,role,restore){
     const execution=inheritedExecution(g,role);
     const mode={single_round:cordateText("单轮循环"),goal:'Goal',flow:'Flow'}[execution.mode]||execution.mode;
@@ -704,14 +779,29 @@ const projectSettings = (() => {
       action.classList.add('group-run-restore');group.append(action);
     }
     const run=[...path,'execution'];
+    runtimeEnvironment(group,[...run,'environment'],execution.environment||'isolated');
     if(execution.mode==='goal')runtimeLimit(group,cordateText("Goal 时长（秒）"),[...run,'goal_duration_seconds'],execution.goal_duration_seconds,cordateText("秒"),false,
       {inherits:execution.inheritsGoalDuration});
     runtimeLimit(group,cordateText("最多运行轮次"),[...run,'loop','max_cycles'],execution.loop?.max_cycles,cordateText("轮"),true);
+    runtimeInterval(group,cordateText("循环间隔（秒）"),[...run,'loop','interval_seconds'],execution.loop?.interval_seconds);
+    runtimeDailyAt(group,cordateText("每日定时（本地时间）"),[...run,'loop','daily_at'],execution.loop?.daily_at);
+    runtimeTimezone(group,cordateText("定时所用时区"),[...run,'loop','timezone'],execution.loop?.timezone);
   }
   function groupFields(id,g){
     const path=['deployment','instance_groups',id],dep=snapshot.root.deployment,r=snapshot.roles[g.character];
     const capacity=Object.hasOwn(g,'count')?'count':'max_concurrent';
     textInput(capacity==='count'?cordateText("常驻实例数量"):cordateText("触发并发上限"),[...path,capacity],{type:'number',required:capacity==='count',emptyAsNull:capacity==='max_concurrent',placeholder:capacity==='count'?'':cordateText("无上限"),stepper:true,hint:capacity==='count'?cordateText("设为 0 时不分配常驻实例。"):cordateText("留空表示并发不限，0 表示本节点不承接。")});
+    const claimable=el('select');
+    for(const [value,label] of [['',cordateText("默认（按实例组类型）")],['true',cordateText("允许")],['false',cordateText("不允许")]]){
+      const option=el('option','',label);option.value=value;claimable.append(option);
+    }
+    claimable.value=Object.hasOwn(g,'claimable')?String(g.claimable):'';
+    field(cordateText("被动认领"),claimable,cordateText("常驻组默认允许、触发并发组默认不允许；可显式覆盖。"));
+    claimable.onchange=()=>{
+      if(claimable.value==='')remove([...path,'claimable']);
+      else draft.doc.setIn([...path,'claimable'],claimable.value==='true');
+      touch();
+    };
     executionFields(path,g,r,()=>{
       for(const key of legacyExecutionKeys)remove([...path,'execution',key]);
       if(roleExecution(r).mode!=='goal'){

@@ -6,13 +6,87 @@ import json
 import sys
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock, patch
 
 from cordate.errors import ResearchError
 from cordate_executors.base import ConfirmedCancellation, ExecutionContext
-from cordate_executors.codex_app import CodexAppAdapter, only_expected_tools
+from cordate_executors.codex_app import (
+    CodexAppAdapter,
+    app_server_command,
+    host_thread,
+    isolated_thread,
+    normalize_environment,
+    only_expected_tools,
+    thread_start_params,
+    write_host_catalog,
+    write_isolated_catalog,
+)
 from cordate_executors.cli import CLIAdapter
+
+
+def command_options(command):
+    options = {}
+    for index, value in enumerate(command):
+        if value == "-c" and index + 1 < len(command):
+            key, _, raw = command[index + 1].partition("=")
+            options[key] = json.loads(raw)
+    return options
+
+
+class FakeRpcProcess:
+    """In-process App Server fixture that never contacts a model provider."""
+
+    def __init__(self):
+        self.stdout = asyncio.StreamReader()
+        self.stdin = self
+        self.returncode = None
+        self.pid = 4321
+        self.sent = []
+        self.count = 0
+        self.current = None
+
+    def reply(self, data):
+        self.stdout.feed_data((json.dumps(data) + "\n").encode())
+
+    def write(self, line):
+        request = json.loads(line)
+        method = request.get("method")
+        self.sent.append(request)
+        if method == "initialized":
+            return
+        result = {}
+        if method == "thread/start":
+            self.count += 1
+            self.current = "thread-" + str(self.count)
+            result = {"model": "test", "modelProvider": "openai", "thread": {"id": self.current}}
+        elif method == "thread/resume":
+            self.current = request["params"]["threadId"]
+            result = {"model": "test", "modelProvider": "openai", "thread": {"id": self.current}}
+        elif method == "turn/start":
+            result = {"turn": {"id": "turn-" + str(self.count)}}
+        self.reply({"id": request["id"], "result": result})
+        if method == "turn/start":
+            self.reply(
+                {
+                    "method": "turn/completed",
+                    "params": {
+                        "threadId": self.current,
+                        "turn": {"id": "turn-" + str(self.count), "status": "completed"},
+                    },
+                }
+            )
+
+    def close(self):
+        self.returncode = 0
+        self.stdout.feed_eof()
+
+    async def wait(self):
+        return self.returncode
+
+    async def drain(self):
+        pass
 
 
 class CodexToolSurface(unittest.TestCase):
@@ -46,6 +120,109 @@ class CodexToolSurface(unittest.TestCase):
                 ["state__get"],
             )
         )
+
+
+class CodexEnvironmentOptions(unittest.TestCase):
+    def test_host_command_catalog_and_thread_enable_native_tools(self):
+        entry = {
+            "slug": "fixture",
+            "shell_type": "unified_exec",
+            "apply_patch_tool_type": "freeform",
+            "tool_mode": "code_mode_only",
+            "multi_agent_version": "v2",
+            "experimental_supported_tools": ["multi_agent_v2_in_code_mode"],
+            "supports_search_tool": True,
+            "node_repl_disabled": False,
+        }
+        descriptors = [
+            {
+                "type": "function",
+                "name": "state__query",
+                "description": "Query state",
+                "inputSchema": {"type": "object", "properties": {}},
+                "deferLoading": False,
+            }
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            host_catalog = Path(tmp) / "models-host.json"
+            isolated_catalog = Path(tmp) / "models.json"
+            write_host_catalog(entry, host_catalog)
+            write_isolated_catalog(entry, isolated_catalog)
+
+            self.assertEqual({"models": [entry]}, json.loads(host_catalog.read_text()))
+            isolated_entry = json.loads(isolated_catalog.read_text())["models"][0]
+            self.assertEqual("disabled", isolated_entry["shell_type"])
+            self.assertIsNone(isolated_entry["tool_mode"])
+            self.assertIsNone(isolated_entry["apply_patch_tool_type"])
+            self.assertEqual([], isolated_entry["experimental_supported_tools"])
+            self.assertTrue(isolated_entry["node_repl_disabled"])
+
+            host_options = command_options(
+                app_server_command("codex", host_catalog, environment="host")
+            )
+            isolated_options = command_options(app_server_command("codex", isolated_catalog))
+            self.assertEqual(
+                isolated_options,
+                command_options(
+                    app_server_command("codex", isolated_catalog, environment="isolated")
+                ),
+            )
+            self.assertEqual(str(host_catalog), host_options["model_catalog_json"])
+            self.assertEqual("openai", host_options["model_provider"])
+            self.assertIs(True, host_options["features.shell_tool"])
+            self.assertIs(True, host_options["features.unified_exec"])
+            self.assertIs(True, host_options["features.view_image"])
+            for key, value in host_options.items():
+                if key.startswith("features."):
+                    self.assertIsNot(False, value, key)
+            self.assertNotIn("web_search", host_options)
+            self.assertNotIn("project_doc_max_bytes", host_options)
+            self.assertNotIn("tools.update_plan.enabled", host_options)
+            self.assertNotIn("tools.experimental_request_user_input.enabled", host_options)
+
+            # The isolated process keeps every restriction from the previous contract.
+            self.assertEqual("disabled", isolated_options["web_search"])
+            self.assertEqual(0, isolated_options["project_doc_max_bytes"])
+            self.assertIs(False, isolated_options["tools.update_plan.enabled"])
+            self.assertIs(
+                False, isolated_options["tools.experimental_request_user_input.enabled"]
+            )
+            for feature in (
+                "shell_tool",
+                "unified_exec",
+                "view_image",
+                "apps",
+                "plugins",
+                "remote_plugin",
+                "memories",
+                "hooks",
+                "multi_agent",
+                "multi_agent_v2",
+                "code_mode",
+                "code_mode_host",
+                "default_mode_request_user_input",
+                "goals",
+            ):
+                self.assertIs(False, isolated_options["features." + feature], feature)
+
+            host = host_thread("fixture", "/tmp/work", descriptors, persist=True)
+            isolated = isolated_thread("fixture", "/tmp/work", descriptors, persist=True)
+            self.assertEqual(
+                host, thread_start_params(
+                    "fixture", "/tmp/work", descriptors, persist=True, environment="host"
+                )
+            )
+            self.assertEqual("danger-full-access", host["sandbox"])
+            self.assertEqual("never", host["approvalPolicy"])
+            self.assertFalse(host["ephemeral"])
+            self.assertIs(descriptors, host["dynamicTools"])
+            self.assertEqual("read-only", isolated["sandbox"])
+            self.assertEqual("never", isolated["approvalPolicy"])
+            self.assertEqual("isolated", normalize_environment(None))
+            with self.assertRaises(ResearchError) as invalid:
+                normalize_environment("container")
+            self.assertEqual("executor_configuration", invalid.exception.code)
+
 
 class CodexResumeTests(unittest.IsolatedAsyncioTestCase):
     async def test_pre_workspace_thread_keeps_original_optional_tool_set(self):
@@ -482,3 +659,273 @@ for line in sys.stdin:
                 self.assertEqual("invalid_session",(await adapter.run(spec,ctx))["error"]["code"])
                 self.assertEqual(1,launch.await_count)
                 await adapter.close()
+
+
+class CodexEnvironmentTests(unittest.IsolatedAsyncioTestCase):
+    async def test_capabilities_and_host_preflight_expose_host_environment(self):
+        adapter = CodexAppAdapter({"kind": "codex", "command": sys.executable})
+        model = "host-fixture"
+        entry = {"slug": model, "supported_reasoning_levels": [{"effort": "high"}]}
+        adapter._catalog = {model: entry}
+
+        async def protocol():
+            adapter._effort_protocol = adapter._resume_protocol = adapter._steer_protocol = True
+            return True
+
+        async def catalog(_command, _directory, _env):
+            return {"models": [entry]}
+
+        base = {
+            "available": True,
+            "context_isolation": False,
+            "reasoning_effort": False,
+            "host_environment": False,
+        }
+        with (
+            patch.object(CLIAdapter, "capabilities", AsyncMock(return_value=base)),
+            patch.object(adapter, "_supports_isolated_threads", side_effect=protocol),
+            patch("cordate.executor_catalog.read_codex_directory", side_effect=catalog),
+            patch(
+                "cordate_executors.codex_app.verify_tool_surface",
+                AsyncMock(return_value=True),
+            ) as check,
+        ):
+            caps = await adapter.capabilities()
+            self.assertTrue(caps["host_environment"])
+            self.assertTrue(caps["context_isolation"])
+
+            host_report = await adapter.preflight(model, environment="host")
+            check.assert_not_awaited()
+            self.assertTrue(host_report["host_environment"])
+            self.assertEqual(["high"], host_report["reasoning_efforts"])
+            with self.assertRaises(ResearchError) as missing:
+                await adapter.preflight("missing", environment="host")
+            self.assertEqual("model_not_supported", missing.exception.code)
+
+            isolated_report = await adapter.preflight(model)
+            check.assert_awaited_once_with(adapter.command, entry)
+            self.assertTrue(isolated_report["host_environment"])
+            self.assertEqual(["high"], isolated_report["reasoning_efforts"])
+
+        unavailable = CodexAppAdapter({"kind": "codex", "command": sys.executable})
+        with patch.object(
+            CLIAdapter,
+            "capabilities",
+            AsyncMock(return_value={"available": False, "host_environment": False}),
+        ):
+            caps = await unavailable.capabilities()
+            self.assertFalse(caps["host_environment"])
+
+    async def test_host_and_isolated_hosts_use_separate_cache_and_catalog(self):
+        started = []
+
+        async def start(args, home, env):
+            host = SimpleNamespace(
+                failed=False,
+                closing=False,
+                retired=False,
+                leases=0,
+                cleanup_tasks=set(),
+                exited=asyncio.Event(),
+                process=SimpleNamespace(pid=400 + len(started)),
+                close=AsyncMock(),
+            )
+            started.append((args, home, env, host))
+            return host
+
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch("cordate_executors.codex_app.CodexHost.start", side_effect=start),
+        ):
+            adapter = CodexAppAdapter({})
+            self.addAsyncCleanup(adapter.close)
+            home = Path(tmp) / "shared-home"
+            auth = Path(tmp) / "absent"
+            entry = [
+                {
+                    "slug": "fixture",
+                    "shell_type": "unified_exec",
+                    "tool_mode": "code_mode_only",
+                }
+            ]
+            isolated = await adapter._host(home, entry, {}, auth)
+            isolated.leases = 1
+            host = await adapter._host(home, entry, {}, auth, environment="host")
+            self.assertIsNot(isolated, host)
+            self.assertEqual(2, len(started))
+
+            isolated_options = command_options(started[0][0])
+            host_options = command_options(started[1][0])
+            self.assertIs(False, isolated_options["features.shell_tool"])
+            self.assertIs(True, host_options["features.shell_tool"])
+            self.assertEqual("models.json", Path(isolated_options["model_catalog_json"]).name)
+            self.assertEqual(
+                "models-host.json", Path(host_options["model_catalog_json"]).name
+            )
+            isolated_catalog = json.loads(
+                Path(isolated_options["model_catalog_json"]).read_text()
+            )
+            host_catalog = json.loads(Path(host_options["model_catalog_json"]).read_text())
+            self.assertEqual("disabled", isolated_catalog["models"][0]["shell_type"])
+            self.assertEqual(entry, host_catalog["models"])
+
+            # Each environment reuses only its own process entry.
+            self.assertIs(
+                host, await adapter._host(home, entry, {}, auth, environment="host")
+            )
+            self.assertIs(isolated, await adapter._host(home, entry, {}, auth))
+            self.assertEqual(2, len(started))
+
+    async def test_host_run_uses_danger_full_access_and_rejects_cross_environment_resume(self):
+        entry = {
+            "slug": "test",
+            "shell_type": "unified_exec",
+            "apply_patch_tool_type": "freeform",
+            "tool_mode": "code_mode_only",
+        }
+        tool = {
+            "id": "state.query",
+            "name": "state.query",
+            "description": "Query",
+            "input_schema": {"type": "object", "properties": {}},
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            adapter = CodexAppAdapter({})
+            self.addAsyncCleanup(adapter.close)
+            adapter._catalog = {"test": entry}
+            proc = FakeRpcProcess()
+            with (
+                patch.object(adapter, "preflight", AsyncMock(return_value={})),
+                patch("asyncio.create_subprocess_exec", AsyncMock(return_value=proc)) as launch,
+            ):
+                ctx = ExecutionContext(None, AsyncMock(), AsyncMock(), AsyncMock(), tmp)
+                spec = {
+                    "execution_id": "host-1",
+                    "mode": "single_round",
+                    "environment": "host",
+                    "model": "test",
+                    "instance_id": "i",
+                    "project_id": "p",
+                    "node_id": "n",
+                    "role_id": "r",
+                    "owner": "local",
+                    "model_admission": {"model": "test", "source": "cli:codex"},
+                    "prompt": "host task",
+                    "tools": [tool],
+                    "requires_session_resume": True,
+                    "session": {"action": "new"},
+                }
+                result = await adapter.run(spec, ctx)
+                self.assertEqual("completed", result["reason"])
+                session_id = result["session_id"]
+                start = next(
+                    request for request in proc.sent if request["method"] == "thread/start"
+                )
+                params = start["params"]
+                self.assertEqual("danger-full-access", params["sandbox"])
+                self.assertEqual("never", params["approvalPolicy"])
+                self.assertFalse(params["ephemeral"])
+                self.assertEqual(
+                    ["state__query"], [item["name"] for item in params["dynamicTools"]]
+                )
+
+                host_options = command_options(launch.await_args.args)
+                self.assertIs(True, host_options["features.shell_tool"])
+                self.assertIs(True, host_options["features.unified_exec"])
+                self.assertIs(True, host_options["features.view_image"])
+                self.assertNotIn("web_search", host_options)
+                host_catalog = json.loads(
+                    Path(host_options["model_catalog_json"]).read_text()
+                )
+                self.assertEqual(entry, host_catalog["models"][0])
+                host_home = Path(launch.await_args.kwargs["cwd"])
+                self.assertEqual(
+                    Path(tmp).resolve() / ".codex-hosts", host_home.parent
+                )
+                self.assertEqual(
+                    str(host_home), launch.await_args.kwargs["env"]["CODEX_HOME"]
+                )
+
+                # The same host environment resumes the thread with host settings.
+                spec.update(session={"action": "resume", "id": session_id}, execution_id="host-2")
+                resumed = await adapter.run(spec, ctx)
+                self.assertEqual("completed", resumed["reason"])
+                self.assertEqual(session_id, resumed["session_id"])
+                resume = next(
+                    request
+                    for request in reversed(proc.sent)
+                    if request["method"] == "thread/resume"
+                )
+                self.assertEqual("danger-full-access", resume["params"]["sandbox"])
+                self.assertEqual("never", resume["params"]["approvalPolicy"])
+                self.assertEqual(1, launch.await_count)
+
+                # Switching environments must not silently reuse the host thread.
+                spec.update(
+                    session={"action": "resume", "id": session_id},
+                    execution_id="iso-1",
+                    environment="isolated",
+                )
+                denied = await adapter.run(spec, ctx)
+                self.assertEqual("invalid_session", denied["error"]["code"])
+                self.assertEqual({"lookup": "missing_home"}, denied["error"]["details"])
+                self.assertEqual(1, launch.await_count)
+
+    async def test_isolated_run_keeps_read_only_and_stripped_tool_surface(self):
+        entry = {
+            "slug": "test",
+            "shell_type": "unified_exec",
+            "apply_patch_tool_type": "freeform",
+            "tool_mode": "code_mode_only",
+            "node_repl_disabled": False,
+        }
+        tool = {
+            "id": "state.query",
+            "name": "state.query",
+            "description": "Query",
+            "input_schema": {"type": "object", "properties": {}},
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            adapter = CodexAppAdapter({})
+            self.addAsyncCleanup(adapter.close)
+            adapter._catalog = {"test": entry}
+            proc = FakeRpcProcess()
+            with (
+                patch.object(adapter, "preflight", AsyncMock(return_value={})),
+                patch("asyncio.create_subprocess_exec", AsyncMock(return_value=proc)) as launch,
+            ):
+                ctx = ExecutionContext(None, AsyncMock(), AsyncMock(), AsyncMock(), tmp)
+                spec = {
+                    "execution_id": "iso-1",
+                    "mode": "single_round",
+                    "model": "test",
+                    "instance_id": "i",
+                    "project_id": "p",
+                    "node_id": "n",
+                    "role_id": "r",
+                    "owner": "local",
+                    "model_admission": {"model": "test", "source": "cli:codex"},
+                    "prompt": "isolated task",
+                    "tools": [tool],
+                    "session": {"action": "new"},
+                }
+                result = await adapter.run(spec, ctx)
+                self.assertEqual("completed", result["reason"])
+                start = next(
+                    request for request in proc.sent if request["method"] == "thread/start"
+                )
+                self.assertEqual("read-only", start["params"]["sandbox"])
+                self.assertEqual("never", start["params"]["approvalPolicy"])
+                options = command_options(launch.await_args.args)
+                self.assertIs(False, options["features.shell_tool"])
+                self.assertIs(False, options["features.unified_exec"])
+                self.assertIs(False, options["features.code_mode"])
+                self.assertEqual("disabled", options["web_search"])
+                self.assertEqual(0, options["project_doc_max_bytes"])
+                catalog = json.loads(Path(options["model_catalog_json"]).read_text())
+                self.assertEqual("disabled", catalog["models"][0]["shell_type"])
+                self.assertIsNone(catalog["models"][0]["tool_mode"])
+                isolated_home = Path(launch.await_args.kwargs["cwd"])
+                self.assertEqual(
+                    Path(tmp).resolve() / ".codex-hosts", isolated_home.parent
+                )

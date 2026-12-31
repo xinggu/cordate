@@ -412,6 +412,7 @@ class PiAdapter(Adapter):
         )
         return capabilities(
             context_isolation=True,
+            host_environment=True,
             native_goal=True,
             resume_session=True,
             reasoning_effort=True,
@@ -504,11 +505,17 @@ class PiAdapter(Adapter):
                                                                                 cwd=context.work_directory)))
             if self._closed:
                 raise ResearchError("driver_closed", "Pi 执行端已关闭。")
+            environment = spec.get("environment") or "isolated"
+            if environment not in {"isolated", "host"}:
+                raise ResearchError(
+                    "executor_configuration", "Unsupported execution environment"
+                )
             mapping = tool_mapping(tools)
             command = {k:spec[k] for k in ("model", "mode", "session", "prompt")}
             command["system_prompt"] = spec.get("system_prompt", "")
             command["source"] = spec["model_admission"]["source"]
             command.update(self.options)
+            command["environment"] = environment
             command.update(reasoning_effort=spec.get("reasoning_effort") or self.options.get("reasoning_effort"),
                            tools=[{**d, "wire_name":tool_name(d.get("id", d["name"]))} for d in tools])
             await await_owned(asyncio.create_task(worker.spawn(self,eid,directory,context.work_directory)))

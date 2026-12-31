@@ -75,6 +75,8 @@ class WorkbenchPluginTests(unittest.IsolatedAsyncioTestCase):
                     {
                         "open_workbench",
                         "project_status",
+                        "task_center",
+                        "dispatch_task",
                         "manage_project",
                         "configuration_directories",
                         "configure_environment",

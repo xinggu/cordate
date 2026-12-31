@@ -216,6 +216,25 @@ def specs():
             },
             ("result",),
         ),
+        "task.available": (
+            "查询当前可申领的 passive_claim 任务。仅已启用 claimable 的实例组中尚未绑定任务的实例可调用；只读。",
+            {
+                "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50,
+                    "description": "最多返回的任务席位数量，默认 20",
+                },
+            },
+            (),
+        ),
+        "task.claim": (
+            "声明申领任务池中一个符合资格的任务。仅已启用 claimable 的实例组中尚未绑定任务的实例可调用；成功后领取被保留，本轮结束，下一轮将获得绑定任务输入；不要在当前轮开始研究。",
+            {
+                "task_id": text("task.available 返回的任务编号"),
+            },
+            ("task_id",),
+        ),
         "task.discuss": (
             "在本次任务讨论中阅读或发言。承办者点名提问时可以填 wait:true，发出后结束本轮并挂起。收到对方引用该问题的答复后自动继续原任务。回答追问时填 reply_to 为原问题的消息序号。讨论消息只用于协作。",
             {

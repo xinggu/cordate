@@ -3,12 +3,13 @@ import json
 
 from cordate.errors import ResearchError
 from cordate.state.store import INSTANCE_PRIORITY
+from .read_tasks import cancellable_sql
 
 CREATED = "coalesce(json_extract(value,'$.created_at'),'')"
 CLOSED = "(json_extract(value,'$.status') IS 'closed')"
 STANDING = "json_extract(value,'$.slot') IS NOT NULL"
 LIMIT = 40
-FIELDS = ("role_id", "group_id", "status", "cycles", "step_index", "slot", "created_at")
+FIELDS = ("role_id", "group_id", "status", "cycles", "step_index", "slot", "created_at", "next_run_at")
 OPERATOR_FIELDS = ("step_id", "reason", "blocked_reason")
 STATUS_LABELS = {"closed":"已结束", "idle":"空闲", "running":"运行中", "prepared":"已准备",
                  "starting":"启动中", "stopping":"停止中", "unknown":"待确认", "blocked":"启动受阻",
@@ -51,21 +52,31 @@ def _run_config(node, item, eid, flow_id, groups):
         # Project only display fields; the execution record contains credentials, prompts and tool bindings.
         row = db.execute("""SELECT json_extract(value,'$.spec.executor','$.executor_config.kind','$.spec.model',
             '$.spec.reasoning_effort','$.spec.mode','$.spec.flow_id','$.spec.step_id','$.spec.session.action',
-            '$.spec.goal_duration_seconds','$.resolved.execution.loop.max_cycles',
+            '$.spec.goal_duration_seconds','$.spec.environment',
             '$.spec.limits.execution_time_limit','$.spec.limits.token_limit'),
             json_extract(value,'$.executor_config.options.reasoning_effort'),
             json_extract(value,'$.executor_config.options.reasoning.effort'),
-            json_type(value,'$.resolved.execution.loop.max_cycles'),
+            json_extract(value,'$.resolved.execution.loop'),
             json_type(value,'$.spec.limits.execution_time_limit'),json_type(value,'$.spec.limits.token_limit') FROM local
             WHERE namespace='executions' AND key=? AND json_type(value,'$.spec')='object'""", (eid,)).fetchone()
         if row:
             keys = ("executor","executor_kind","model","reasoning_effort","mode","flow_id","step_id","session",
-                    "goal_duration_seconds","max_cycles","time_limit","token_limit")
+                    "goal_duration_seconds","environment","time_limit","token_limit")
             config = dict(zip(keys, json.loads(row[0])))
+            config["environment"] = config.get("environment") or "isolated"
+            loop = json.loads(row[3]) if row[3] else {}
             if (config["executor"] or "").startswith("host:"):
                 config.update(executor="host",executor_kind="host")
             config["reasoning_effort"] = config["reasoning_effort"] or _binding_effort(config["executor_kind"],row[1],row[2])
-            for key, field_type in zip(("max_cycles","time_limit","token_limit"), row[3:]):
+            if "max_cycles" in loop:
+                config["max_cycles"] = loop["max_cycles"]
+            if loop.get("interval_seconds") is not None:
+                config["interval_seconds"] = loop["interval_seconds"]
+            if loop.get("daily_at"):
+                config["daily_at"] = loop["daily_at"]
+            if loop.get("timezone"):
+                config["timezone"] = loop["timezone"]
+            for key, field_type in zip(("time_limit","token_limit"), row[4:]):
                 if field_type is None:
                     del config[key]
             return {"source":source, **config}
@@ -90,12 +101,20 @@ def _run_config(node, item, eid, flow_id, groups):
         reasoning = options.get("reasoning")
         effort = resolved["reasoning_effort"] or _binding_effort(
             kind, options.get("reasoning_effort"), reasoning.get("effort") if isinstance(reasoning,dict) else None)
+        loop = resolved["execution"].get("loop", {})
         groups[key] = {**{k:resolved[k] for k in ("model","mode","flow_id","step_id","goal_duration_seconds")},
                        "source":"group","executor":"host" if host else executor,
                        "executor_kind":kind, "reasoning_effort":effort,
                        "session":resolved["session"].get("action"),
-                       "max_cycles":resolved["execution"].get("loop",{}).get("max_cycles"),
+                       "environment":resolved["execution"].get("environment","isolated"),
+                       "max_cycles":loop.get("max_cycles"),
                        "time_limit":limits["execution_time_limit"], "token_limit":limits["token_limit"]}
+        if loop.get("interval_seconds") is not None:
+            groups[key]["interval_seconds"] = loop["interval_seconds"]
+        if loop.get("daily_at"):
+            groups[key]["daily_at"] = loop["daily_at"]
+        if loop.get("timezone"):
+            groups[key]["timezone"] = loop["timezone"]
     return groups[key]
 
 
@@ -192,3 +211,277 @@ def instance_page(node, scope, q, before, before_id, selected, *, operator, befo
     if cursor and scope != "standing":
         cursor["before_rank"] = rows[LIMIT-1][0]
     return {"items":items,"next":cursor,"selected":pinned,"standing_count":total}
+
+
+_ACTIVE_DISPLAY_STATES = frozenset({"running", "starting", "admitting", "settling"})
+_MAX_BUCKET_INSTANCES = 50
+
+
+def _group_display_config(node, gid):
+    group = node.config.groups.get(gid)
+    if not group:
+        return None
+    capacity_mode = "standing" if "count" in group else "trigger"
+    configured_capacity = group.get("count") if capacity_mode == "standing" else group.get("max_concurrent")
+    try:
+        resolved = node.config.resolve(gid)
+    except ResearchError:
+        return {
+            "group_id": gid,
+            "capacity_mode": capacity_mode,
+            "configured_capacity": configured_capacity,
+            "executor": None,
+            "executor_kind": None,
+            "model": None,
+            "reasoning_effort": None,
+            "mode": None,
+            "flow_id": None,
+            "step_id": None,
+            "source": "group",
+        }
+    executor = resolved["executor"]
+    host = node.config.deployment.get("execution_source") == "host"
+    binding = {} if host else node.config.raw.get("executors", {}).get(executor, {})
+    options = binding.get("options", {})
+    kind = "host" if host else binding.get("kind")
+    reasoning = options.get("reasoning")
+    effort = resolved["reasoning_effort"] or _binding_effort(
+        kind, options.get("reasoning_effort"), reasoning.get("effort") if isinstance(reasoning, dict) else None
+    )
+    return {
+        "group_id": gid,
+        "capacity_mode": capacity_mode,
+        "configured_capacity": configured_capacity,
+        "executor": "host" if host else executor,
+        "executor_kind": kind,
+        "model": resolved["model"],
+        "reasoning_effort": effort,
+        "mode": resolved["mode"],
+        "flow_id": resolved["flow_id"],
+        "step_id": resolved["step_id"],
+        "source": "group",
+    }
+
+
+def _config_key(cfg):
+    return (
+        cfg.get("group_id") or "",
+        cfg.get("capacity_mode") or "",
+        cfg.get("executor") or "",
+        cfg.get("executor_kind") or "",
+        cfg.get("model") or "",
+        cfg.get("reasoning_effort") or "",
+        cfg.get("mode") or "",
+        cfg.get("flow_id") or "",
+    )
+
+
+def _new_config_bucket(cfg):
+    return {
+        "group_id": cfg.get("group_id"),
+        "capacity_mode": cfg.get("capacity_mode") or "standing",
+        "configured_capacity": cfg.get("configured_capacity"),
+        "executor": cfg.get("executor"),
+        "executor_kind": cfg.get("executor_kind"),
+        "model": cfg.get("model"),
+        "reasoning_effort": cfg.get("reasoning_effort"),
+        "mode": cfg.get("mode"),
+        "flow_id": cfg.get("flow_id"),
+        "step_id": cfg.get("step_id"),
+        "source": cfg.get("source") or "unknown",
+        "count": 0,
+        "standing_count": 0,
+        "triggered_count": 0,
+        "running_count": 0,
+        "active_count": 0,
+        "idle_count": 0,
+        "blocked_count": 0,
+        "by_status": {},
+        "instances": [],
+        "instances_truncated": False,
+    }
+
+
+def _new_role_entry(role_id, name):
+    return {
+        "role_id": role_id,
+        "name": name,
+        "total": 0,
+        "standing_count": 0,
+        "triggered_count": 0,
+        "running_count": 0,
+        "active_count": 0,
+        "idle_count": 0,
+        "blocked_count": 0,
+        "configured_standing": 0,
+        "configured_trigger_capacity": 0,
+        "by_status": {},
+        "_buckets": {},
+    }
+
+
+def instance_overview(node, *, operator=False):
+    """Aggregate current live instances (standing + active triggered) by role and configuration."""
+    roles = {}
+    for role_id, role in node.config.characters.items():
+        roles[role_id] = _new_role_entry(role_id, role.get("name") or role_id)
+
+    for gid, group in node.config.groups.items():
+        role_id = group.get("character")
+        if not role_id:
+            continue
+        entry = roles.get(role_id)
+        if entry is None:
+            entry = _new_role_entry(role_id, role_id)
+            roles[role_id] = entry
+        cfg = _group_display_config(node, gid)
+        if not cfg:
+            continue
+        cap = cfg["configured_capacity"]
+        if cfg["capacity_mode"] == "standing" and isinstance(cap, int):
+            entry["configured_standing"] += cap
+        elif cfg["capacity_mode"] == "trigger" and isinstance(cap, int):
+            entry["configured_trigger_capacity"] += cap
+        key = _config_key(cfg)
+        if key not in entry["_buckets"]:
+            entry["_buckets"][key] = _new_config_bucket(cfg)
+
+    sql = f"""SELECT
+        key AS instance_id,
+        (SELECT number FROM instance_numbers WHERE instance_id=local.key) AS instance_number,
+        {DISPLAY} AS display_status,
+        {BLOCK} AS driver_block,
+        json_extract(value,'$.current_execution') AS run_id,
+        json_extract(value,'$.flow_id') AS flow_id,
+        json_extract(value,'$.role_id') AS role_id,
+        json_extract(value,'$.group_id') AS group_id,
+        json_extract(value,'$.status') AS status,
+        json_extract(value,'$.cycles') AS cycles,
+        json_extract(value,'$.step_index') AS step_index,
+        json_extract(value,'$.step_id') AS step_id,
+        json_extract(value,'$.slot') AS slot
+        FROM local
+        WHERE namespace='instances' AND {CLOSED}=0
+        ORDER BY {INSTANCE_PRIORITY} ASC, {CREATED} DESC, key DESC"""
+
+    db = node.store.db
+    with node.store.transaction(immediate=False), cancellable_sql(db):
+        rows = db.execute(sql).fetchall()
+        group_cache = {}
+        for row in rows:
+            item = dict(row)
+            role_id = item.get("role_id") or item.get("group_id") or "unknown"
+            entry = roles.get(role_id)
+            if entry is None:
+                entry = _new_role_entry(role_id, role_id)
+                roles[role_id] = entry
+
+            display_status = item.get("display_status") or item.get("status") or "unknown"
+            is_standing = item.get("slot") is not None
+            capacity_mode = "standing" if is_standing else "trigger"
+            run_cfg = None
+            try:
+                run_cfg = _run_config(node, item, item.get("run_id"), item.get("flow_id"), group_cache)
+            except ResearchError:
+                run_cfg = None
+
+            gid = item.get("group_id")
+            group_def = node.config.groups.get(gid) if gid else None
+            configured_capacity = None
+            if group_def:
+                if capacity_mode == "standing" and "count" in group_def:
+                    configured_capacity = group_def.get("count")
+                elif capacity_mode == "trigger" and "max_concurrent" in group_def:
+                    configured_capacity = group_def.get("max_concurrent")
+
+            cfg = {
+                "group_id": gid,
+                "capacity_mode": capacity_mode,
+                "configured_capacity": configured_capacity,
+                "executor": run_cfg.get("executor") if run_cfg else None,
+                "executor_kind": run_cfg.get("executor_kind") if run_cfg else None,
+                "model": run_cfg.get("model") if run_cfg else None,
+                "reasoning_effort": run_cfg.get("reasoning_effort") if run_cfg else None,
+                "mode": run_cfg.get("mode") if run_cfg else None,
+                "flow_id": run_cfg.get("flow_id") if run_cfg else item.get("flow_id"),
+                "step_id": (run_cfg.get("step_id") if run_cfg else None) or item.get("step_id"),
+                "source": run_cfg.get("source") if run_cfg else "unknown",
+            }
+            key = _config_key(cfg)
+            bucket = entry["_buckets"].get(key)
+            if bucket is None:
+                bucket = _new_config_bucket(cfg)
+                entry["_buckets"][key] = bucket
+
+            for target in (entry, bucket):
+                if "total" in target:
+                    target["total"] += 1
+                else:
+                    target["count"] += 1
+                if is_standing:
+                    target["standing_count"] += 1
+                else:
+                    target["triggered_count"] += 1
+                if display_status == "running":
+                    target["running_count"] += 1
+                if display_status in _ACTIVE_DISPLAY_STATES:
+                    target["active_count"] += 1
+                if display_status == "idle":
+                    target["idle_count"] += 1
+                if display_status == "blocked":
+                    target["blocked_count"] += 1
+                target["by_status"][display_status] = target["by_status"].get(display_status, 0) + 1
+
+            if len(bucket["instances"]) < _MAX_BUCKET_INSTANCES:
+                inst = {
+                    "instance_id": item["instance_id"],
+                    "instance_number": item.get("instance_number"),
+                    "role_id": role_id,
+                    "group_id": gid,
+                    "display_status": display_status,
+                    "slot": item.get("slot"),
+                    "cycles": item.get("cycles") or 0,
+                    "step_id": cfg.get("step_id"),
+                }
+                if operator and display_status == "blocked" and item.get("driver_block"):
+                    inst["blocked_reason"] = item["driver_block"]
+                bucket["instances"].append(inst)
+            else:
+                bucket["instances_truncated"] = True
+
+    roles_out = []
+    totals = {
+        "total_instances": 0,
+        "standing_instances": 0,
+        "triggered_instances": 0,
+        "running_instances": 0,
+        "active_instances": 0,
+        "blocked_instances": 0,
+    }
+    for entry in roles.values():
+        buckets = sorted(
+            entry.pop("_buckets").values(),
+            key=lambda b: (
+                -b["count"],
+                -b["running_count"],
+                -(b["configured_capacity"] if isinstance(b["configured_capacity"], int) else -1),
+                b["group_id"] or "",
+                b["model"] or "",
+            ),
+        )
+        entry["config_count"] = len(buckets)
+        entry["configs"] = buckets
+        roles_out.append(entry)
+        totals["total_instances"] += entry["total"]
+        totals["standing_instances"] += entry["standing_count"]
+        totals["triggered_instances"] += entry["triggered_count"]
+        totals["running_instances"] += entry["running_count"]
+        totals["active_instances"] += entry["active_count"]
+        totals["blocked_instances"] += entry["blocked_count"]
+
+    return {
+        "version": node.config.version,
+        **totals,
+        "role_count": len(roles_out),
+        "roles": roles_out,
+    }

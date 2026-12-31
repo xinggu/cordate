@@ -1013,8 +1013,9 @@ class SQLiteStore:
                 f"SELECT value FROM local INDEXED BY local_scheduling_instances WHERE {SCHEDULING_INSTANCES} ORDER BY key"
             )]
 
-    def host_dispatch_candidates(self, owner, *, matches_workspace=None):
+    def host_dispatch_candidates(self, owner, *, matches_workspace=None, now=None):
         """List lightweight hints for desktop dispatch without loading running instances' bodies."""
+        now = time.time() if now is None else float(now)
         scope = ", 'task_ref', json_extract(i.value,'$.task_ref')" if matches_workspace is not None else ""
         with self.lock:
             rows = self.db.execute(f"""
@@ -1023,18 +1024,25 @@ class SQLiteStore:
                     'status',json_extract(i.value,'$.status'),
                     'slot',json_extract(i.value,'$.slot'),
                     'trigger',json_extract(i.value,'$.trigger'),
+                    'claim_candidate',json_extract(i.value,'$.claim_candidate'),
+                    'next_run_at',json_extract(i.value,'$.next_run_at'),
                     'current_execution',json_extract(i.value,'$.current_execution'){scope})
                 FROM local AS i INDEXED BY local_scheduling_instances
                 WHERE {SCHEDULING_INSTANCES}
                   AND json_extract(i.value,'$.status') IN ('idle','prepared')
                   AND NULLIF(json_extract(i.value,'$.close_mode'),'') IS NULL
-                  AND (json_extract(i.value,'$.slot') IS NOT NULL OR json_extract(i.value,'$.trigger') IS NOT NULL)
+                  AND (json_extract(i.value,'$.slot') IS NOT NULL
+                       OR json_extract(i.value,'$.trigger') IS NOT NULL
+                       OR json_extract(i.value,'$.claim_candidate')=1)
+                  AND (NULLIF(json_extract(i.value,'$.current_execution'),'') IS NOT NULL
+                       OR json_extract(i.value,'$.next_run_at') IS NULL
+                       OR CAST(json_extract(i.value,'$.next_run_at') AS REAL) <= ?)
                   AND (NULLIF(json_extract(i.value,'$.current_execution'),'') IS NULL OR EXISTS (
                       SELECT 1 FROM local AS run WHERE run.namespace='executions'
                           AND run.key=json_extract(i.value,'$.current_execution')
                           AND json_extract(run.value,'$.status') IN ('admitting','prepared')
                           AND json_extract(run.value,'$.owner')=?))
-                ORDER BY i.key""", (owner,))
+                ORDER BY i.key""", (now, owner))
             candidates = (json.loads(row[0]) for row in rows)
             if matches_workspace is None:
                 return list(candidates)

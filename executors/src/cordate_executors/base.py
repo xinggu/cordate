@@ -19,6 +19,7 @@ def capabilities(**overrides):
         "native_goal": False,
         "resume_session": False,
         "context_isolation": False,
+        "host_environment": False,
         "tools": False,
         "usage_tokens": False,
         "usage_time": True,

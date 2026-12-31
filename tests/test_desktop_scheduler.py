@@ -181,6 +181,65 @@ class DesktopHostDispatch(unittest.IsolatedAsyncioTestCase):
                 execution.claim_start.assert_awaited_once()
                 spawn.assert_called_once()
 
+    def test_candidates_skip_persisted_future_loop_but_keep_current_execution(self):
+        import time
+
+        now = time.time()
+        waiting = {**self.instance("instance_waiting", slot=0), "next_run_at": now + 60}
+        due = {**self.instance("instance_due", slot=1), "next_run_at": now - 1}
+        pending = {
+            **self.instance("instance_pending", slot=2, status="prepared", current="exec_pending"),
+            "next_run_at": now + 60,
+        }
+        self.assertEqual(
+            ["instance_due", "instance_pending"],
+            [item["instance_id"] for item in plugin._candidates([waiting, due, pending])],
+        )
+
+    def test_candidates_include_unbound_claim_workers(self):
+        worker = {
+            **self.instance("instance_claim"),
+            "claim_candidate": True,
+        }
+        manual = self.instance("instance_manual")
+        self.assertEqual(
+            ["instance_claim"],
+            [item["instance_id"] for item in plugin._candidates([worker, manual])],
+        )
+
+    async def test_host_dispatch_candidates_honor_loop_wait_and_keep_admitted_execution(self):
+        from cordate.state import SQLiteStore
+
+        with tempfile.TemporaryDirectory() as tmp:
+            store = SQLiteStore(Path(tmp) / "node.sqlite")
+            try:
+                with store.transaction():
+                    store.put_local("instances", "instance_waiting", {
+                        **self.instance("instance_waiting", slot=0), "next_run_at": 2000,
+                    })
+                    store.put_local("instances", "instance_due", {
+                        **self.instance("instance_due", slot=1), "next_run_at": 1000,
+                    })
+                    store.put_local("instances", "instance_admitted", {
+                        **self.instance("instance_admitted", slot=2, status="prepared", current="exec_admitted"),
+                        "next_run_at": 2000,
+                    })
+                    store.put_local("executions", "exec_admitted", {
+                        "status": "admitting", "owner": "host",
+                    })
+                    store.put_local("instances", "instance_claim", {
+                        **self.instance("instance_claim"), "claim_candidate": True,
+                    })
+                early = {row["instance_id"] for row in store.host_dispatch_candidates("host", now=1001)}
+                self.assertEqual({"instance_due", "instance_admitted", "instance_claim"}, early)
+                later = {row["instance_id"] for row in store.host_dispatch_candidates("host", now=2000)}
+                self.assertEqual(
+                    {"instance_waiting", "instance_due", "instance_admitted", "instance_claim"},
+                    later,
+                )
+            finally:
+                store.close()
+
     async def test_stopping_monitor_when_checkpoint_reply_arrives_exits_immediately(self):
         execution = HostExecution(SimpleNamespace(), {"spec":{"execution_id":"e"}, "execution_token":"unused"})
         async def reply(*_):

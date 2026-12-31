@@ -4,13 +4,15 @@ from __future__ import annotations
 import copy
 import math
 from cordate.errors import ResearchError
-from cordate.util import new_id
+from cordate.task_requirements import requirements_from_record
+from cordate.util import new_id, utc_now
 from .control_rows import execution_rows, has_unfinished_execution, instance_claims, role_slot_count
 from .triggers import (
     close_claim,
     missing_sources,
     register_event,
     slot_label,
+    task_result_matches,
     validate_slot,
 )
 
@@ -134,6 +136,56 @@ def _release_publication_pause(project, command, fallback):
     return project["status"]
 
 
+def _passive_claim_terminal(service, state, claim):
+    """Whether releasing a passive claim must permanently close its event seat.
+
+    An unfinished task returns to the shared pool: removing the claim is enough
+    and the seat stays available to another eligible instance.  A resolved
+    occurrence, a recorded seat result, a matching task completion, or a
+    withdrawn/missing source must not reopen the seat.
+    """
+    binding = claim.get("trigger") or {}
+    event = state.get("trigger_events", {}).get(binding.get("event_id"))
+    if event:
+        if event.get("resolution"):
+            return True
+        index = binding.get("index")
+        if (
+            isinstance(index, int)
+            and not isinstance(index, bool)
+            and slot_label(claim.get("role_id"), index)
+            in (event.get("results") or {})
+        ):
+            return True
+    ref = claim.get("task_ref") or (event or {}).get("source")
+    if not isinstance(ref, dict):
+        return True
+    material, record_id = ref.get("material"), ref.get("id")
+    if not isinstance(material, str) or not isinstance(record_id, str):
+        return True
+    record = service.store.get_record(material, record_id)
+    if not record or record.get("record_state") == "void":
+        return True
+    role = service.config.characters.get(claim.get("role_id")) or {}
+    completion = role.get("task_completion") or {}
+    return bool(
+        completion
+        and completion.get("material") in (None, material)
+        and task_result_matches(record, completion)
+    )
+
+
+def _task_claim_count(claims, task_ref):
+    """Number of live claims currently attached to one task reference."""
+    if not isinstance(task_ref, dict):
+        return 0
+    return sum(
+        1
+        for claim in claims.values()
+        if isinstance(claim, dict) and claim.get("task_ref") == task_ref
+    )
+
+
 def apply_control(service, state, command):
     """Mutate the detached working set supplied for this evaluation."""
     kind = command.get("kind")
@@ -231,6 +283,8 @@ def apply_control(service, state, command):
             if budget[limit] is not None and budget[used] >= budget[limit]:
                 raise ResearchError("budget_exhausted", "Project budget is exhausted")
         task_key = command.get("task_key")
+        claim_mode = None
+        claim_limit = None
         event = validate_slot(service, state, command)
         if event is not None and event.get("discussion_waits"):
             from .discussion import require_answer
@@ -254,6 +308,15 @@ def apply_control(service, state, command):
                 )
                 if not record or record.get("record_state") != required_state:
                     raise ResearchError("invalid_task", "Task reference is not active")
+                # Malformed eligibility metadata fails closed instead of
+                # silently admitting a task as an unrestricted active claim.
+                requirements = requirements_from_record(record)
+                if (
+                    requirements
+                    and requirements.get("dispatch_mode") == "passive_claim"
+                ):
+                    claim_mode = "passive_claim"
+                    claim_limit = requirements.get("max_claims")
         limit = role.get("project_concurrency_limit")
         supplied = command.get("project_concurrency_limit")
         if supplied is not None:
@@ -274,7 +337,14 @@ def apply_control(service, state, command):
                     "slot_conflict", "Instance slot belongs to another role or node"
                 )
         if task_key and task_key not in claims:
-            claims[task_key] = {
+            if claim_mode == "passive_claim" and claim_limit is not None:
+                if _task_claim_count(claims, command.get("task_ref")) >= claim_limit:
+                    raise ResearchError(
+                        "claim_limit_reached",
+                        "Task has reached its passive claim limit",
+                        {"max_claims": claim_limit},
+                    )
+            claim = {
                 "instance_id": instance_id,
                 "node_id": command["node_id"],
                 "role_id": command["role_id"],
@@ -282,6 +352,9 @@ def apply_control(service, state, command):
                 "task_ref": command.get("task_ref"),
                 "trigger": copy.deepcopy(command.get("trigger")),
             }
+            if claim_mode:
+                claim["mode"] = claim_mode
+            claims[task_key] = claim
         if event is not None:
             event.get("closed", {}).pop(
                 slot_label(command["role_id"], command["trigger"]["index"]), None
@@ -334,6 +407,105 @@ def apply_control(service, state, command):
         budget["reserved_tokens"] += token_res
         budget["reserved_seconds"] += second_res
         return state, copy.deepcopy(admitted)
+    if kind == "claim_task":
+        execution_id = command.get("execution_id")
+        instance_id = command.get("instance_id")
+        node_id = command.get("node_id")
+        role_id = command.get("role_id")
+        task_key = command.get("task_key")
+        if not isinstance(execution_id, str) or execution_id not in executions:
+            raise ResearchError(
+                "unknown_execution", "Execution has no confirmed admission"
+            )
+        execution = executions[execution_id]
+        if (
+            not isinstance(instance_id, str)
+            or not isinstance(node_id, str)
+            or not isinstance(role_id, str)
+            or execution.get("instance_id") != instance_id
+            or execution.get("node_id") != node_id
+            or execution.get("role_id") != role_id
+        ):
+            raise ResearchError(
+                "execution_conflict",
+                "Claim identity does not match its execution grant",
+            )
+        if execution.get("finished"):
+            raise ResearchError("execution_finished", "Execution has already finished")
+        if execution.get("fenced"):
+            raise ResearchError("execution_not_active", "Execution grant is fenced")
+        if (
+            execution.get("trigger")
+            or execution.get("task_ref")
+            or execution.get("task_key")
+        ):
+            raise ResearchError(
+                "execution_already_bound",
+                "Execution is already bound to another task",
+            )
+        service.require_role(role_id, node_id, confirmed=True)
+        if not isinstance(task_key, str) or not task_key:
+            raise ResearchError("invalid_task", "A task claim needs a task key")
+        event = validate_slot(service, state, command)
+        if event is None:
+            raise ResearchError(
+                "invalid_trigger", "A passive task claim requires a trigger slot"
+            )
+        if event.get("resolution") or slot_label(
+            role_id, command["trigger"]["index"]
+        ) in (event.get("results") or {}):
+            raise ResearchError("trigger_completed", "此名额已提交正式结论")
+        ref = event["source"]
+        record = service.store.get_record(ref["material"], ref["id"])
+        if not record or record.get("record_state") != event["source_state"]:
+            raise ResearchError("invalid_task", "Task reference is not active")
+        requirements = requirements_from_record(record)
+        if requirements.get("dispatch_mode") != "passive_claim":
+            raise ResearchError(
+                "task_not_claimable", "Task does not use passive claim dispatch"
+            )
+        allowed_roles = requirements.get("allowed_roles") or []
+        if allowed_roles and role_id not in allowed_roles:
+            raise ResearchError(
+                "task_not_claimable", "Task is not claimable by this role"
+            )
+        claim = claims.get(task_key)
+        if claim is not None:
+            if (
+                claim.get("instance_id") == instance_id
+                and claim.get("node_id") == node_id
+                and claim.get("role_id") == role_id
+            ):
+                return state, {"task_key": task_key, "claim": copy.deepcopy(claim)}
+            raise ResearchError("task_claimed", "Task already has a live claimant")
+        if instance_claims(claims, instance_id):
+            raise ResearchError(
+                "instance_already_claimed", "Instance already holds a task claim"
+            )
+        max_claims = requirements.get("max_claims")
+        if max_claims is not None and _task_claim_count(claims, ref) >= max_claims:
+            raise ResearchError(
+                "claim_limit_reached",
+                "Task has reached its passive claim limit",
+                {"max_claims": max_claims},
+            )
+        if (
+            state["project"]["status"] not in ("running", "budget_exhausted")
+            or service.project_complete()
+        ):
+            raise ResearchError("project_stopped", "Project is stopped or complete")
+        claim = {
+            "instance_id": instance_id,
+            "node_id": node_id,
+            "role_id": role_id,
+            "claim_id": command.get("claim_id") or f"claim:{execution_id}",
+            "task_ref": copy.deepcopy(command["task_ref"]),
+            "trigger": copy.deepcopy(command["trigger"]),
+            "mode": "passive_claim",
+            "claimed_at": utc_now(),
+        }
+        claims[task_key] = claim
+        return state, {"task_key": task_key, "claim": copy.deepcopy(claim)}
     if kind == "end_execution":
         ex = executions.get(command["execution_id"])
         if not ex:
@@ -419,7 +591,10 @@ def apply_control(service, state, command):
             if command.get("release_claim") and not ex.get("fenced") and ex.get("task_key"):
                 claim = claims.get(ex["task_key"])
                 if claim and claim["instance_id"] == ex["instance_id"]:
-                    close_claim(state, claim)
+                    if claim.get("mode") != "passive_claim" or _passive_claim_terminal(
+                        service, state, claim
+                    ):
+                        close_claim(state, claim)
                     del claims[ex["task_key"]]
             if command.get("release_slot") and not ex.get("fenced"):
                 slots.pop(ex["instance_id"], None)
@@ -480,8 +655,16 @@ def apply_control(service, state, command):
             )
         slots.pop(iid, None)
         for key in instance_claims(claims, iid):
-            if not command.get("task_key") or command["task_key"] == key:
-                close_claim(state, claims.pop(key))
+            if command.get("task_key") and command["task_key"] != key:
+                continue
+            claim = claims[key]
+            if claim.get("mode") == "passive_claim":
+                if _passive_claim_terminal(service, state, claim):
+                    close_claim(state, claim)
+                del claims[key]
+            else:
+                close_claim(state, claim)
+                del claims[key]
         return state, {"instance_id": iid, "released": True}
     if kind == "set_limits":
         for field in ("token_limit", "execution_time_limit"):

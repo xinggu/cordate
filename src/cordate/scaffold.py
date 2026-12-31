@@ -282,6 +282,7 @@ def _initialize_staged(
     elif execution_source is not None:
         raw["deployment"]["execution_source"] = execution_source
     raw["deployment"].pop("state_directory", None)
+    raw["deployment"].pop("allow_host_environment", None)
     for field in ("endpoint_key_ref", "join_info_file"):
         raw["deployment"].get("network", {}).pop(field, None)
     if participation == "network" and "network" not in raw["project"]:
@@ -514,6 +515,7 @@ def join_project(
         elif execution_source is not None:
             raw["deployment"]["execution_source"] = execution_source
         raw["deployment"].pop("state_directory", None)
+        raw["deployment"].pop("allow_host_environment", None)
         raw["deployment"].setdefault("network", {}).pop("endpoint_key_ref", None)
         raw["deployment"]["network"].update(
             join_info_file=".cordate/join.json",

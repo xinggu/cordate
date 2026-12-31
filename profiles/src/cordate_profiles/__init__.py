@@ -25,6 +25,10 @@ def paper_simplification_template():
     return _template("paper-simplification")
 
 
+def paper_handoffs_template():
+    return _template("paper-handoffs")
+
+
 def xean_template():
     return _template("xean")
 

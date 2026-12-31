@@ -654,6 +654,106 @@ class CLITests(ExecutorFixture):
             observed["document"]["mcpServers"]["research"]["headers"]["Authorization"],
         )
 
+    async def test_claude_capabilities_expose_host_environment(self):
+        adapter = ClaudeAdapter({"kind": "claude"}, process_factory=lambda *args, **kwargs: None)
+        caps = await adapter.capabilities()
+        self.assertTrue(caps["host_environment"])
+
+    async def test_claude_host_enables_native_tools_and_preserves_isolated_contract(self):
+        observed = []
+
+        async def factory(*args, **kwargs):
+            path = Path(args[args.index("--mcp-config") + 1])
+            observed.append((list(args), json.loads(path.read_text())))
+            return FakeProcess(
+                [
+                    {
+                        "type": "result",
+                        "session_id": "claude-session",
+                        "result": "answer",
+                        "is_error": False,
+                        "usage": {"input_tokens": 1, "output_tokens": 1},
+                    }
+                ]
+            )
+
+        adapter = ClaudeAdapter({"kind": "claude"}, process_factory=factory)
+        await adapter.run(
+            spec(execution_id="exec-host", environment="host", tools=[TOOL]), self.context
+        )
+        await adapter.run(
+            spec(execution_id="exec-explicit", environment="isolated", tools=[TOOL]),
+            self.context,
+        )
+        await adapter.run(spec(execution_id="exec-default", tools=[TOOL]), self.context)
+
+        def normalized(args):
+            value = list(args)
+            value[value.index("--mcp-config") + 1] = "<mcp-config>"
+            return value
+
+        isolated = [
+            "claude",
+            "--print",
+            "--bare",
+            "--tools",
+            "",
+            "--strict-mcp-config",
+            "--permission-mode",
+            "dontAsk",
+            "--input-format",
+            "stream-json",
+            "--replay-user-messages",
+            "--output-format",
+            "stream-json",
+            "--verbose",
+            "--no-chrome",
+            "--disable-slash-commands",
+            "--system-prompt-snapshot",
+            "off",
+            "--model",
+            "test-model",
+            "--allowedTools",
+            "mcp__research__state__query",
+            "--mcp-config",
+            "<mcp-config>",
+        ]
+        host_args, host_mcp = observed[0]
+        host_expected = list(isolated)
+        host_expected[host_expected.index("--tools") + 1] = "default"
+        host_expected[host_expected.index("--permission-mode") + 1] = "bypassPermissions"
+        self.assertEqual(host_expected, normalized(host_args))
+        self.assertEqual("default", host_args[host_args.index("--tools") + 1])
+        self.assertEqual(
+            "bypassPermissions", host_args[host_args.index("--permission-mode") + 1]
+        )
+        self.assertNotIn("dontAsk", host_args)
+        self.assertIn("--bare", host_args)
+        self.assertIn("--strict-mcp-config", host_args)
+        self.assertEqual({"research"}, set(host_mcp["mcpServers"]))
+        self.assertEqual(
+            "http://127.0.0.1:8888/mcp", host_mcp["mcpServers"]["research"]["url"]
+        )
+        self.assertEqual(
+            "Bearer fixture-execution-token",
+            host_mcp["mcpServers"]["research"]["headers"]["Authorization"],
+        )
+        self.assertEqual(isolated, normalized(observed[1][0]))
+        self.assertEqual(isolated, normalized(observed[2][0]))
+
+    async def test_claude_rejects_unknown_execution_environment_before_launch(self):
+        calls = []
+
+        async def factory(*args, **kwargs):
+            calls.append(args)
+            self.fail("Unknown environment must not launch Claude")
+
+        adapter = ClaudeAdapter({"kind": "claude"}, process_factory=factory)
+        with self.assertRaises(ResearchError) as caught:
+            await adapter.run(spec(environment="hosted", tools=[TOOL]), self.context)
+        self.assertEqual("executor_configuration", caught.exception.code)
+        self.assertFalse(calls)
+
     async def test_claude_resumed_process_uses_its_own_usage_and_mcp_credential(self):
         calls = []
         processes = []
@@ -866,6 +966,49 @@ class DeepSeekTests(ExecutorFixture):
         caps = await adapter.capabilities()
         self.assertTrue(caps["native_goal"])
         self.assertFalse(caps["hard_token_limit"])
+
+    async def test_host_environment_enables_deepseek_native_tools_and_keeps_mcp(self):
+        adapter = DeepSeekAdapter(
+            {"kind": "deepseek_harness"},
+            harness_factory=lambda **kwargs: SimpleNamespace(
+                start=lambda: None, close=lambda: None
+            ),
+        )
+        self.assertTrue((await adapter.capabilities())["host_environment"])
+        isolated = adapter.profile_patch(spec(tools=[TOOL]), self.context)
+        host_spec = spec(mode="goal", tools=[TOOL], environment="host")
+        host = adapter.profile_patch(host_spec, self.context)
+        isolated_disabled = {
+            row["id"] for row in isolated
+            if isinstance(row, dict) and row.get("disabled") is True
+        }
+        host_disabled = {
+            row["id"] for row in host
+            if isinstance(row, dict) and row.get("disabled") is True
+        }
+        self.assertTrue(
+            {"tool-fs", "tool-working-directory", "persistent-bash", "persistent-pwsh"}
+            <= isolated_disabled
+        )
+        self.assertFalse(
+            {"tool-fs", "tool-working-directory", "persistent-bash", "persistent-pwsh"}
+            & host_disabled
+        )
+        fs = next(row for row in host if row.get("id") == "tool-fs")
+        self.assertEqual(
+            {"read": True, "readImage": True, "write": True, "edit": True},
+            fs["config"],
+        )
+        self.assertIn("session-log-deepseek", host_disabled)
+        packages = {
+            entry["name"]
+            for row in host for entry in row.get("insert", [])
+        }
+        self.assertIn("@deepseek-ai/dsh-mcp-client", packages)
+        self.assertIn("@deepseek-ai/dsh-goal-round-driver", packages)
+        with self.assertRaises(ResearchError) as invalid:
+            adapter.profile_patch(spec(environment="hosted"), self.context)
+        self.assertEqual("executor_configuration", invalid.exception.code)
 
     def test_usage_tracks_retries_replacements_cache_and_compaction(self):
         meter = UsageMeter()

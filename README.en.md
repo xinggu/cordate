@@ -15,7 +15,9 @@ Current version: **v0.21.0**. For logos, icons, and usage guidelines, see [brand
 | Capability | What it provides |
 | --- | --- |
 | Configuration as workflow | Define materials, roles, permissions, prompts, Flows, and triggers in YAML; web forms and YAML files share the same validation |
+| Work items and handoff cards | Optional `workflow` authoring layer: write handoffs as work items, handoff cards, and watchers, compiled at load time into native materials, trigger rules, role grants, and completion conditions; configurations that use only native `triggers` are unchanged |
 | Native research state | Built-in graph, list, and message-board materials accessed via unified `state.*` tools, with field-level permissions, proposal review, cross-references, and revision history |
+| Task Center and eligibility dispatch | Project task materials, trigger slots, and execution receipts into a unified task view, with capability tags, allowed roles/models/executors, task-level eligibility filtering, and controlled Coordinator dispatch; instance groups configure passive claimability with `claimable`, tasks cap concurrent live claims with `max_claims`, and resident `count` groups plus opted-in `max_concurrent` groups claim `passive_claim` tasks via `task.available`/`task.claim` |
 | Reliable long-running execution | Pre-call model and capability admission, budgets and limits, session resume, Flow feedback waits, confirmed worker exit, and failure recovery |
 | Multi-node collaboration | Shared-state sync over iroh direct connections or relays, with invite onboarding, signed logs, checkpoint recovery, and offline drafts |
 | Pluggable executors | Built-in support for Codex, Pi, Claude Code, and DeepSeek Harness, plus a trusted-host mode for external controllers |
@@ -94,9 +96,9 @@ Each project lives in a single directory containing its research question, adopt
 | `research-state/<profile-id>/` | State database, attachments, and session data for that profile |
 | `.cordate/` | Local private runtime data, node identity, and operator credentials |
 
-File names for materials, roles, and Flows serve as the stable identifiers used by tools and configuration. Identifiers may contain only English letters, digits, underscores, dots, and hyphens, must start with an English letter or digit, and cannot contain spaces; display names may still be written in Chinese or left blank to fall back to the identifier. The identifier field beside the display name updates structured references when renamed and saved. Web forms and YAML files share the same validation rules.
+File names for materials, roles, and Flows serve as the stable identifiers used by tools and configuration. Identifiers may contain only English letters, digits, underscores, dots, and hyphens, must start with an English letter or digit, and cannot contain spaces; display names may still be written in Chinese or left blank to fall back to the identifier. The identifier field before the optional display name updates structured references when renamed and saved. Web forms and YAML files share the same validation rules.
 
-Declare only your explicit choices and overrides. Shared defaults for models, executors, and reasoning effort live in `deployment.defaults`, while instance groups override only what differs. Default behaviors—such as sharing scope, fresh sessions, single-turn runs, and continuous loops—can be omitted. The loader fills in defaults internally without ever writing internal fields back into your YAML files. See the [configuration guide](docs/configuration.md) for minimal examples and defaults.
+Declare only your explicit choices and overrides. Shared defaults for models, executors, and reasoning effort live in `deployment.defaults`, while instance groups override only what differs. Default behaviors—such as sharing scope, fresh sessions, single-turn runs, and continuous loops—can be omitted. Loop intervals and daily schedules can be set in `execution.loop` and overridden per instance group. Execution uses restricted Cordate tools by default; trusted local scenarios may explicitly set `execution.environment: host` and allow it on the local node to enable native shell, file, and network access. The loader fills in defaults internally without ever writing internal fields back into your YAML files. See the [configuration guide](docs/configuration.md) for minimal examples and defaults.
 
 Ordinary research state is always managed through native materials. Add custom tool scripts under `tools/` only for operations native configuration cannot express directly—such as external retrieval, numerical computation, or formal theorem proving. See [research tools and scripts bundled with a configuration](docs/project-tools.md).
 
@@ -123,6 +125,8 @@ Cordate supports three execution modes: single turn, native Goal, and Flow. A Fl
 
 Roles use `task.delegate` to register a task and trigger assignees, and `task.reply` to submit a formal result bound to the current task and material version. A handoff can wait for all assignees, specific roles, the first valid result, or a majority agreement on the same result; task discussions can also mention and wake waiting roles. See [configuration and handoffs](docs/configuration.md) and [runtime rules](docs/runtime.md).
 
+Task materials may also declare optional `required_capabilities`, `allowed_roles`, `allowed_models`, `allowed_executors`, `dispatch_mode`, and `max_claims`. Before creating candidates and preparing execution, the runtime rechecks eligibility against operator-declared role/group capability tags so unqualified groups cannot pick up the task. Instance groups configure passive claimability with `claimable` (default: true for resident `count` groups, false for `max_concurrent` groups; explicit booleans override): `passive_claim` tasks are claimed actively by claimable resident `count` instances, and a `max_concurrent` group with explicit `claimable: true` spawns unbound claim work instances by capacity that claim in the first round and execute in the next. `task.available` and `task.claim` are not enabled by `tools: all` and require explicit selection. `max_claims` caps simultaneously live claims across all matching trigger events, roles, and seats for one task—not lifetime claims; each instance still executes only one task at a time, and there is no standalone claim TTL. See [Task Center and eligibility dispatch](docs/task-center.md).
+
 Before every research call, the model, execution source, and backend capabilities must pass admission checks: the executor runs preflight checks, and the runner launches the round only after obtaining jointly confirmed authorization; checks re-run whenever shared policy changes. Budgets, limits, stopping, and recovery are managed by the runner. It never starts an overlapping worker while the previous worker's exit remains unconfirmed; once exit is confirmed, it proceeds to the next round as configured even if business results or usage records still require reconciliation.
 
 ### 2.4 The local workbench
@@ -130,6 +134,7 @@ Before every research call, the model, execution source, and backend capabilitie
 Running `cordate run <project-directory>` starts the local web workbench (default: <http://127.0.0.1:8765>). You can also run `cordate workbench` to open the standalone workbench home page. Its main sections are:
 
 - **Project overview**: view the research question, project goal state, material progress, and run controls.
+- **Task Center**: read-only aggregation of tasks, trigger slots, executions, and review states across templates, with status, role, dispatch-mode, and availability filters plus capability tags, allowed models/executors, claim limits, eligibility candidates, and `claim_state` claim badges. See [Task Center and eligibility dispatch](docs/task-center.md).
 - **Research state**: inspect shared materials as graphs, lists, or message boards, with filtering, history, pagination, graph-neighborhood browsing, and JSON export.
 - **Agent Configuration Library**: create, clone, and edit roles, materials, task handoffs, Flows, and prompts, or pull in roles and Flows from templates. Click the page title to rename a new draft or a personal configuration.
 - **Runtime settings**: manage instance groups, models and executors, node profile, node tokens, shared-material sync mode, and network publication history.
@@ -211,6 +216,7 @@ Every reference research case is built exclusively with native state materials, 
 | `sciagents` | Knowledge-graph-driven scientific hypothesis generation, critique, modeling, and experimental suggestions |
 | `aletheia` | Mathematical proof generation, independent verification, and revision with an attempt cap |
 | `paper-simplification` | Section-by-section simplification of a mathematical paper with independent review |
+| `paper-handoffs` | The same flow written with work items and handoff cards; the manuscript no longer carries routing fields |
 | `software_team` | Software development team: requirements, architecture, implementation, integration, and acceptance |
 | `film_crew` | Short-film production team: script, storyboard, frames, editing, and acceptance |
 | `public_opinion` | Public-opinion analysis team: parallel investigation, evidence follow-up, editing, and report acceptance |
@@ -266,15 +272,17 @@ For development interfaces, see [development](docs/development.md); for module b
 
 ## 7. Documentation map
 
-Most detailed guides under `docs/` are currently written in Simplified Chinese, while [external-tasks.md](docs/external-tasks.md) and [localization.md](docs/localization.md) are bilingual. This English README and [README.md](README.md) are maintained as synchronized entry points.
+Most detailed guides under `docs/` are currently written in Simplified Chinese, while [external-tasks.md](docs/external-tasks.md), [localization.md](docs/localization.md), [task-center.md](docs/task-center.md), and [workflow.md](docs/workflow.md) are bilingual. This English README and [README.md](README.md) are maintained as synchronized entry points.
 
 | Topic | Documents |
 | --- | --- |
 | Installation, templates, and commands | [CLI and project creation](docs/cli.md) |
 | Configuration, roles, handoffs, Flows, and directories | [Configuration guide](docs/configuration.md) |
+| Work items, handoff cards, and watchers | [Workflow: work items and handoff cards](docs/workflow.md#english) |
 | Material API and queries | [State API](docs/state-api.md) |
 | Permissions, proposals, and message boards | [Permissions](docs/permissions.md), [proposals inside materials](docs/material-proposals.md) |
 | Triggers, execution, and completion | [Tasks and event triggers](docs/triggers.md), [runtime rules](docs/runtime.md), [execution admission](docs/execution-admission.md) |
+| Task Center and eligibility dispatch | [Task Center and eligibility dispatch](docs/task-center.md) |
 | Executors and host integration | [Executors](docs/executors.md), [host SDK and MCP](docs/host.md) |
 | External tasks and collaboration | [External task API](docs/external-tasks.md), [network protocol](docs/network.md) |
 | Tools and scripts | [Research tools and scripts bundled with a configuration](docs/project-tools.md) |

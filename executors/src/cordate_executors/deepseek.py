@@ -1,9 +1,11 @@
 """Bridge to the official deepseek-harness-sdk, including native /goal.
 
 The SDK's minimal composition is extended explicitly with native goal packages.
-Filesystem/shell/directory tools are disabled; the research MCP server supplies
-project tools. No text-prompt loop emulates goal. A missing package, unsupported
-profile, or incomplete provider usage is an explicit failure.
+In the isolated environment, filesystem/shell/directory tools are disabled and
+the research MCP server supplies project tools; the host environment also
+enables the native filesystem, shell, and working-directory tools. No
+text-prompt loop emulates goal. A missing package, unsupported profile, or
+incomplete provider usage is an explicit failure.
 
 Sources: deepseek-ai/deepseek-harness/python/sdk/README.md,
 packages/bundle/sdk-minimal/cordis.patch.yml, packages/goal/*,
@@ -29,6 +31,15 @@ from cordate.pricing import meter as token_meter, record_request
 from cordate.util import utc_now, digest, await_owned
 from .harness_host import HarnessHost, execution_tools
 from .base import Adapter, capabilities, fixed_model, source_url
+
+
+def _environment(spec):
+    environment = spec.get("environment") or "isolated"
+    if environment not in {"isolated", "host"}:
+        raise ResearchError(
+            "executor_configuration", "Unsupported execution environment"
+        )
+    return environment
 
 
 def _usage_in_stream(value):
@@ -145,20 +156,39 @@ class DeepSeekAdapter(Adapter):
             resume_session=True,
             reasoning_effort=True,
             context_isolation=True,
+            host_environment=True,
             tools=True,
             usage_tokens=True,
         )
 
     def profile_patch(self, spec, context, checkpoint=None):
-        disabled = (
-            "tool-fs",
-            "tool-working-directory",
-            "persistent-bash",
-            "persistent-pwsh",
+        environment = _environment(spec)
+        disabled = [
             "session-log-deepseek",
             "plugin-package-inventory-deepseek",
-        )
+        ]
+        if environment == "isolated":
+            disabled = [
+                "tool-fs",
+                "tool-working-directory",
+                "persistent-bash",
+                "persistent-pwsh",
+                *disabled,
+            ]
         rows = [{"id": name, "disabled": True} for name in disabled]
+        if environment == "host":
+            # sdk-minimal ships native tools but disables text file read/write/edit.
+            rows.append(
+                {
+                    "id": "tool-fs",
+                    "config": {
+                        "read": True,
+                        "readImage": True,
+                        "write": True,
+                        "edit": True,
+                    },
+                }
+            )
         inserted = []
         if spec["mode"] == "goal":
             for identifier, package in (
@@ -260,6 +290,7 @@ class DeepSeekAdapter(Adapter):
             finished.set()
 
     async def _run(self, spec, context, cleanup):
+        environment = _environment(spec)
         factory = self.harness_factory
         if factory is None:
             try:
@@ -345,7 +376,9 @@ class DeepSeekAdapter(Adapter):
                     store = home
             store.mkdir(exist_ok=True, parents=True, mode=0o700)
             kwargs.update(cwd=str(store), dsh_home=str(store))
-            key = digest([str(store), spec["mode"], spec["model"], effort])
+            # Native tools are process-wide, so isolated and host executions
+            # must never share one Harness composition.
+            key = digest([str(store), spec["mode"], spec["model"], effort, environment])
             shared = await self._acquire_host(key, factory, kwargs, spec, context)
             cleanup.push_async_callback(self._release_host, key, shared)
             harness = shared.harness

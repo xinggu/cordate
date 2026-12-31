@@ -32,6 +32,9 @@
     "paper-simplification": {
       "manuscript": ["论文稿件", "Manuscript Drafts"],
     },
+    "paper-handoffs": {
+      "manuscript": ["论文稿件", "Manuscript Drafts"],
+    },
     "pharos": {
       "goal": ["项目目标阶段", "Project Goal Phase"],
       "user_messages": ["用户消息", "User Messages"],

@@ -1,0 +1,29 @@
+name: 数学论文简化 · 工单与交接卡
+executors:
+  codex: {kind: codex, options: {protocol: app_server}}
+deployment:
+  instance_groups:
+    editing: {character: simplifier, max_concurrent: 1}
+    reviewing: {character: reviewer, max_concurrent: 1}
+workflow:
+  tasks:
+    simplify_manuscript:
+      assignee: simplifier
+      subject: manuscript
+      outcomes: [submitted, blocked]
+      on_result:
+        submitted: review_manuscript
+        blocked: wait
+    review_manuscript:
+      assignee: reviewer
+      subject: manuscript
+      outcomes: [accepted, revise, author_input]
+      on_result:
+        accepted: finish
+        revise: simplify_manuscript
+        author_input: wait
+  watchers:
+    new_manuscript:
+      material: manuscript
+      where: {status: draft}
+      open: simplify_manuscript

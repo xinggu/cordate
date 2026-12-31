@@ -97,6 +97,17 @@ class HostCapabilityRegistrationTests(unittest.TestCase):
             identity = self.auth.authenticate(registered["token"], "host")
             self.assertIs(supported, identity["capabilities"]["conversation_messages"])
 
+    def test_host_environment_capability_is_boolean_and_persisted(self):
+        for supported in (False, True):
+            registered = self.auth.issue_host(
+                "host-controller", "fixture-model", {"host_environment": supported}
+            )
+            identity = self.auth.authenticate(registered["token"], "host")
+            self.assertIs(supported, identity["capabilities"]["host_environment"])
+        with self.assertRaises(ResearchError) as caught:
+            self.auth.issue_host("bad-controller", "fixture-model", {"host_environment": "yes"})
+        self.assertEqual("invalid_capabilities", caught.exception.code)
+
     def test_unknown_capability_remains_rejected(self):
         with self.assertRaises(ResearchError) as caught:
             self.auth.issue_host(

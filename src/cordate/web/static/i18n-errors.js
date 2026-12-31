@@ -82,6 +82,12 @@
     '微信号': 'WeChat ID',
     '补充或修正节点资料：{fields}': 'Add or correct the node details: {fields}.',
     '共同配置发布被拒绝。{reason}': 'The shared configuration publication was rejected. {reason}',
+    '循环间隔必须是非负整数秒': 'The loop interval must be a non-negative whole number of seconds',
+    '循环间隔超出可支持的范围': 'The loop interval is too large',
+    '每日定时须使用 24 小时制 HH:MM': 'Daily times must use 24-hour HH:MM',
+    '每日定时不能有重复时间': 'Daily times cannot be duplicated',
+    '未知的时区': 'Unknown timezone',
+    '本机尚未允许完全放开执行，请在课题的「运行设置 → 模型与实例 → 本机执行权限」中开启。': 'Full host execution is not enabled on this machine. Enable it under Runtime Settings → Models and Instances → Local execution permission.',
   });
 
   const profileFields = new Map([

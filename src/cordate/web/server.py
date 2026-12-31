@@ -29,6 +29,7 @@ from .read_tasks import cancellable_sql, workbench_read
 from .onboarding import project_list as list_home_projects, register_project_actions
 from ..config import agent_profiles
 from ..auth import token_hash
+from ..coordinator import dispatch_research_task
 from ..errors import ResearchError
 from ..models import Principal
 from ..config.loader import FILE_MATERIAL_KINDS, group_enabled, SCHEME_NAME, LEGACY_PROBLEM_PATHS, material_switches, set_material_switches, yaml_bytes
@@ -205,7 +206,8 @@ def create_app(
         check_local_view(request)
         instances = [
             {key: item.get(key) for key in (
-                "instance_id", "role_id", "group_id", "cycles", "status", "task_ref", "step_index"
+                "instance_id", "role_id", "group_id", "cycles", "status", "task_ref", "step_index",
+                "next_run_at",
             )}
             for item in (node.runtime.list_instances(include_history=False) if include_instances else ()) if item.get("slot") is not None
         ]
@@ -233,6 +235,109 @@ def create_app(
             operator(request)
         else:
             check_local_view(request)
+
+    def workbench_task_principal(request):
+        if request.headers.get("authorization") or request.headers.get("x-workbench-session"):
+            return node.operator()
+        return Principal(
+            node.config.project_id,
+            node.config.node_id,
+            "",
+            kind="user",
+            subject_id="local-viewer",
+            permission_layers=({"read": {name: {} for name in node.config.states}},),
+        )
+
+    @app.get("/api/workbench/tasks")
+    async def workbench_tasks(
+        request: Request,
+        q: str = Query("", max_length=200),
+        status: str | None = Query(None, max_length=300),
+        kind: str | None = Query(None, max_length=64),
+        role: str | None = Query(None, max_length=128),
+        dispatch_mode: str | None = Query(None, max_length=64),
+        eligibility: str | None = Query(None, max_length=64),
+        cursor: str | None = Query(None, max_length=4096),
+        limit: int = Query(30, ge=1, le=100),
+    ):
+        workbench_reader(request)
+        principal = workbench_task_principal(request)
+        from ..task_center import task_center_page
+        return await workbench_read(
+            request,
+            task_center_page,
+            node.state,
+            node.runtime,
+            principal=principal,
+            status=status or None,
+            kind=kind or None,
+            role=role or None,
+            dispatch_mode=dispatch_mode or None,
+            eligibility=eligibility or None,
+            q=q,
+            cursor=cursor or None,
+            limit=limit,
+        )
+
+    @app.post("/api/workbench/tasks/eligibility-preview")
+    async def workbench_task_eligibility_preview(request: Request):
+        operator(request)
+        data = await body(request)
+        from .. import task_requirements
+        from ..task_center import eligibility_preview
+        raw = (
+            data["requirements"]
+            if set(data) == {"requirements"} and isinstance(data["requirements"], dict)
+            else data
+        )
+        allowed = set(getattr(task_requirements, "REQUIREMENT_FIELDS", (
+            "required_capabilities",
+            "allowed_roles",
+            "allowed_models",
+            "allowed_executors",
+            "dispatch_mode",
+        )))
+        unknown = sorted(set(raw) - allowed)
+        if unknown:
+            raise ResearchError(
+                "invalid_task_requirements",
+                "未知的资格条件字段",
+                {"fields": unknown},
+            )
+        requirements = task_requirements.requirements_from_record({"domain": raw})
+        return await workbench_read(
+            request,
+            eligibility_preview,
+            node.state,
+            node.runtime,
+            requirements=requirements,
+        )
+
+    @app.get("/api/workbench/tasks/{task_id}")
+    async def workbench_task_detail(task_id: str, request: Request):
+        workbench_reader(request)
+        principal = workbench_task_principal(request)
+        from ..task_center import task_center_detail
+        try:
+            return await workbench_read(
+                request,
+                task_center_detail,
+                node.state,
+                node.runtime,
+                principal=principal,
+                task_id=task_id,
+            )
+        except ResearchError as exc:
+            if exc.code in {"not_found", "not_found_or_not_visible"}:
+                return JSONResponse({"error": exc.to_dict()}, status_code=404)
+            raise
+
+    @app.post("/api/coordinator/tasks/dispatch")
+    async def coordinator_task_dispatch(request: Request):
+        operator(request)
+        data = await body(request)
+        operation_id = request.headers.get("x-operation-id") or new_id("coordinator")
+        return await dispatch_research_task(node, data, operation_id=operation_id)
 
     def file_browser_local(request):
         try:
@@ -791,6 +896,13 @@ def create_app(
             operator(request)
         from .instances import instance_page
         return instance_page(node, scope, q, before, before_id, selected, operator=has_credentials, before_rank=before_rank)
+
+    @app.get("/api/workbench/instance-overview")
+    async def workbench_instance_overview(request: Request):
+        workbench_reader(request)
+        has_credentials = bool(request.headers.get("authorization") or request.headers.get("x-workbench-session"))
+        from .instances import instance_overview
+        return await workbench_read(request, instance_overview, node, operator=has_credentials)
 
     @app.get("/api/instances")
     async def instances(request: Request, include_history: bool = True):

@@ -10,12 +10,14 @@ import json
 import os
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 import sys
 
 from .config.sources import atomic_write
 from .errors import ResearchError
 from .host import HostClient, validate_url
+from .loop_schedule import loop_due
 
 
 def _backend(binding):
@@ -157,7 +159,8 @@ def _candidates(instances):
             for i in instances
             if i["status"] in {"idle", "prepared"}
             and not i.get("close_mode")
-            and (i.get("trigger") or i.get("slot") is not None)
+            and (i.get("current_execution") or loop_due(i))
+            and (i.get("trigger") or i.get("slot") is not None or i.get("claim_candidate"))
         ),
         key=lambda i: not i.get("trigger"),
     )

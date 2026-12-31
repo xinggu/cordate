@@ -1,0 +1,6 @@
+name: 独立审核员
+project_concurrency_limit: 1
+tools: [state.get, task.reply, searxng_search, read_arxiv]
+permissions:
+  read:
+    manuscript: {records: subject, fields: [id, record_state, status, domain.text]}

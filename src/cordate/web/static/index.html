@@ -1,6 +1,6 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cordate 科研工作台</title><link rel="icon" href="/static/cordate-icon.png"><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/atlas.css"><link rel="stylesheet" href="/static/chat.css"><link rel="stylesheet" href="/static/settings.css"><link rel="stylesheet" href="/static/project.css"><script defer src="/static/i18n.js"></script><script defer src="/static/i18n-workbench.js"></script><script defer src="/static/i18n-templates.js"></script><script defer src="/static/i18n-template-materials.js"></script><script defer src="/static/i18n-project.js"></script><script defer src="/static/i18n-materials.js"></script><script defer src="/static/network-card.js"></script><script defer src="/static/folders.js"></script><script defer src="/static/i18n-errors.js"></script><script defer src="/static/i18n-external.js"></script><script defer src="/static/client.js"></script><script defer src="/static/execution-picker.js"></script><script defer src="/static/members.js"></script><script defer src="/static/app.js"></script><script defer src="/static/explorer.js"></script><script defer src="/static/record-activity.js"></script><script defer src="/static/boards.js"></script><script defer src="/static/atlas.js"></script><script defer src="/static/conversation.js"></script><script defer src="/static/settings.js"></script><script defer src="/static/progress.js"></script><script defer src="/static/spaces.js"></script></head><body class="project-screen local-view"><a class="skip-link" href="#main-content">跳至主要内容</a><svg class="sprites" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs><symbol id="i-overview" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol><symbol id="i-graph" viewBox="0 0 24 24"><path d="m7.5 6.7 8.3 3.7m-8.5 6.4 8.7-4.2M5.4 8v7"/><circle cx="5.5" cy="5.5" r="2.6"/><circle cx="18" cy="11.5" r="2.8"/><circle cx="5.5" cy="18" r="2.6"/></symbol><symbol id="i-book" viewBox="0 0 24 24"><path d="M3 4.5c3.9-.8 6.8-.2 9 2.1 2.2-2.3 5.1-2.9 9-2.1v14c-3.9-.8-6.8-.1-9 2-2.2-2.1-5.1-2.8-9-2zM12 6.6v13"/></symbol><symbol id="i-review" viewBox="0 0 24 24"><path d="M5 4h14v13H9l-4 4z"/><path d="m8.3 10 2.3 2.3 4.7-5"/></symbol><symbol id="i-archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1.4"/><path d="M5 9v11h14V9m-10 4h6"/></symbol><symbol id="i-activity" viewBox="0 0 24 24"><path d="M2 13h5l3-8 4 14 3-8h5"/></symbol><symbol id="i-config" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="18" r="2" fill="currentColor"/></symbol><symbol id="i-layers" viewBox="0 0 24 24"><path d="m3 7 9-5 9 5-9 5zM3 12l9 5 9-5M3 17l9 5 9-5"/></symbol><symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-1.5 5M20 4v6h-6"/></symbol><symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol><symbol id="i-sync" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="m8.5 12 2.4 2.4 4.7-5"/></symbol><symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5"/></symbol><symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol><symbol id="i-time" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></symbol><symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol><symbol id="i-expand" viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6m16-10-7 7M4 20l7-7"/></symbol><symbol id="i-node" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6m-3-4v4"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h11"/></symbol><symbol id="i-file" viewBox="0 0 24 24"><path d="M5 3h9l5 5v13H5zM14 3v5h5M8 13h8M8 17h6"/></symbol><symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></symbol><symbol id="i-zoom-in" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-zoom-out" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol><symbol id="i-reset" viewBox="0 0 24 24"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></symbol><symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol><symbol id="i-pin" viewBox="0 0 24 24"><path d="m8 3 9 2-2 5 2 4-12-3 4-3zM10 12l-2 8"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol></defs></svg>
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cordate 科研工作台</title><link rel="icon" href="/static/cordate-icon.png"><link rel="stylesheet" href="/static/style.css"><link rel="stylesheet" href="/static/atlas.css"><link rel="stylesheet" href="/static/chat.css"><link rel="stylesheet" href="/static/settings.css"><link rel="stylesheet" href="/static/project.css"><link rel="stylesheet" href="/static/task-center.css"><link rel="stylesheet" href="/static/collaboration.css"><script defer src="/static/i18n.js"></script><script defer src="/static/i18n-workbench.js"></script><script defer src="/static/i18n-templates.js"></script><script defer src="/static/i18n-template-materials.js"></script><script defer src="/static/i18n-project.js"></script><script defer src="/static/i18n-materials.js"></script><script defer src="/static/network-card.js"></script><script defer src="/static/folders.js"></script><script defer src="/static/i18n-errors.js"></script><script defer src="/static/i18n-external.js"></script><script defer src="/static/i18n-tasks.js"></script><script defer src="/static/i18n-collaboration.js"></script><script defer src="/static/client.js"></script><script defer src="/static/execution-picker.js"></script><script defer src="/static/members.js"></script><script defer src="/static/app.js"></script><script defer src="/static/explorer.js"></script><script defer src="/static/record-activity.js"></script><script defer src="/static/boards.js"></script><script defer src="/static/atlas.js"></script><script defer src="/static/conversation.js"></script><script defer src="/static/settings.js"></script><script defer src="/static/progress.js"></script><script defer src="/static/spaces.js"></script><script defer src="/static/tasks.js"></script><script defer src="/static/collaboration.js"></script></head><body class="project-screen local-view"><a class="skip-link" href="#main-content">跳至主要内容</a><svg class="sprites" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs><symbol id="i-overview" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol><symbol id="i-graph" viewBox="0 0 24 24"><path d="m7.5 6.7 8.3 3.7m-8.5 6.4 8.7-4.2M5.4 8v7"/><circle cx="5.5" cy="5.5" r="2.6"/><circle cx="18" cy="11.5" r="2.8"/><circle cx="5.5" cy="18" r="2.6"/></symbol><symbol id="i-book" viewBox="0 0 24 24"><path d="M3 4.5c3.9-.8 6.8-.2 9 2.1 2.2-2.3 5.1-2.9 9-2.1v14c-3.9-.8-6.8-.1-9 2-2.2-2.1-5.1-2.8-9-2zM12 6.6v13"/></symbol><symbol id="i-review" viewBox="0 0 24 24"><path d="M5 4h14v13H9l-4 4z"/><path d="m8.3 10 2.3 2.3 4.7-5"/></symbol><symbol id="i-archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1.4"/><path d="M5 9v11h14V9m-10 4h6"/></symbol><symbol id="i-activity" viewBox="0 0 24 24"><path d="M2 13h5l3-8 4 14 3-8h5"/></symbol><symbol id="i-config" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="currentColor"/><circle cx="15" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="18" r="2" fill="currentColor"/></symbol><symbol id="i-layers" viewBox="0 0 24 24"><path d="m3 7 9-5 9 5-9 5zM3 12l9 5 9-5M3 17l9 5 9-5"/></symbol><symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-1.5 5M20 4v6h-6"/></symbol><symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol><symbol id="i-sync" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="m8.5 12 2.4 2.4 4.7-5"/></symbol><symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5"/></symbol><symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol><symbol id="i-time" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></symbol><symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol><symbol id="i-expand" viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6m16-10-7 7M4 20l7-7"/></symbol><symbol id="i-node" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6m-3-4v4"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h11"/></symbol><symbol id="i-file" viewBox="0 0 24 24"><path d="M5 3h9l5 5v13H5zM14 3v5h5M8 13h8M8 17h6"/></symbol><symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="3"/></symbol><symbol id="i-zoom-in" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="i-zoom-out" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol><symbol id="i-reset" viewBox="0 0 24 24"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></symbol><symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol><symbol id="i-pin" viewBox="0 0 24 24"><path d="m8 3 9 2-2 5 2 4-12-3 4-3zM10 12l-2 8"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol><symbol id="i-tasks" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M8 10h1.2m2.3 0H16M8 14h1.2m2.3 0H16M8 18h1.2m2.3 0H13"/></symbol><symbol id="i-collab" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9" r="2.3"/><path d="M15.5 18.8h5a4 4 0 0 0-3.8-4"/></symbol><symbol id="i-role-plan" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="m15.5 8.5-2.2 5.3-5.3 2.2 2.2-5.3z"/></symbol><symbol id="i-role-search" viewBox="0 0 24 24"><path d="M4 5.5c3.2-.7 5.6-.1 7.5 1.8 1.9-1.9 4.3-2.5 7.5-1.8v11.5c-3.2-.7-5.6-.1-7.5 1.8-1.9-1.9-4.3-2.5-7.5-1.8z"/><circle cx="16.5" cy="16.5" r="3.2"/><path d="m19 19 2.2 2.2"/></symbol><symbol id="i-role-verify" viewBox="0 0 24 24"><path d="M12 3.2 5 6.2v5.4c0 4.5 3 8 7 9.2 4-1.2 7-4.7 7-9.2V6.2z"/><path d="m8.8 12.2 2.2 2.2 4.4-4.6"/></symbol><symbol id="i-role-math" viewBox="0 0 24 24"><path d="M18 5.5H7l5.8 6.5L7 18.5h11"/></symbol><symbol id="i-role-data" viewBox="0 0 24 24"><path d="M4 19h16M7 16v-5M12 16V7M17 16v-8"/></symbol><symbol id="i-role-code" viewBox="0 0 24 24"><path d="m8.5 7.5-4.5 4.5 4.5 4.5M15.5 7.5l4.5 4.5-4.5 4.5M13.5 5.5l-3 13"/></symbol><symbol id="i-role-write" viewBox="0 0 24 24"><path d="M4 20h4.5L19 9.5 14.5 5 4 15.5z"/><path d="m12.8 6.7 4.5 4.5"/></symbol><symbol id="i-role-agent" viewBox="0 0 24 24"><rect x="4.5" y="6.5" width="15" height="12" rx="3"/><path d="M12 3.5v3M9 12.2h.01M15 12.2h.01M9.5 15.5h5"/></symbol><symbol id="i-task-review" viewBox="0 0 24 24"><path d="M6 3.5h8.5L19 8v12.5H6z"/><path d="M14.5 3.5V8H19M9 14l2.1 2.1 4.1-4.3"/></symbol><symbol id="i-task-work" viewBox="0 0 24 24"><rect x="4.5" y="4" width="15" height="16" rx="2.5"/><path d="M8.5 9.5h7M8.5 13.5h7M8.5 17.2h4.2"/></symbol><symbol id="i-task-alert" viewBox="0 0 24 24"><path d="M12 4 3.5 19h17z"/><path d="M12 10v4.2M12 17h.01"/></symbol></defs></svg>
 <aside class="sidebar" id="sidebar"><a class="brand" href="/" title="返回项目列表" aria-label="Cordate 科研工作台，返回项目列表"><img class="brand-symbol" src="/static/cordate-icon.png" width="34" height="34" alt=""><b>Cordate <small>科研工作台</small></b></a>
-<button class="icon-btn menu-close" id="menu-close" aria-label="关闭导航"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button><nav aria-label="工作区导航"><p class="nav-label">项目</p><button class="nav active" data-page="overview"><svg class="icon" aria-hidden="true"><use href="#i-overview"/></svg><span>课题总览</span></button><button class="nav" data-page="inputs" hidden><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg><span>课题材料</span></button><a class="nav" href="../external/tasks/"><svg class="icon" aria-hidden="true"><use href="#i-review"/></svg><span>外部任务</span></a><p class="nav-label">执行与配置</p><button class="nav" data-page="config"><svg class="icon" aria-hidden="true"><use href="#i-config"/></svg><span>运行设置</span></button><button class="nav " data-page="work"><svg class="icon" aria-hidden="true"><use href="#i-activity"/></svg><span>执行实例</span></button><p class="nav-label" id="research-nav-label" hidden>研究状态</p><button class="nav " data-page="graph" hidden><svg class="icon" aria-hidden="true"><use href="#i-graph"/></svg><span>图谱</span></button><button class="nav " data-page="memory" hidden><svg class="icon" aria-hidden="true"><use href="#i-list"/></svg><span>列表</span></button><button class="nav" data-page="board" hidden><svg class="icon" aria-hidden="true"><use href="#i-review"/></svg><span>留言板</span></button><button class="nav" data-page="documents" hidden><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg><span>文档</span></button><button class="nav" data-page="files" hidden><svg class="icon" aria-hidden="true"><use href="#i-archive"/></svg><span>文件材料</span></button></nav>
+<button class="icon-btn menu-close" id="menu-close" aria-label="关闭导航"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button><nav aria-label="工作区导航"><p class="nav-label">项目</p><button class="nav active" data-page="overview"><svg class="icon" aria-hidden="true"><use href="#i-overview"/></svg><span>课题总览</span></button><button class="nav" data-page="collaboration"><svg class="icon" aria-hidden="true"><use href="#i-collab"/></svg><span>协作总览</span></button><button class="nav" data-page="tasks"><svg class="icon" aria-hidden="true"><use href="#i-tasks"/></svg><span>任务中心</span></button><button class="nav" data-page="inputs" hidden><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg><span>课题材料</span></button><a class="nav" href="../external/tasks/"><svg class="icon" aria-hidden="true"><use href="#i-review"/></svg><span>外部任务</span></a><p class="nav-label">执行与配置</p><button class="nav" data-page="config"><svg class="icon" aria-hidden="true"><use href="#i-config"/></svg><span>运行设置</span></button><button class="nav " data-page="work"><svg class="icon" aria-hidden="true"><use href="#i-activity"/></svg><span>执行实例</span></button><p class="nav-label" id="research-nav-label" hidden>研究状态</p><button class="nav " data-page="graph" hidden><svg class="icon" aria-hidden="true"><use href="#i-graph"/></svg><span>图谱</span></button><button class="nav " data-page="memory" hidden><svg class="icon" aria-hidden="true"><use href="#i-list"/></svg><span>列表</span></button><button class="nav" data-page="board" hidden><svg class="icon" aria-hidden="true"><use href="#i-review"/></svg><span>留言板</span></button><button class="nav" data-page="documents" hidden><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg><span>文档</span></button><button class="nav" data-page="files" hidden><svg class="icon" aria-hidden="true"><use href="#i-archive"/></svg><span>文件材料</span></button></nav>
 <div class="sidebar-bottom"><div class="node-icon"><svg class="icon" aria-hidden="true"><use href="#i-node"/></svg></div><div><strong id="node-name">本机节点</strong><small><i class="dot" id="connection-dot"></i><span id="connection-label">等待连接</span></small></div></div></aside>
 <button id="nav-backdrop" class="nav-backdrop hidden" aria-label="关闭导航"></button>
 <main id="main-content" tabindex="-1"><header class="topbar"><div class="crumb"><button id="menu-toggle" aria-controls="sidebar" class="icon-btn menu-toggle" aria-label="打开导航" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button><svg class="icon context-icon" aria-hidden="true"><use href="#i-layers"/></svg><strong id="project-name">当前课题</strong></div>      <div class="header-actions" data-language-menu><label id="space-picker-wrap" hidden>智能体 <select id="space-picker" aria-label="当前查看的智能体"></select></label><button type="button" id="run-control" class="primary operator-only" hidden>启动运行</button><button class="icon-btn" id="refresh" title="刷新当前页面" aria-label="刷新"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg></button><button class="quiet hidden" id="manage" aria-controls="login" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-config"/></svg>管理项目</button><button class="quiet hidden" id="logout">退出管理</button></div></header>
@@ -62,6 +62,90 @@
     <details id="disk-database"><summary><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg>当前方案的数据库明细</summary><div id="disk-tables"></div></details>
   </div>
 </details>
+</section>
+<section id="collaboration-page" class="page hidden">
+  <section class="collab-section" aria-labelledby="collab-roles-heading">
+    <div class="collab-section-head">
+      <div class="collab-section-title">
+        <h2 id="collab-roles-heading">智能体角色</h2>
+        <p>按角色展示当前实际存在的本机实例（常驻与活跃触发），点击图标查看各配置下的实例分布。</p>
+      </div>
+      <div class="collab-section-tools">
+        <div id="collab-role-kpis" class="collab-section-tools" aria-live="polite"></div>
+        <button type="button" class="text-btn operator-only" data-goto="config/groups">调整运行设置<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+      </div>
+    </div>
+    <p id="collab-role-note" class="collab-status-note" role="status" aria-live="polite"></p>
+    <div id="collab-role-grid" class="collab-role-grid"></div>
+  </section>
+
+  <section class="collab-section" aria-labelledby="collab-tasks-heading">
+    <div class="collab-section-head">
+      <div class="collab-section-title">
+        <h2 id="collab-tasks-heading">研究任务</h2>
+        <p>以图标展示当前课题的任务状态与执行进度，点击图标查看详情。</p>
+      </div>
+      <div class="collab-section-tools">
+        <button type="button" class="text-btn" data-goto="tasks">打开任务中心<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+      </div>
+    </div>
+    <div class="collab-task-controls">
+      <div id="collab-task-status-strip" class="collab-status-strip" role="group" aria-label="按状态筛选任务图标"></div>
+      <div id="collab-task-kind-bar" class="collab-kind-filter" role="group" aria-label="按任务类型筛选图标"></div>
+    </div>
+    <p id="collab-task-note" class="collab-status-note" role="status" aria-live="polite"></p>
+    <div id="collab-task-grid" class="collab-task-grid"></div>
+    <div class="collab-task-footer">
+      <button type="button" id="collab-task-more" class="secondary" hidden>加载更多任务</button>
+    </div>
+  </section>
+</section>
+<section id="tasks-page" class="page hidden">
+  <section class="task-overview" aria-labelledby="task-overview-heading">
+    <div class="section-heading task-overview-heading">
+      <div><h2 id="task-overview-heading">任务概览</h2><p class="muted">只读查看当前课题中的任务、资格与执行情况。</p></div>
+    </div>
+    <div id="task-summary" class="metrics task-summary-cards" aria-label="任务状态摘要"></div>
+  </section>
+  <p id="tasks-status" class="task-status" role="status" aria-live="polite"></p>
+  <section class="panel task-filters" aria-label="任务筛选">
+    <div class="task-filter-top">
+      <label class="record-search task-search">
+        <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+        <input id="task-search" type="search" maxlength="200" autocomplete="off" placeholder="搜索任务标题或编号" aria-label="搜索任务标题或编号">
+      </label>
+      <button type="button" id="task-clear-filters" class="quiet" hidden>清除筛选</button>
+    </div>
+    <div id="task-status-chips" class="filter-bar task-status-chips" role="group" aria-label="按状态筛选"></div>
+    <div class="task-filter-selects">
+      <label class="task-select"><span>类型</span><select id="task-kind" aria-label="按任务类型筛选"></select></label>
+      <label class="task-select"><span>角色</span><select id="task-role" aria-label="按角色筛选"></select></label>
+      <label class="task-select"><span>派发模式</span><select id="task-dispatch" aria-label="按派发模式筛选"></select></label>
+      <label class="task-select"><span>可领性</span><select id="task-eligibility" aria-label="按可领性筛选"></select></label>
+    </div>
+  </section>
+  <div class="task-layout" id="task-layout">
+    <section class="panel task-list-panel" aria-labelledby="task-list-heading">
+      <div class="panel-heading">
+        <h2 id="task-list-heading" tabindex="-1">任务列表</h2>
+        <span id="task-result-count" class="result-count"></span>
+      </div>
+      <div id="task-list" class="task-list" aria-busy="false"></div>
+      <div class="task-list-footer">
+        <button type="button" id="task-more" class="secondary" hidden>加载更多</button>
+      </div>
+    </section>
+    <section class="panel task-detail-panel" id="task-detail-panel" aria-labelledby="task-detail-heading" aria-busy="false">
+      <div class="panel-heading task-detail-head">
+        <h2 id="task-detail-heading" tabindex="-1">任务详情</h2>
+        <button type="button" id="task-detail-back" class="quiet task-detail-back">返回任务列表</button>
+      </div>
+      <div id="task-detail" class="task-detail">
+        <p class="empty">从左侧选择一项任务查看详情。</p>
+      </div>
+      <div id="task-detail-status" class="visually-hidden" role="status" aria-live="polite"></div>
+    </section>
+  </div>
 </section>
 <section id="graph-page" class="page hidden">
   <div class="state-navigation"><div id="graph-materials" class="material-tabs" role="tablist" aria-label="图谱材料"></div><button type="button" class="quiet" data-query-page="graph">筛选与历史</button><button type="button" id="graph-export" class="quiet operator-only material-export" hidden>导出 JSON</button></div>
@@ -261,6 +345,45 @@
 </dialog>
 <dialog id="board-action-dialog" aria-labelledby="board-action-title"><form id="board-action-form"><h2 id="board-action-title"></h2>
 <div id="board-action-fields"></div><p id="board-action-feedback" role="status"></p><div class="inline"><button class="quiet" type="button" id="board-action-cancel">关闭</button><button class="primary" id="board-action-submit">确认</button></div></form></dialog>
+<dialog id="collab-role-dialog" class="collab-dialog" aria-labelledby="collab-role-dialog-title">
+  <header class="collab-dialog-head">
+    <div class="collab-dialog-identity">
+      <span id="collab-role-dialog-icon" class="collab-icon-frame"></span>
+      <div class="collab-dialog-titles">
+        <h2 id="collab-role-dialog-title">配置分布</h2>
+        <p id="collab-role-dialog-sub"></p>
+      </div>
+    </div>
+    <button type="button" id="collab-role-dialog-close" class="icon-btn" aria-label="关闭角色配置弹窗"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+  </header>
+  <div id="collab-role-dialog-body" class="collab-dialog-body"></div>
+  <footer class="collab-dialog-foot">
+    <button type="button" id="collab-role-to-work" class="quiet">查看执行实例</button>
+    <button type="button" id="collab-role-to-config" class="secondary operator-only">调整模型与实例</button>
+    <span class="collab-foot-spacer" aria-hidden="true"></span>
+    <button type="button" id="collab-role-dialog-dismiss" class="primary">关闭</button>
+  </footer>
+</dialog>
+<dialog id="collab-task-dialog" class="collab-dialog" aria-labelledby="collab-task-dialog-title">
+  <header class="collab-dialog-head">
+    <div class="collab-dialog-identity">
+      <span id="collab-task-dialog-icon" class="collab-icon-frame"></span>
+      <div class="collab-dialog-titles">
+        <h2 id="collab-task-dialog-title">任务详情</h2>
+        <p id="collab-task-dialog-sub"></p>
+      </div>
+    </div>
+    <button type="button" id="collab-task-dialog-close" class="icon-btn" aria-label="关闭任务详情弹窗"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+  </header>
+  <div id="collab-task-dialog-body" class="collab-dialog-body"></div>
+  <footer class="collab-dialog-foot">
+    <button type="button" id="collab-task-open-source" class="quiet" hidden>打开来源记录</button>
+    <button type="button" id="collab-task-open-chat" class="quiet operator-only" hidden>查看实例对话</button>
+    <button type="button" id="collab-task-open-center" class="secondary">在任务中心查看完整详情</button>
+    <span class="collab-foot-spacer" aria-hidden="true"></span>
+    <button type="button" id="collab-task-dialog-dismiss" class="primary">关闭</button>
+  </footer>
+</dialog>
 <dialog id="reader" aria-labelledby="reader-title"><div class="reader-top"><span id="reader-type"></span><button id="close-reader" class="icon-btn" aria-label="关闭详情"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div><article id="reader-body"></article></dialog>
 <dialog id="node-profile-dialog" class="node-profile-dialog" aria-labelledby="node-profile-title"><form id="node-profile-form"><h2 id="node-profile-title">编辑本机节点资料</h2><label>节点名称<input name="display_name" maxlength="128" placeholder="例如：实验室 Mac"></label><label>节点说明<input name="description" maxlength="512" placeholder="可选，如用途或所在位置"></label><label>联系人<input name="owner_name" maxlength="128"></label><label>联系邮箱<input type="email" name="owner_email" maxlength="254"></label><label>联系电话<input type="tel" name="owner_phone" maxlength="128"></label><label>微信号<input name="owner_wechat" maxlength="128"></label><p id="node-profile-feedback" role="status"></p><div class="inline"><button type="button" class="quiet" id="cancel-node-profile">取消</button><button class="primary" type="submit">保存节点资料</button></div></form></dialog><dialog id="record-query" class="activity-dialog" aria-labelledby="record-query-title">
 <header class="page-tools"><h2 id="record-query-title">材料查询</h2><button type="button" id="record-query-close" class="quiet">关闭</button></header>

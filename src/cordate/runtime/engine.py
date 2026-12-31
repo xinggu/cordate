@@ -17,10 +17,18 @@ from typing import Any
 
 from cordate.errors import ResearchError
 from cordate.config import validate_permissions
+from cordate.loop_schedule import initial_loop_run, loop_due, next_loop_run
 from cordate.models import Principal
 from cordate.state import discussion
 from cordate.state.control import validate_model_admission
 from cordate.state.triggers import rule_enabled, slot_key, slot_label, task_result_matches
+from cordate.task_requirements import (
+    claim_tools_selected,
+    event_group_eligibility,
+    group_claimable,
+    has_restrictions,
+    requirements_from_record,
+)
 from cordate.util import digest, get_path, new_id, utc_now
 from . import feedback
 from .history import ConversationHistory
@@ -69,6 +77,16 @@ def _cumulative_usage(usage, previous):
 def _min_limit(*values):
     finite = [float(v) for v in values if v is not None]
     return min(finite) if finite else None
+
+
+def _environment(value):
+    if not isinstance(value, dict):
+        return "isolated"
+    return (
+        value.get("environment")
+        or (value.get("execution") or {}).get("environment")
+        or "isolated"
+    )
 
 
 def _conversation_messages(value):
@@ -159,6 +177,7 @@ class Runtime:
         task_ref=None,
         trigger=None,
         permissions=None,
+        claim_candidate=False,
     ):
         if group_id not in self.config.groups:
             raise ResearchError("invalid_group", "Unknown instance group")
@@ -198,8 +217,21 @@ class Runtime:
             "created_at": utc_now(),
             "attempt": 0,
         }
+        if claim_candidate:
+            record["claim_candidate"] = True
+        due = initial_loop_run(self._loop_config(group_id), time.time())
+        if due is not None:
+            record["next_run_at"] = due
         self.store.put_local("instances", instance_id, record)
         return record
+
+    def _loop_config(self, group_id):
+        group = self.config.groups.get(group_id) or {}
+        role = self.config.characters.get(group.get("character"), {})
+        return {
+            **(role.get("execution", {}).get("loop") or {}),
+            **((group.get("execution") or {}).get("loop") or {}),
+        }
 
     async def spawn(self, group_id, *, permissions=None):
         async with self._lock:
@@ -360,6 +392,24 @@ class Runtime:
                     elif instance["status"] == "waiting_phase":
                         instance["status"] = "idle"
                         self.store.put_local("instances", instance["instance_id"], instance)
+                if (
+                    not project_done
+                    and instance.get("claim_candidate")
+                    and not instance.get("trigger")
+                    and not instance.get("task_key")
+                    and not instance.get("task_ref")
+                    and not instance.get("close_mode")
+                ):
+                    try:
+                        resolved, _ = self._resolve(instance)
+                    except ResearchError:
+                        resolved = None
+                    if not (
+                        group_claimable(self.config, instance["group_id"])
+                        and claim_tools_selected(resolved)
+                    ):
+                        await self._stop_locked(instance, "immediate", "claim_disabled")
+                        continue
                 if not project_done and instance.get("trigger") and not instance.get("current_execution"):
                     snapshot = self.state._control()
                     claim = snapshot.get("claims", {}).get(instance.get("task_key"))
@@ -541,6 +591,23 @@ class Runtime:
                     capacity = math.inf if limit is None else limit - active
                     if capacity <= 0:
                         continue
+                    group_resolved = self.config.resolve(gid)
+                    can_claim = (
+                        group_claimable(self.config, gid)
+                        and claim_tools_selected(group_resolved)
+                    )
+                    unbound = (
+                        sum(
+                            1
+                            for i in group_instances
+                            if i["status"] != "closed"
+                            and not i.get("trigger")
+                            and not i.get("task_key")
+                            and not i.get("task_ref")
+                        )
+                        if limit is None
+                        else 0
+                    )
                     principal = None
                     for event in snapshot["trigger_events"].pending_events(role["id"]):
                         if not rule_enabled(self.config, event):
@@ -560,7 +627,7 @@ class Runtime:
                             continue
                         if principal is None:
                             candidate = {"role_id":role["id"], "instance_id":"unstarted-candidate"}
-                            principal = self._principal(candidate, self.config.resolve(gid))
+                            principal = self._principal(candidate, group_resolved)
                         binding = {"event_id":event["id"], "index":available[0][0], "attempt":0}
                         if not self._candidate_can_read(binding, principal):
                             continue
@@ -568,10 +635,76 @@ class Runtime:
                         source = await self._find(ref["material"], {"id":ref["id"],"record_state":event["source_state"]}, 1)
                         if not source:
                             continue
+                        try:
+                            requirements = requirements_from_record(source[0])
+                        except ResearchError:
+                            # Fail closed without letting malformed task metadata
+                            # break scheduling for unrelated events.
+                            continue
+                        if requirements["dispatch_mode"] == "passive_claim":
+                            # Pooled tasks stay unassigned until an enabled
+                            # instance claims a seat through task.claim.  A
+                            # claimable max_concurrent group spawns unbound
+                            # work instances sized to the open seats instead.
+                            if not can_claim:
+                                continue
+                            if not event_group_eligibility(
+                                self.config,
+                                gid,
+                                event,
+                                requirements,
+                                resolved=group_resolved,
+                            )["matched"]:
+                                continue
+                            completion = role.get("task_completion", {})
+                            if (
+                                event["trigger_id"] not in self.config.task_result_rules
+                                and "result" not in self.config.triggers[event["trigger_id"]]
+                                and completion.get("material") in (None, ref["material"])
+                                and task_result_matches(source[0], completion)
+                            ):
+                                continue
+                            claims = snapshot["claims"]
+                            live = sum(
+                                1
+                                for claim in claims.values()
+                                if isinstance(claim, dict)
+                                and claim.get("task_ref") == ref
+                            )
+                            max_claims = requirements.get("max_claims")
+                            if max_claims is not None:
+                                if live >= max_claims:
+                                    continue
+                                open_seats = min(len(available), max_claims - live)
+                            else:
+                                open_seats = len(available)
+                            if open_seats <= 0:
+                                continue
+                            if limit is None:
+                                spawn = max(0, open_seats - unbound)
+                            else:
+                                spawn = min(open_seats, int(capacity))
+                            if spawn <= 0:
+                                continue
+                            if not self.state.ready or not self.state.trigger_catch_up_ready:
+                                return self.list_instances(include_history=include_history)
+                            for _ in range(spawn):
+                                self._new_instance(gid, claim_candidate=True)
+                            if limit is None:
+                                unbound += spawn
+                            else:
+                                capacity -= spawn
+                                if capacity <= 0:
+                                    break
+                            continue
+                        if has_restrictions(requirements) and not event_group_eligibility(
+                            self.config, gid, event, requirements
+                        )["matched"]:
+                            continue
                         completion = role.get("task_completion", {})
                         if (event["trigger_id"] not in self.config.task_result_rules
                                 and "result" not in self.config.triggers[event["trigger_id"]]
-                                and completion.get("material") in (None,ref["material"])
+                                and completion.get("material") in (None, ref["material"])
                                 and task_result_matches(source[0], completion)):
                             continue
                         if not self.state.ready or not self.state.trigger_catch_up_ready:
@@ -743,6 +876,7 @@ class Runtime:
                 or stored.get("executor") != resolved.get("executor")
                 or stored.get("model") != resolved.get("model")
                 or stored.get("source") != model_admission["source"]
+                or stored.get("environment", "isolated") != _environment(resolved)
                 or self._stored_read_scope(instance, stored) != read_scope
             ):
                 raise ResearchError(
@@ -779,6 +913,8 @@ class Runtime:
             required.update(usage_tokens=True, hard_token_limit=True)
         if limits.get("execution_time_limit") is not None:
             required.update(usage_time=True, hard_time_limit=True)
+        if _environment(resolved) == "host":
+            required["host_environment"] = True
         missing = [name for name in required if caps.get(name) is not True]
         if missing:
             details = {"missing": missing}
@@ -924,9 +1060,54 @@ class Runtime:
                 raise ResearchError(
                     "project_completed", "Project completion is confirmed"
                 )
+            if not loop_due(instance, time.time()):
+                raise ResearchError(
+                    "loop_not_due",
+                    "The next loop cycle is scheduled for later",
+                    {"next_run_at": instance["next_run_at"]},
+                )
             if before_prepare := getattr(self, "before_prepare", None):
                 await before_prepare()
             resolved, step = self._resolve(instance)
+            if instance.get("trigger"):
+                event = self.state._control().get("trigger_events", {}).get(
+                    instance["trigger"]["event_id"]
+                )
+                if event:
+                    ref = event["source"]
+                    source = await self._find(
+                        ref["material"],
+                        {"id": ref["id"], "record_state": event["source_state"]},
+                        1,
+                    )
+                    if source:
+                        requirements = requirements_from_record(source[0])
+                        if has_restrictions(requirements):
+                            eligibility = event_group_eligibility(
+                                self.config,
+                                instance["group_id"],
+                                event,
+                                requirements,
+                                resolved=resolved,
+                            )
+                            if not eligibility["matched"]:
+                                raise ResearchError(
+                                    "eligibility_denied",
+                                    "This instance group is not eligible for the triggered task",
+                                    {
+                                        "group_id": instance["group_id"],
+                                        "reasons": eligibility["reasons"],
+                                    },
+                                )
+            if (
+                _environment(resolved) == "host"
+                and not self.config.deployment.get("allow_host_environment", False)
+            ):
+                raise ResearchError(
+                    "host_environment_disabled",
+                    "本机尚未允许完全放开执行，请在课题的「运行设置 → 模型与实例 → 本机执行权限」中开启。",
+                    {"path": "deployment.allow_host_environment"},
+                )
             wake = None
             discussion_wake = None
             discussion_resume = instance.get("discussion_wait")
@@ -959,9 +1140,14 @@ class Runtime:
                     resolved["mode"] = "single_round"
                     resolved["prompt_files"].pop("步骤要求", None)
             self.require_runtime_binding(resolved)
-            if "max_concurrent" in self.config.groups[
-                instance["group_id"]
-            ] and not instance.get("trigger"):
+            if (
+                "max_concurrent" in self.config.groups[instance["group_id"]]
+                and not instance.get("trigger")
+                and not (
+                    group_claimable(self.config, instance["group_id"])
+                    and claim_tools_selected(resolved)
+                )
+            ):
                 raise ResearchError(
                     "trigger_required",
                     "This instance group only accepts confirmed trigger slots",
@@ -1154,6 +1340,18 @@ class Runtime:
                                      selected=input_data, messages=messages.values(), progress_input=progress_input,
                                      discussion_resume=discussion_resume)
             instructions = render_instructions()
+            if (
+                not discussion_wake
+                and not instance.get("trigger")
+                and not instance.get("task_ref")
+                and {"task.available", "task.claim"} <= set(toolset.ids)
+            ):
+                instructions.append({
+                    "title": "被动任务池",
+                    "source": None,
+                    "text": "若本轮尚未绑定任务，可调用 task.available 查看当前可申领的 passive_claim 任务；"
+                            "用 task.claim 领取成功后结束本轮，下一轮将收到任务输入。不要在当前轮开始研究该任务。",
+                })
             if discussion_wake:
                 instructions.append({
                     "title":"任务讨论唤醒", "source":None,
@@ -1175,6 +1373,7 @@ class Runtime:
                 "role_id": instance["role_id"],
                 "owner": owner,
                 "mode": resolved["mode"],
+                "environment": _environment(resolved),
                 "model": resolved.get("model"),
                 **({"reasoning_effort": resolved["reasoning_effort"]} if resolved.get("reasoning_effort") else {}),
                 "model_admission": copy.deepcopy(model_admission),
@@ -1314,6 +1513,7 @@ class Runtime:
             }
             # resolved contains plain validated JSON data, never credentials or Python objects.
             instance.update(current_execution=eid, status="prepared")
+            instance.pop("next_run_at", None)
             with self.store.transaction():
                 self.store.put_local("executions", eid, record)
                 self.store.put_local("instances", instance_id, instance)
@@ -1346,6 +1546,7 @@ class Runtime:
         park = instance.get("close_reason") == "phase_changed"
         close = instance.get("close_mode") == "immediate" and not park
         instance.update(current_execution=None, status="closed" if close else "idle")
+        instance.pop("next_run_at", None)
         if not close and instance.get("feedback_error"):
             instance["status"] = "feedback_incomplete"
         elif not close and instance.get("discussion_wait"):
@@ -2148,6 +2349,7 @@ class Runtime:
                 "executor": execution["spec"].get("executor"),
                 "model": execution["spec"].get("model"),
                 "source": execution["spec"]["model_admission"]["source"],
+                "environment": execution["spec"].get("environment", "isolated"),
             }
             if "session_resumable" in execution:
                 session["resumable"] = execution["session_resumable"]
@@ -2169,6 +2371,7 @@ class Runtime:
             instance.pop("next_session", None)
         # An acknowledged discussion question pauses the current business turn.
         # Other verified exits advance the configured flow or loop as usual.
+        cycle_completed = False
         if execution["spec"].get("flow_id"):
             for key in instance["flow_usage"]:
                 instance["flow_usage"][key] += execution["usage"][key]
@@ -2238,9 +2441,11 @@ class Runtime:
                 instance.pop("feedback_error", None)
                 instance.pop("discussion_wait", None)
                 instance["cycles"] += 1
+                cycle_completed = True
         else:
             if not waiting_reply and (not park or advances_output):
                 instance["cycles"] += 1
+                cycle_completed = True
             policy = (
                 execution["resolved"].get("limits", {}).get("round", {}).get("on_limit")
             )
@@ -2264,12 +2469,35 @@ class Runtime:
         ):
             close = True
             instance.update(status="closed", close_reason="no_bound_task")
+        if (
+            instance.get("claim_candidate")
+            and not instance.get("current_task")
+            and not instance.get("task_key")
+            and not instance.get("trigger")
+        ):
+            # A transient claim worker exits after its first round when it did
+            # not bind a task; a claimed worker cleared this marker locally.
+            close = True
+            instance.update(status="closed", close_reason="no_bound_task")
         if close and not instance.get("close_reason"):
             instance["close_reason"] = (
                 "project_completed"
                 if project_done
                 else "task_completed" if task_done else "stopped"
             )
+        if not close and instance.get("status") == "idle" and cycle_completed:
+            loop = execution["resolved"].get("execution", {}).get("loop", {})
+            max_cycles = loop.get("max_cycles")
+            if max_cycles is not None and instance["cycles"] >= max_cycles:
+                instance.pop("next_run_at", None)
+            else:
+                due = next_loop_run(loop, time.time())
+                if due is None:
+                    instance.pop("next_run_at", None)
+                else:
+                    instance["next_run_at"] = due
+        else:
+            instance.pop("next_run_at", None)
         execution.update(status="finished", advanced=True)
         if self.extensions:
             self.store.put_local(
@@ -2328,6 +2556,7 @@ class Runtime:
             raise ResearchError("invalid_stop_mode", "Unsupported close mode")
         if reason == "phase_changed" and not instance.get("current_execution"):
             instance.update(status="waiting_phase", close_mode=None, close_reason=None)
+            instance.pop("next_run_at", None)
             self.store.put_local("instances", instance["instance_id"], instance)
             return
         instance["close_mode"] = mode
@@ -2367,6 +2596,7 @@ class Runtime:
             instance["status"] = "stopping"
         else:
             instance["status"] = "closed"
+            instance.pop("next_run_at", None)
             instance.pop("discussion_wait", None)
             instance["pending_release"] = (
                 "release_idle_"
@@ -2426,6 +2656,10 @@ class Runtime:
             flow_usage={"tokens": 0, "execution_seconds": 0.0},
             flow_reserved={"tokens": 0, "execution_seconds": 0.0},
         )
+        instance.pop("next_run_at", None)
+        due = initial_loop_run(self._loop_config(instance["group_id"]), time.time())
+        if due is not None:
+            instance["next_run_at"] = due
         instance.pop("failure_code", None)
         instance.pop("failed_at", None)
         instance["attempt"] += 1

@@ -39,6 +39,19 @@ Pi 在一个常驻 Node 进程内创建独立 SDK 会话。每个会话使用本
 | DeepSeek harness | 官方 Python SDK、最小插件组合、MCP、session 续接 | 支持真实原生 `/goal` 组合 | 无退出证据则保留 unknown；缺计量单独对账 | 禁用通用文件/shell插件，仅显式研究工具 |
 | Pi SDK | 固定供应商与模型、实例私有会话、按轮授权工具、逐请求用量 | Pi Goal 扩展 | 同一进程可重放完整加密推理项。重启后可从已存会话开始新一轮，原执行结果未知时保留待核查 | 核对实际启用的工具名单 |
 
+## 执行环境 `isolated` / `host`
+
+`execution.environment` 省略时为 `isolated`。`host` 是显式的本机完全放开模式：运行端启用原生 shell、文件和网络能力，同时保留 Cordate 的 MCP 工具用于 `state.*` 等正式状态操作。只有声明 `host_environment` 能力的执行端才能启动 host 实例；节点还须在本机项目配置中设置 `deployment.allow_host_environment: true`，否则运行前返回 `host_environment_disabled`。`host` 下 Cordate 不再提供文件、网络或材料读取范围隔离，轮次、循环、预算和停止仍由运行器控制。
+
+| 执行端 | host 映射 |
+| --- | --- |
+| Codex App Server | 保留模型目录中的原生 shell、编辑和 code-mode 设置，并启用 `shell_tool`、`unified_exec`、`view_image`；线程使用 `sandbox: danger-full-access`、`approvalPolicy: never`，仍附带 Cordate 动态工具。isolated 与 host 使用独立进程缓存、模型目录与会话作用域。 |
+| Claude Code CLI | `--tools default`、`--permission-mode bypassPermissions`；保留 `--bare`、`--strict-mcp-config` 和执行级 research MCP。若安装版本或组织策略禁止 bypass，原生工具仍可能被 CLI 拒绝。 |
+| Pi SDK | 在 Cordate 自定义工具之外启用 Pi 内置 `read`、`bash`、`edit`、`write`、`grep`、`find`、`ls`；会话校验要求 Cordate 工具和 goal 的 `update_goal` 全部激活，并允许 SDK 额外激活原生的 `powershell`。isolated 仍严格只允许 Cordate 工具。 |
+| DeepSeek Harness | 不再禁用 `tool-fs`、`tool-working-directory`、`persistent-bash`、`persistent-pwsh`，并把 `tool-fs` 的 `read`、`readImage`、`write`、`edit` 设为 `true`；仍保留 research MCP、goal 插件和提示词注入。host 与 isolated 使用不同的 Harness 宿主缓存，避免原生工具跨环境泄漏。 |
+
+宿主注册的 `host_environment` 能力随普通能力刷新一并更新；已有桌面绑定需要重新刷新能力或重新绑定后才会获得该标记。
+
 Danus 实机复验通过 DeepSeek Harness 与执行级 MCP 完成了研究、审查和结案。订阅 Codex 在原版 Danus 审查器中实际判定了同一份证明。Claude Code 的独立 CLI 冒烟测试读取用户配置后报告实际路由为 DeepSeek；隔离设置后未登录 Anthropic。细节见[验证报告](verification.md)。
 
 当前真实适配器均不声明完整轮次的硬总 token 或执行时间保证。支持 `turn/steer` 的 Codex App Server 可向指定执行中的 turn 投递消息并核对回执。其他内置适配器目前支持下一轮交付。有限硬限额会被运行器明确拒绝。`max_output_tokens` 只控制供应商响应输出，不能当作含输入与多次工具循环的项目总预算。即时消息可由具备该能力的可信宿主通过 poll/ack 接入。

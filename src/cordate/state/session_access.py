@@ -2,6 +2,7 @@
 from ..errors import ResearchError
 from cordate.config.loader import uses_status_transitions, writable_statuses
 from .permissions import Permissions, path_allowed, grant_allows_status
+from .workflow import subject_ref
 
 
 def field_scope(grants):
@@ -20,13 +21,22 @@ def _grant(acl, category, material):
         return []
 
 
-def _scope(grants, material, bound, triggered, proposal_source, *, reading, configuration_preview=False):
+def _scope(grants, material, bound, triggered, proposal_source, *, reading, configuration_preview=False,
+           subject_material=None):
     limits = {g.get("records", "all") for g in grants}
     scope = None
     if "bound_record" in limits:
         if bound.get("material") != material and not configuration_preview:
             return None
         scope = "本材料被任务绑定时的那条记录" if configuration_preview else "本次任务绑定的记录"
+    elif "subject" in limits:
+        # The ticket is the bound record; this scope reaches what the ticket is about.
+        if configuration_preview:
+            scope = "本工单针对的记录"
+        elif subject_material == material:
+            scope = "本次工单所针对的记录"
+        else:
+            return None
     elif triggered and bound.get("material") == material:
         scope = "本次候选和可读的正式记录" if reading and proposal_source else "本次触发所关联的记录"
     if "own_authored" in limits:
@@ -95,6 +105,10 @@ def session_access(service, principal, tool_ids, bound, trigger, *, configuratio
     event = preview_event if configuration_preview and preview_event is not None else (
         service._control()["trigger_events"].get(trigger["event_id"], {}) if trigger else {})
     bound = bound or {}
+    ticket = None
+    if isinstance(bound.get("material"), str) and isinstance(bound.get("id"), str):
+        ticket = service.store.get_record(bound["material"], bound["id"])
+    subject_material = (subject_ref(ticket) or {}).get("material")
     materials = {}
     for name, schema in service.config.states.items():
         grants = {kind: _grant(acl, kind, name) for kind in ("read", "write", "propose")}
@@ -124,7 +138,8 @@ def session_access(service, principal, tool_ids, bound, trigger, *, configuratio
                 continue
             fields = field_scope(specs)
             scope = _scope(specs, name, bound, trigger, proposal_source, reading=kind == "read",
-                           configuration_preview=configuration_preview and not bound)
+                           configuration_preview=configuration_preview and not bound,
+                           subject_material=subject_material)
             available = [a for a in categories if a in actions and "state." + a in tool_ids]
             if description and "state.describe" in tool_ids and (
                 kind == "read" or (not grants["read"] and kind == ("write" if grants["write"] else "propose"))

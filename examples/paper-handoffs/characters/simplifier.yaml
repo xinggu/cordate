@@ -1,0 +1,10 @@
+name: 简化员
+execution:
+  flow: simplify_section
+project_concurrency_limit: 1
+tools: [state.get, state.update, task.reply, searxng_search, read_arxiv]
+permissions:
+  read:
+    manuscript: {records: subject}
+  write:
+    manuscript: {records: subject, actions: [update]}

@@ -15,6 +15,13 @@ const supportsTemperature = model =>
 const send = message => process.stdout.write(JSON.stringify(message) + '\n');
 class WorkerError extends Error {}
 
+// Built-in coding tools of the pinned Pi 1.5.2 SDK. Host mode enables these
+// alongside Cordate's scoped tools. `powershell` is a known built-in too, so
+// validation tolerates it as an extra native tool without enabling it on
+// every platform.
+const HOST_TOOLS = ['read', 'bash', 'edit', 'write', 'grep', 'find', 'ls'];
+const HOST_NATIVE_TOOLS = new Set([...HOST_TOOLS, 'powershell']);
+
 async function loadResources(sdk, cwd, agentDir, settingsManager, goal, instructions) {
   const goalExtension = join(modules, '@kky42/pi-goal/index.ts');
   const loader = new sdk.DefaultResourceLoader({cwd, agentDir, settingsManager,
@@ -33,6 +40,7 @@ async function run(sdk, runtime, models, channel, cwd) {
   const matches = exact.length ? exact : models.filter(m => m.id === spec.model);
   if (matches.length !== 1 || spec.source !== 'pi:' + matches[0].provider)
     throw new WorkerError('pi_model_unavailable');
+  const host = spec.environment === 'host';
   const model = {...matches[0]}, goal = spec.mode === 'goal';
   if (spec.temperature !== undefined) {
     if (!supportsTemperature(model)) throw new WorkerError('pi_temperature_unsupported');
@@ -69,17 +77,26 @@ async function run(sdk, runtime, models, channel, cwd) {
       if (reply.call !== call) throw new WorkerError('pi_protocol');
       return {content:[{type:'text',text:JSON.stringify(reply.value)}], details:{}};
     }}));
-  const allowed = [...tools.map(t => t.name), ...(goal ? ['update_goal'] : [])];
+  const required = [...tools.map(t => t.name), ...(goal ? ['update_goal'] : [])];
+  const selected = [...new Set([...required, ...(host ? HOST_TOOLS : [])])];
   const {session, extensionsResult, modelFallbackMessage} = await sdk.createAgentSession({cwd, agentDir,
     modelRuntime:runtime, model, settingsManager, resourceLoader:loader, sessionManager:manager,
-    customTools:tools, tools:allowed, thinkingLevel:spec.reasoning_effort || undefined});
+    customTools:tools, tools:selected, thinkingLevel:spec.reasoning_effort || undefined});
   channel.session = session;
   const output = publicOutput(send);
   try {
     await session.bindExtensions({mode:'json',commandContextActions:{waitForIdle:() => session.waitForIdle()}});
+    const active = session.getActiveToolNames();
+    const activeSet = new Set(active), selectedSet = new Set(selected);
+    // Isolated runs must expose exactly the selected Cordate/goal tools. Host
+    // runs may additionally expose native Pi built-in tools, but every
+    // Cordate tool and the expected goal tool must still be active.
+    const toolsConfigured = active.length === activeSet.size &&
+      selected.every(name => activeSet.has(name)) &&
+      active.every(name => selectedSet.has(name) || (host && HOST_NATIVE_TOOLS.has(name)));
     if (extensionsResult.errors.length || modelFallbackMessage || qualified(session.model) !== qualified(model) ||
         (spec.reasoning_effort && session.thinkingLevel !== spec.reasoning_effort) ||
-        JSON.stringify(session.getActiveToolNames().sort()) !== JSON.stringify(allowed.sort()))
+        !toolsConfigured)
       throw new WorkerError('pi_session_configuration');
 
     enableReasoningRetry(session, model, async () => {

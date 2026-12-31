@@ -16,12 +16,13 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable
 
 from cordate.config import STATE_TOOLS
-from cordate.config.loader import AGENT_TOOLS, FrozenDict, TASK_TOOLS, freeze
+from cordate.config.loader import AGENT_TOOLS, CLAIM_TOOLS, FrozenDict, TASK_TOOLS, freeze
 from cordate.config.schema import check_json, validate_value
 from cordate.errors import ResearchError
 from cordate.state.triggers import source_key
 from cordate.state import discussion, messages
 from cordate.models import Principal
+from cordate.task_requirements import claimable_group, group_claimable
 from cordate.util import canonical_json, digest, new_id, utc_now
 from . import receipt_checks, tasks
 from . import workspace, shared_files
@@ -184,6 +185,29 @@ class ToolContext:
             tool, arguments = tasks.reply(self._registry.state, self._principal, arguments)
         elif tool == "agent.send":
             tool, arguments = "state.append", messages.send_args(self._registry.config, self._principal, arguments)
+        if tool in CLAIM_TOOLS:
+            current = [
+                copy.deepcopy(scope["permissions"])
+                for scope in self._registry._current_scopes(self._principal, self._toolset)
+                if "permissions" in scope
+            ]
+            principal = replace(
+                self._principal,
+                permission_layers=(*self._principal.permission_layers, *current),
+            )
+            if tool == "task.available":
+                result = tasks.available_claimable(
+                    self._registry.state, principal, arguments
+                )
+                if inspect.isawaitable(result):
+                    result = await result
+                return result
+            operation_id = "toolclaim_" + digest(
+                [principal.project_id, self._call_id]
+            )
+            return await tasks.claim_passive_task(
+                self._registry.state, principal, arguments, operation_id=operation_id
+            )
         with self._index_lock:
             number = self._index
             self._index += 1
@@ -648,6 +672,22 @@ class ToolRegistry:
             allowed.discard("task.reply")
         if not any(rule.get("discussion") for rule in getattr(self.config, "triggers", {}).values()):
             allowed.discard("task.discuss")
+        selected_claim_tools = {
+            tool
+            for selection in selections
+            if isinstance(selection, (list, tuple))
+            for tool in selection
+            if tool in CLAIM_TOOLS
+        }
+        group_config = resolved.get("group_config")
+        if (
+            selected_claim_tools
+            and self.config.raw.get("triggers")
+            and claimable_group(group_config)
+        ):
+            allowed -= CLAIM_TOOLS - selected_claim_tools
+        else:
+            allowed -= CLAIM_TOOLS
         required = set(resolved.get("required_tools", ()))
         if not required.issubset(allowed):
             raise ResearchError(
@@ -706,7 +746,7 @@ class ToolRegistry:
             allowed.add(progress.READER)
         for tool_id in sorted(allowed):
             spec = definitions[tool_id]
-            if tool_id not in (STATE_TOOLS | TASK_TOOLS | AGENT_TOOLS):
+            if tool_id not in (STATE_TOOLS | TASK_TOOLS | AGENT_TOOLS | CLAIM_TOOLS):
                 binding = (
                     self._script_binding(spec)
                     if spec["implementation"].startswith("script:")
@@ -783,6 +823,22 @@ class ToolRegistry:
         if (not toolset.scope.get("workspace_scope") or self.config.version != toolset.scope.get("config_version")
                 or digest(self.state.node_policy(principal.node_id)) != toolset.scope.get("workspace_policy")):
             allowed -= workspace.TOOLS
+        selected_claim_tools = {
+            tool
+            for scope in scopes
+            if isinstance(scope.get("tools"), (list, tuple))
+            for tool in scope["tools"]
+            if tool in CLAIM_TOOLS
+        }
+        group_id = toolset.scope.get("group_id")
+        if (
+            selected_claim_tools
+            and self.config.raw.get("triggers")
+            and group_claimable(self.config, group_id)
+        ):
+            allowed -= CLAIM_TOOLS - selected_claim_tools
+        else:
+            allowed -= CLAIM_TOOLS
         if toolset.scope.get("progress_input") and self._can_read_input(allowed):
             allowed.add(progress.READER)
         return allowed
@@ -1269,7 +1325,7 @@ class ToolRegistry:
             else:
                 result = await self._run_process(binding, args, context, output_schema)
             result = _checked_result(result, output_schema)
-            writes = tool_id in (WRITE_TOOLS | TASK_TOOLS | {"agent.send"})
+            writes = tool_id in (WRITE_TOOLS | TASK_TOOLS | {"agent.send", "task.claim"})
             if tool_id == "task.discuss":
                 writes = "text" in args
             if writes and result.get("status") not in {

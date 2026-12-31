@@ -41,4 +41,8 @@ test('renamed review and paper templates keep their English role and material ca
     'final_draft', 'final_draft'), 'Final Drafts');
   assert.equal(templateMaterialName({template: 'paper-simplification', material_labels: {manuscript: '论文稿件'}},
     'manuscript', 'manuscript'), 'Manuscript Drafts');
+  assert.equal(templateRoleName('paper-handoffs', 'simplifier', '简化员'), 'Proof Simplifier');
+  assert.equal(templateRoleName('paper-handoffs', 'reviewer', '独立审核员'), 'Independent Reviewer');
+  assert.equal(templateMaterialName({template: 'paper-handoffs', material_labels: {manuscript: '论文稿件'}},
+    'manuscript', 'manuscript'), 'Manuscript Drafts');
 });

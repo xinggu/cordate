@@ -1,0 +1,19 @@
+name: 论文稿件
+kind: list
+initial_status: draft
+status_values: [draft, archived]
+domain_fields:
+  text:
+    type: string
+    required: true
+    description: 稿件全文（Markdown 或 LaTeX），包括参考文献及审核需要的附件内容。
+  brief:
+    type: string
+    description: 作者要求，如目标读者、改写范围或篇幅。仅简化员可见。
+  remaining:
+    type: array
+    items: string
+    description: 尚待简化的小节标题，按处理顺序排列。
+  notes:
+    type: string
+    description: 改写记录、依赖、待核出处和需要作者确认的问题，仅简化员可见。

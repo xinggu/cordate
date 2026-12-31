@@ -57,6 +57,7 @@ class CLIAdapter(Adapter):
             tools=True,
             usage_tokens=True,
             context_isolation=self.executable != "codex",
+            host_environment=self.executable == "claude",
             separate_system_prompt=self.executable in {"claude", "codex"},
         )
         if self.executable == "codex":
@@ -449,15 +450,26 @@ class ClaudeAdapter(CLIAdapter):
         return (json.dumps(message, ensure_ascii=False) + "\n").encode()
 
     def build_command(self, spec, context, directory):
+        environment = spec.get("environment") or "isolated"
+        if environment not in {"isolated", "host"}:
+            raise ResearchError(
+                "executor_configuration", "Unsupported execution environment"
+            )
+        host = environment == "host"
+        # Keep --bare in both environments: it preserves the documented
+        # authentication and explicit-context contract. Host mode enables the
+        # native built-in tool set and bypasses permission prompts so
+        # unattended runs are not blocked, while still loading only the
+        # execution-scoped research MCP server.
         cmd = [
             self.command,
             "--print",
             "--bare",
             "--tools",
-            "",
+            "default" if host else "",
             "--strict-mcp-config",
             "--permission-mode",
-            "dontAsk",
+            "bypassPermissions" if host else "dontAsk",
             "--input-format",
             "stream-json",
             "--replay-user-messages",

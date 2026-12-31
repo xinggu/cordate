@@ -62,6 +62,30 @@ class InstanceHistoryScaleTests(unittest.TestCase):
         self.assertNotIn("blocked_reason", page("启动受阻", operator=False)[0])
         self.assertEqual(["waiting"], [issue["instance_id"] for issue in current_driver_blocks(self.db)])
 
+    def test_runtime_card_exposes_loop_interval_schedule_and_next_run(self):
+        from cordate.config import load_project
+        config = load_project(Path(__file__).resolve().parents[1] / "examples/research")
+        node = SimpleNamespace(store=self.db, config=config)
+        self.db.put_local("instances", "waiting", {
+            "role_id": "researcher", "group_id": "research_codex", "status": "prepared",
+            "slot": 0, "next_run_at": 1767229200.0, "current_execution": "exec_wait",
+        })
+        self.db.put_local("executions", "exec_wait", {
+            "instance_id": "waiting", "started_at": "10", "status": "running",
+            "spec": {"mode": "single_round", "environment": "host", "executor": "host:test", "model": "fixture"},
+            "resolved": {"execution": {"loop": {
+                "max_cycles": 4, "interval_seconds": 3600,
+                "daily_at": ["09:00", "18:00"], "timezone": "Asia/Shanghai",
+            }}},
+        })
+        row = instance_page(node, "standing", "", None, None, None, operator=True)["items"][0]
+        self.assertEqual(1767229200.0, row["next_run_at"])
+        config_view = row["runtime_config"]
+        self.assertEqual("host", config_view["environment"])
+        self.assertEqual(3600, config_view["interval_seconds"])
+        self.assertEqual(["09:00", "18:00"], config_view["daily_at"])
+        self.assertEqual("Asia/Shanghai", config_view["timezone"])
+
     def test_role_numbers_survive_migration_group_changes_restart_and_rollback(self):
         path = self.db.path.with_name("older.sqlite")
         def worker(group, slot, created):

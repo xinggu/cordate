@@ -12,7 +12,7 @@ document.querySelector('.brand').href=CordateI18n.withLang(projectHome());
 let eventCursor = 0, loadedMaterial = '', lastStatus = null;
 let pendingRefresh = null, timer = null, localView = false, initialized = false;
 let refreshingOverview=false;
-const names = {overview:cordateText("课题总览"),inputs:cordateText("课题材料"),graph:cordateText("图谱"),memory:cordateText("列表"),board:cordateText("留言板"),documents:cordateText("文档"),files:cordateText("文件材料"),work:cordateText("执行实例"),config:cordateText("运行设置")};
+const names = {overview:cordateText("课题总览"),collaboration:cordateText("协作总览"),tasks:cordateText("任务中心"),inputs:cordateText("课题材料"),graph:cordateText("图谱"),memory:cordateText("列表"),board:cordateText("留言板"),documents:cordateText("文档"),files:cordateText("文件材料"),work:cordateText("执行实例"),config:cordateText("运行设置")};
 function renderProfileContext(status){
   const profile=status.agent_profile;
   if(!profile)return;
@@ -135,6 +135,8 @@ async function refreshStatus(){
     }
     // Material navigation can be populated independently of the settings and work pages.
     if(!needsSchemas && !schemasReady && !schemaRequest)void describe().catch(()=>{});
+    if(currentPage==='tasks'&&window.taskCenter)void window.taskCenter.refresh();
+    if(currentPage==='collaboration'&&window.collaborationOverview)void window.collaborationOverview.refresh();
     if(status.config_error||status.driver_error)notice(cordateErrorText(status.config_error||status.driver_error),true);
   }catch(e){
     runConnected=false;paintRunControl();
@@ -233,6 +235,7 @@ async function fillInstanceConfigs(items){
       for(const [id,group] of Object.entries(dep.instance_groups)){
         const role=roles[group.character];if(!role)continue;
         const execution={...role.execution,...group.execution};
+        const loop={...role.execution?.loop,...group.execution?.loop};
         const outerMode=group.execution?.mode||(group.execution?.flow?'flow':execution.mode);
         const flow=outerMode==='flow'?execution.flow:null;
         const steps=flow?flows[flow]?.steps:[{}];
@@ -247,7 +250,9 @@ async function fillInstanceConfigs(items){
             mode:step.mode||(flow?'single_round':execution.mode)||'single_round',
             goal_duration_seconds:flow?step.goal_duration_seconds:execution.goal_duration_seconds,
             flow_id:flow,step_id:step.id,session:(step.session||execution.session)?.action||'new',
-            max_cycles:{...role.execution?.loop,...group.execution?.loop}.max_cycles};
+            environment:execution.environment||'isolated',
+            max_cycles:loop.max_cycles,interval_seconds:loop.interval_seconds,
+            daily_at:loop.daily_at,timezone:loop.timezone};
         })});
       }
       return catalog;
@@ -280,7 +285,12 @@ function instanceRuntimeDetails(item){
   add(cordateText("实例组"),item.group_id);
   if(config.flow_id)add(cordateText("流程 / 步骤"),[config.flow_id,config.step_id].filter(Boolean).join(' / '));
   add(config.source==='group'?cordateText("会话策略"):cordateText("本轮会话"),config.session==='resume'?(config.source==='group'?cordateText("允许续接"):cordateText("续接会话")):config.session==='new'?cordateText("新会话"):cordateText("未记录"));
+  if(config.environment!==undefined)add(cordateText("运行环境"),config.environment==='host'?cordateText("完全放开（本机）"):cordateText("受限"));
   if(config.max_cycles!==undefined)add(cordateText("最多轮次"),config.max_cycles??cordateText("无上限"));
+  if(config.interval_seconds!==undefined&&config.interval_seconds!==null)
+    add(cordateText("循环间隔"),config.interval_seconds?String(config.interval_seconds)+cordateText(" 秒"):cordateText("不等待"));
+  if(config.daily_at)
+    add(cordateText("每日定时"),[Array.isArray(config.daily_at)?config.daily_at.join(', '):config.daily_at,config.timezone].filter(Boolean).join(' · '));
   if(config.mode==='goal')add(cordateText("目标时长"),config.goal_duration_seconds?config.goal_duration_seconds+cordateText(" 秒"):cordateText("无上限"));
   if(config.time_limit!==undefined)add(cordateText("单轮时限"),config.time_limit==null?cordateText("无上限"):config.time_limit+cordateText(" 秒"));
   if(config.token_limit!==undefined)add(cordateText("单轮 Token 上限"),config.token_limit==null?cordateText("无上限"):String(config.token_limit));
@@ -388,7 +398,7 @@ function byRole(items){
 }
 let instanceSignature='';
 function renderInstances(items){
-  const container=$('instances'), signature=JSON.stringify([localView,lastStatus?.roles,items.map(i=>[i.instance_id,i.instance_number,i.role_id,i.character,i.status,i.state,i.group_id,i.group,i.cycles,i.cycle_count,i.step_id,i.step_index,i.task_ref,i.task_id,i.blocked_reason,i.reason,i.runtime_config])]);
+  const container=$('instances'), signature=JSON.stringify([localView,lastStatus?.roles,items.map(i=>[i.instance_id,i.instance_number,i.role_id,i.character,i.status,i.state,i.group_id,i.group,i.cycles,i.cycle_count,i.step_id,i.step_index,i.task_ref,i.task_id,i.blocked_reason,i.reason,i.next_run_at,i.runtime_config])]);
   if(signature===instanceSignature)return;
   const expanded=new Set([...container.querySelectorAll('.instance-role[open]')].map(d=>d.dataset.role));
   const openConfigs=new Set([...container.querySelectorAll('.instance-runtime[open]')].map(d=>d.dataset.instance));
@@ -402,7 +412,7 @@ function renderInstances(items){
       })));
     const body=el('div','role-members');fold.append(summary,body);
     fold.ontoggle=()=>{if(!fold.open||body.children.length)return;
-    for(const item of members){const card=el('article','instance-card'),heading=el('div','card-heading');heading.append(el('h3','',instanceLabel(item)),badge(stateLabel(item)));card.append(heading);const details=el('div','instance-detail');for(const [label,value]of [[cordateText("实例组"),item.group_id||item.group],[cordateText("轮次"),item.cycles??item.cycle_count??0],[cordateText("步骤"),item.step_id??item.step_index??'—'],[cordateText("任务"),item.task_ref?.id??item.task_id??'—']]){const d=el('div');d.append(el('span','',label),document.createTextNode(String(value??'—')));details.append(d);}card.append(details);
+    for(const item of members){const card=el('article','instance-card'),heading=el('div','card-heading');heading.append(el('h3','',instanceLabel(item)),badge(stateLabel(item)));card.append(heading);const details=el('div','instance-detail');const nextRun=item.next_run_at?CordateI18n.date(new Date(item.next_run_at*1000),{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):'—';for(const [label,value]of [[cordateText("实例组"),item.group_id||item.group],[cordateText("轮次"),item.cycles??item.cycle_count??0],[cordateText("步骤"),item.step_id??item.step_index??'—'],[cordateText("任务"),item.task_ref?.id??item.task_id??'—'],[cordateText("下次运行"),nextRun]]){const d=el('div');d.append(el('span','',label),document.createTextNode(String(value??'—')));details.append(d);}card.append(details);
     const config=instanceRuntimeDetails(item);config.open=openConfigs.has(item.instance_id);card.append(config);
     const stateDetail=instanceStateDetail(item);
     if(stateDetail)card.append(el('p','muted small',String(stateDetail)));if(localView){body.append(card);continue;}const actions=el('div','instance-actions');
@@ -419,7 +429,7 @@ function pageButton(id,load){
     finally{button.disabled=false;button.removeAttribute('aria-busy');}
   });
 }
-function pageUsesSchemas(page){return !['config','inputs','work','files'].includes(page);}
+function pageUsesSchemas(page){return !['config','inputs','work','files','tasks','collaboration'].includes(page);}
 async function showPage(page){
   if(!initialized || !Object.hasOwn(names,page))return;
   const generation=++pageLoad;
@@ -471,6 +481,8 @@ async function showPage(page){
       }
     }
     if(page==='work')await loadWork();
+    else if(page==='collaboration'&&window.collaborationOverview)await window.collaborationOverview.load();
+    else if(page==='tasks'&&window.taskCenter)await window.taskCenter.load();
     else if(page==='inputs')await researchProgress.list();
     else if(page==='config')await projectSettings.openRoute();
     else if(page==='overview')await showOverview();
@@ -490,6 +502,7 @@ function initialPage(){
   const page=location.hash.slice(1);
   if(page==='states'||page==='review'){history.replaceState(null,'','#overview');return 'overview';}
   if(page==='work/operations')return 'work';
+  if(page==='tasks'||page.startsWith('tasks/'))return 'tasks';
   if(page==='create-agent'||page==='create-agent/library'){location.replace(page==='create-agent'?'/library/#create':'/library/');return 'overview';}
   if(page==='permissions'||(page.startsWith('config/')&&!['groups','schemes','startup','node','tokens','publications'].includes(page.slice(7)))){history.replaceState(null,'','#config/groups');return 'config';}
   if(page.startsWith('config/'))return 'config';

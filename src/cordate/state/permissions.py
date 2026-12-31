@@ -80,6 +80,8 @@ class Permissions:
     def __init__(self, service, principal, *, confirmed=False):
         self.service, self.principal = service, principal
         self._snapshot_execution = None
+        # Records this very submission creates, for references checked before commit.
+        self._pending_records = {}
         if principal.project_id != service.config.project_id:
             fail("wrong_project", "Identity belongs to another project")
         self.node_policy = service.node_policy(principal.node_id, confirmed=confirmed)
@@ -236,9 +238,40 @@ class Permissions:
                     != {"material": material, "id": record.get("id")}
                 ):
                     return False
+            elif scope == "subject":
+                if not self._subject_allowed(material, record, execution, writing=writing):
+                    return False
             else:
                 fail("invalid_permission", "Unknown record scope")
         return True
+
+    def _subject_allowed(self, material, record, execution, *, writing):
+        """`records: subject` reaches only the record this execution's ticket is about.
+
+        The ticket comes from the trusted execution admission, exactly like
+        `bound_record`; a role can never widen it to other records of the
+        material. A concluded ticket no longer authorizes rewriting its target.
+        """
+        from . import workflow
+
+        if (
+            self.principal.kind != "instance"
+            or not execution
+            or execution.get("finished")
+            or any(
+                execution.get(key) != getattr(self.principal, key)
+                for key in ("node_id", "role_id", "instance_id")
+            )
+        ):
+            return False
+        task_ref = execution.get("task_ref") or {}
+        if not isinstance(task_ref.get("material"), str) or not isinstance(task_ref.get("id"), str):
+            return False
+        task = self.service.store.get_record(task_ref["material"], task_ref["id"])
+        subject = workflow.subject_ref(task)
+        if subject is None or subject["material"] != material or record.get("id") != subject["id"]:
+            return False
+        return not writing or task.get("status") == "pending"
 
     def selections(self, material, record):
         selected = self.principal.selected_materials

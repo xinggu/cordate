@@ -92,6 +92,36 @@ class DriverLifetimeTests(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(all(result["status"] == "finished" for result in results))
                 self.assertEqual(expected, bindings.call_count)
 
+    async def test_driver_does_not_start_adapter_before_loop_interval_elapses(self):
+        f = self.f
+        runs = 0
+
+        async def run(spec, context):
+            nonlocal runs
+            runs += 1
+            await context.emit({"type": "started", "handle": spec["execution_id"]})
+            return {"ended_confirmed": True, "reason": "completed",
+                    "usage": {"tokens": 1, "execution_seconds": 0.1}}
+
+        preflight = AsyncMock(return_value=self.fixture.caps)
+        adapter = SimpleNamespace(
+            preflight=preflight, run=run, cancel=AsyncMock(), close=AsyncMock(),
+        )
+        driver = self.driver(lambda _: adapter)
+        instance = f.runtime._instance(f.iid)
+        instance["next_run_at"] = time.time() + 60
+        f.store.put_local("instances", f.iid, instance)
+        self.assertEqual([], await driver.run_once())
+        preflight.assert_not_awaited()
+        self.assertEqual(0, runs)
+
+        instance["next_run_at"] = time.time() - 1
+        f.store.put_local("instances", f.iid, instance)
+        results = await driver.run_once()
+        self.assertEqual(1, len(results))
+        self.assertEqual("finished", results[0]["status"])
+        self.assertEqual(1, runs)
+
     async def test_relative_adapter_paths_are_resolved_after_link_changes(self):
         directory = self.f.root / "links"
         directory.mkdir()

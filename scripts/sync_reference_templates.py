@@ -9,7 +9,7 @@ from pathlib import Path
 import shutil
 
 ROOT = Path(__file__).resolve().parents[1]
-PROFILES = ("danus", "xean", "pharos", "pharos-simple", "virtual_lab", "storm", "sciagents", "aletheia", "software_team", "film_crew", "public_opinion", "paper-simplification")
+PROFILES = ("danus", "xean", "pharos", "pharos-simple", "virtual_lab", "storm", "sciagents", "aletheia", "software_team", "film_crew", "public_opinion", "paper-simplification", "paper-handoffs")
 OMIT = {"__pycache__", ".cordate", ".venv", ".git", "node_modules", ".DS_Store"}
 
 

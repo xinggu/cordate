@@ -14,7 +14,7 @@ from .config.runtime_defaults import change_runtime, keep_restricted_models, run
 from .config import load_project
 from .errors import ResearchError
 from .spaces import load_spaces, private_directory, profile_path
-from .util import digest
+from .util import digest, new_id
 from .web import onboarding, projects
 
 
@@ -74,12 +74,17 @@ async def open_project(project, node_profile=None, use_defaults=False):
             "settings_url":result["url"] + "/open?setup=1"}
 
 
-async def _request(client, url, route, *, payload=None, token=None):
+async def _request(client, url, route, *, payload=None, token=None, params=None, headers=None):
+    request_headers = {"Authorization": "Bearer " + token} if token else {}
+    if headers:
+        request_headers.update(headers)
+    options = {"json": payload, "headers": request_headers}
+    if params is not None:
+        options["params"] = params
     response = await client.request(
         "GET" if payload is None else "POST",
         url + route,
-        json=payload,
-        headers={"Authorization": "Bearer " + token} if token else {},
+        **options,
     )
     if response.status_code==404 and route=="/api/workbench/network-card":
         raise ResearchError("node_update_required","这个联网节点仍在运行旧版服务。请在当前工作结束后重新打开节点，再启动或继续研究。")
@@ -506,4 +511,134 @@ async def refresh_models(project, executor):
         url, _, token = await _node_context(client, row)
         return await _request(
             client, url, f"/api/workbench/executors/{executor}/models?refresh=true", token=token
+        )
+
+
+async def _task_node_row(project):
+    rows = await asyncio.to_thread(_projects)
+    if project:
+        row = _select(rows, project, ("key", "project_id", "name"))
+    else:
+        running = [item for item in rows if item.get("url")]
+        if len(running) == 1:
+            row = running[0]
+        elif len(rows) == 1:
+            row = rows[0]
+        elif rows:
+            choices = [
+                {
+                    key: item[key]
+                    for key in ("key", "id", "name", "node_name", "path", "folder_path")
+                    if key in item
+                }
+                for item in (running or rows)
+            ]
+            raise ResearchError(
+                "ambiguous_selection", "请用列表中的标识选择", {"choices": choices}
+            )
+        else:
+            row = _select(rows, project, ("key", "project_id", "name"))
+    if not row.get("url"):
+        raise ResearchError("node_not_running", "项目节点未启动", {"project": row.get("key")})
+    return row
+
+
+async def task_center(
+    project="",
+    *,
+    action="list",
+    task_id="",
+    status="",
+    kind="",
+    role="",
+    dispatch_mode="",
+    eligibility="",
+    q="",
+    cursor="",
+    limit=30,
+    requirements=None,
+    configuration="",
+):
+    if action not in {"list", "get", "preview"}:
+        raise ResearchError(
+            "invalid_arguments",
+            "action 仅支持 list、get、preview",
+            {"action": action},
+        )
+    if action == "get" and not task_id:
+        raise ResearchError("invalid_arguments", "action=get 必须提供 task_id")
+    if action == "preview" and requirements is not None and not isinstance(requirements, dict):
+        raise ResearchError("invalid_arguments", "requirements 必须是对象")
+    row = await _task_node_row(project)
+    async with httpx.AsyncClient(timeout=12, trust_env=False) as client:
+        url, _, token = await _node_context(
+            client, row, detail=True, configuration=configuration
+        )
+        if action == "list":
+            params = {
+                key: value
+                for key, value in (
+                    ("q", q),
+                    ("status", status),
+                    ("kind", kind),
+                    ("role", role),
+                    ("dispatch_mode", dispatch_mode),
+                    ("eligibility", eligibility),
+                    ("cursor", cursor),
+                )
+                if value
+            }
+            if limit is not None:
+                params["limit"] = limit
+            return await _request(
+                client, url, "/api/workbench/tasks", token=token, params=params
+            )
+        if action == "get":
+            return await _request(
+                client,
+                url,
+                "/api/workbench/tasks/" + quote(task_id, safe=""),
+                token=token,
+            )
+        return await _request(
+            client,
+            url,
+            "/api/workbench/tasks/eligibility-preview",
+            token=token,
+            payload=requirements if requirements is not None else {},
+        )
+
+
+async def dispatch_task(
+    project,
+    rule,
+    fields,
+    *,
+    request_id="",
+    replace_id="",
+    expected_revision=None,
+    configuration="",
+):
+    if not isinstance(rule, str) or not rule.strip():
+        raise ResearchError("invalid_arguments", "rule 必须是非空字符串")
+    if not isinstance(fields, dict):
+        raise ResearchError("invalid_arguments", "fields 必须是对象")
+    row = await _task_node_row(project)
+    payload = {"rule": rule, "fields": fields}
+    if replace_id:
+        payload["replace_id"] = replace_id
+    if expected_revision is not None:
+        payload["expected_revision"] = expected_revision
+    operation_id = request_id or new_id("coordinator")
+    async with httpx.AsyncClient(timeout=30, trust_env=False) as client:
+        url, _, token = await _node_context(
+            client, row, detail=True, configuration=configuration
+        )
+        return await _request(
+            client,
+            url,
+            "/api/coordinator/tasks/dispatch",
+            token=token,
+            payload=payload,
+            headers={"X-Operation-ID": operation_id},
         )

@@ -2,6 +2,7 @@
 import asyncio
 import json
 import os
+import shutil
 import subprocess
 from pathlib import Path
 import sys
@@ -17,7 +18,7 @@ from cordate.runtime.engine import Runtime
 from cordate.scaffold import initialize_project
 from cordate_executors.base import ConfirmedCancellation, ExecutionContext
 from cordate_executors.driver import Driver
-from cordate_executors.pi import PiAdapter, _message_meter
+from cordate_executors.pi import WORKER, PiAdapter, _message_meter
 
 
 MODELS = [
@@ -25,6 +26,90 @@ MODELS = [
     {"id":"relay/fixture/test", "levels":["off"], "supports_temperature":False},
     {"id":"relay/test", "levels":["off"], "supports_temperature":False},
 ]
+
+FAKE_SDK_INDEX = r"""
+import { writeFileSync } from 'node:fs';
+const models = [{id:'fake', provider:'fixture', api:'openai-completions'}];
+export function getAgentDir() { return process.cwd(); }
+export class DefaultResourceLoader {
+  constructor(options) { this.options = options; }
+  async reload() {}
+  getExtensions() { return { extensions: [], errors: [] }; }
+}
+export const SettingsManager = {
+  inMemory() { return { getDefaultTools: () => undefined }; },
+  create() { return { getGlobalSettings: () => ({}), getHttpIdleTimeoutMs: () => 0 }; },
+};
+export class SessionManager {
+  static create(cwd, dir) { return { getSessionFile: () => dir + '/fake-session.jsonl' }; }
+  static open(path) { return { getSessionFile: () => path }; }
+}
+export const ModelRuntime = {
+  async create() { return { getAvailable: async () => models }; },
+};
+export async function createAgentSession(options) {
+  if (process.env.PI_FAKE_CAPTURE)
+    writeFileSync(process.env.PI_FAKE_CAPTURE, JSON.stringify({tools: options.tools || []}));
+  const extra = process.env.PI_FAKE_EXTRA_TOOLS ? JSON.parse(process.env.PI_FAKE_EXTRA_TOOLS) : [];
+  const drop = process.env.PI_FAKE_DROP_TOOLS ? JSON.parse(process.env.PI_FAKE_DROP_TOOLS) : [];
+  const active = [...new Set([...(options.tools || []), ...extra])]
+    .filter(name => !drop.includes(name));
+  const listeners = [];
+  const session = {
+    agent: { streamFunction: async () => { throw new Error('fake transport'); } },
+    sessionId: 'fake-session',
+    model: options.model,
+    thinkingLevel: options.thinkingLevel ?? 'off',
+    getActiveToolNames: () => [...active],
+    subscribe: listener => { listeners.push(listener); },
+    bindExtensions: async () => {},
+    async prompt() {
+      for (const listener of [...listeners]) {
+        listener({type:'message_end', message:{role:'assistant', stopReason:'completed',
+          content:[{type:'text', text:'fake answer'}],
+          usage:{input:3, output:1, cacheRead:0, cacheWrite:0, totalTokens:4}}});
+      }
+    },
+    waitForIdle: async () => {},
+    sendCustomMessage: async () => {},
+    dispose: () => {},
+    abort: async () => {},
+  };
+  return {session, extensionsResult:{errors:[]}, modelFallbackMessage: undefined};
+}
+"""
+
+
+def fake_worker_runtime(directory):
+    packages = {
+        "@earendil-works/pi-coding-agent": (
+            "1.5.2",
+            {
+                "dist/index.js": FAKE_SDK_INDEX,
+                "dist/core/http-dispatcher.js":
+                    "export function applyHttpProxySettings() {}\n"
+                    "export function configureHttpDispatcher() {}\n",
+            },
+        ),
+        "@earendil-works/pi-ai": (
+            "1.5.2",
+            {
+                "dist/index.js":
+                    "export function getSupportedThinkingLevels() { return ['off']; }\n"
+            },
+        ),
+        "@kky42/pi-goal": ("1.0.11", {"index.ts": "export {};\n"}),
+    }
+    for name, (version, files) in packages.items():
+        package = directory / "node_modules" / name
+        package.mkdir(parents=True, exist_ok=True)
+        (package / "package.json").write_text(
+            json.dumps({"name": name, "version": version, "type": "module"})
+        )
+        for relative, content in files.items():
+            entry = package / relative
+            entry.parent.mkdir(parents=True, exist_ok=True)
+            entry.write_text(content)
 
 # The integration test uses a real pipe and process. scripts/verify_pi.py separately
 # checks both sides of the protocol with the pinned SDK and a local streaming model.
@@ -437,6 +522,59 @@ class PiTests(unittest.IsolatedAsyncioTestCase):
             await adapter.preflight("relay/test")
         self.assertEqual("pi_temperature_unsupported",temperature.exception.code)
 
+    async def test_capabilities_advertise_host_environment(self):
+        caps = await self.adapter.capabilities()
+        self.assertTrue(caps["host_environment"])
+
+    async def test_adapter_passes_environment_to_worker_and_keeps_wire_tool_names(self):
+        child = self.root / "capture_worker.py"
+        child.write_text("""import json, os, sys
+from pathlib import Path
+for line in sys.stdin:
+    msg = json.loads(line); key = msg["id"]
+    if msg.get("open"):
+        continue
+    data = msg.get("data")
+    if isinstance(data, dict) and "model" in data:
+        Path(os.environ["PI_COMMAND_FILE"]).write_text(json.dumps(data))
+        print(json.dumps({"id":key,"event":{"type":"ready","session_id":"fixture.jsonl"}}),flush=True)
+    elif data == {"type":"start"}:
+        print(json.dumps({"id":key,"event":{"type":"message","text":"ok",
+              "usage":{"input":2,"output":1,"cacheRead":0,"cacheWrite":0,"totalTokens":3}}}),flush=True)
+        print(json.dumps({"id":key,"event":{"type":"end","reason":"completed"}}),flush=True)
+        print(json.dumps({"id":key,"closed":0}),flush=True)
+""")
+        command_file = self.root / "command.json"
+        spawn = asyncio.create_subprocess_exec
+
+        async def local(*args, **options):
+            options["env"] = {**options["env"], "PI_COMMAND_FILE": str(command_file)}
+            return await spawn(sys.executable, "-u", str(child), **options)
+
+        tool = {"id":"state.query","name":"state.query","description":"Read state",
+                "input_schema":{"type":"object","properties":{}}}
+        for execution_id, environment in (
+            ("host-exec","host"), ("isolated-exec","isolated"), ("default-exec",None)
+        ):
+            command_file.unlink(missing_ok=True)
+            adapter = PiAdapter({"kind":"pi"})
+            self.addAsyncCleanup(adapter.close)
+            spec = {"execution_id":execution_id,"mode":"single_round","session":{"action":"new"},
+                    "prompt":"fixture","model":"fixture/test",
+                    "model_admission":{"source":"pi:fixture"},"tools":[tool]}
+            if environment is not None:
+                spec["environment"] = environment
+            context = ExecutionContext(
+                None,AsyncMock(),AsyncMock(),AsyncMock(),str(self.root),
+                report_model_usage=AsyncMock(),
+            )
+            with patch("cordate_executors.pi.asyncio.create_subprocess_exec",side_effect=local):
+                result = await adapter.run(spec,context)
+            self.assertEqual("completed",result["reason"])
+            command = json.loads(command_file.read_text())
+            self.assertEqual(environment or "isolated",command["environment"])
+            self.assertEqual(["state__query"],[t["wire_name"] for t in command["tools"]])
+
     def test_missing_and_inconsistent_meters_do_not_assert_zero_consumption(self):
         for raw in [None,{},{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"totalTokens":0},
                     {"input":1,"output":0,"cacheRead":0,"cacheWrite":0,"totalTokens":True},
@@ -562,3 +700,168 @@ class PiTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual([12],[row["tokens"]["total"] for row in recorded])
             self.assertIsNone(node.runtime._instance(iid)["current_execution"])
 
+
+class PiWorkerHostTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.runtime = self.root / "runtime"
+        fake_worker_runtime(self.runtime)
+        self.node = shutil.which("node")
+        if not self.node:
+            self.skipTest("Node.js is required to execute pi_worker.mjs")
+
+    def worker_spec(self, **updates):
+        value = {
+            "model":"fixture/fake",
+            "mode":"single_round",
+            "session":{"action":"new"},
+            "prompt":"fixture",
+            "source":"pi:fixture",
+            "system_prompt":"",
+            "tools":[{
+                "id":"state.query","name":"state.query","description":"Read state",
+                "input_schema":{"type":"object","properties":{}},
+                "wire_name":"state__query",
+            }],
+        }
+        value.update(updates)
+        return value
+
+    async def write(self, process, message):
+        process.stdin.write((json.dumps(message) + "\n").encode())
+        await process.stdin.drain()
+
+    async def read(self, process):
+        line = await asyncio.wait_for(process.stdout.readline(), 10)
+        if not line:
+            diagnostic = ""
+            if process.stderr is not None:
+                try:
+                    diagnostic = (await asyncio.wait_for(process.stderr.read(), 2)).decode(
+                        errors="replace"
+                    )
+                except asyncio.TimeoutError:
+                    pass
+            self.fail("Pi worker exited before replying: " + diagnostic)
+        return json.loads(line)
+
+    async def exchange(self, spec, *, extra=(), drop=()):
+        capture = self.root / f"capture-{time.monotonic_ns()}.json"
+        env = {
+            key: os.environ[key]
+            for key in ("PATH", "HOME", "TMPDIR", "SystemRoot", "WINDIR")
+            if key in os.environ
+        }
+        env.update(
+            PI_FAKE_CAPTURE=str(capture),
+            PI_FAKE_EXTRA_TOOLS=json.dumps(list(extra)),
+            PI_FAKE_DROP_TOOLS=json.dumps(list(drop)),
+        )
+        process = await asyncio.create_subprocess_exec(
+            self.node,
+            str(WORKER),
+            str(self.runtime),
+            "host",
+            cwd=str(self.root),
+            env=env,
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+            limit=8 * 1024 * 1024,
+        )
+        try:
+            await self.write(process, {"id":"exec","open":True,"cwd":str(self.root)})
+            await self.write(process, {"id":"exec","data":spec})
+            events, error, closed = [], None, None
+            while True:
+                message = await self.read(process)
+                if "event" in message:
+                    events.append(message["event"])
+                    if message["event"].get("type") == "ready":
+                        break
+                    if message["event"].get("type") == "error":
+                        error = message["event"]
+                        break
+                elif "closed" in message:
+                    closed = message["closed"]
+                    break
+            if error is None:
+                await self.write(process, {"id":"exec","data":{"type":"start"}})
+            while closed is None:
+                message = await self.read(process)
+                if "event" in message:
+                    events.append(message["event"])
+                elif "closed" in message:
+                    closed = message["closed"]
+            captured = json.loads(capture.read_text()) if capture.exists() else None
+            return events, closed, captured, error
+        finally:
+            if process.stdin is not None and not process.stdin.is_closing():
+                process.stdin.close()
+            if process.returncode is None:
+                try:
+                    await asyncio.wait_for(process.wait(), 5)
+                except asyncio.TimeoutError:
+                    process.kill()
+                    await process.wait()
+
+    async def test_host_worker_enables_native_tools_with_research_and_goal(self):
+        events, closed, captured, error = await self.exchange(
+            self.worker_spec(environment="host")
+        )
+        self.assertIsNone(error)
+        self.assertEqual(0, closed)
+        self.assertIn("ready", [event["type"] for event in events])
+        self.assertEqual(
+            {"state__query", "read", "bash", "edit", "write", "grep", "find", "ls"},
+            set(captured["tools"]),
+        )
+        events, closed, captured, error = await self.exchange(
+            self.worker_spec(environment="host", mode="goal")
+        )
+        self.assertIsNone(error)
+        self.assertEqual(0, closed)
+        self.assertIn("ready", [event["type"] for event in events])
+        self.assertEqual(
+            {
+                "state__query", "update_goal",
+                "read", "bash", "edit", "write", "grep", "find", "ls",
+            },
+            set(captured["tools"]),
+        )
+
+    async def test_host_worker_allows_extra_native_but_requires_cordate_and_goal_tools(self):
+        events, closed, captured, error = await self.exchange(
+            self.worker_spec(environment="host"), extra=["powershell"]
+        )
+        self.assertIsNone(error)
+        self.assertEqual(0, closed)
+        self.assertIn("ready", [event["type"] for event in events])
+
+        for drop, mode in (("state__query", "single_round"), ("update_goal", "goal")):
+            with self.subTest(drop=drop):
+                events, closed, captured, error = await self.exchange(
+                    self.worker_spec(environment="host", mode=mode), drop=[drop]
+                )
+                self.assertEqual("pi_session_configuration", error["code"])
+                self.assertEqual(1, closed)
+                self.assertNotIn("ready", [event["type"] for event in events])
+
+    async def test_isolated_worker_stays_strict_and_missing_environment_defaults_isolated(self):
+        for fields in ({"environment":"isolated"}, {}):
+            with self.subTest(fields=fields):
+                events, closed, captured, error = await self.exchange(
+                    self.worker_spec(**fields)
+                )
+                self.assertIsNone(error)
+                self.assertEqual(0, closed)
+                self.assertEqual(["state__query"], captured["tools"])
+
+                events, closed, captured, error = await self.exchange(
+                    self.worker_spec(**fields), extra=["bash"]
+                )
+                self.assertEqual("pi_session_configuration", error["code"])
+                self.assertEqual(1, closed)
+                self.assertNotIn("ready", [event["type"] for event in events])

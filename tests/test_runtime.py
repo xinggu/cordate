@@ -1032,6 +1032,134 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
             await self.finish(spec)
         await self.error("loop_exhausted", self.runtime.prepare_execution(self.iid, capabilities=CAPS))
 
+    async def test_loop_interval_waits_between_cycles_and_stops_before_next_round(self):
+        self.role["execution"] = {"mode": "single_round", "loop": {"interval_seconds": 30}}
+        await self.reload()
+        with patch("cordate.runtime.engine.time.time", return_value=1000.0):
+            spec = await self.begin()
+            await self.finish(spec)
+            self.assertEqual(1030.0, self.runtime._instance(self.iid)["next_run_at"])
+            await self.error(
+                "loop_not_due",
+                self.runtime.prepare_execution(self.iid, capabilities=CAPS),
+            )
+        with patch("cordate.runtime.engine.time.time", return_value=1029.0):
+            await self.error(
+                "loop_not_due",
+                self.runtime.prepare_execution(self.iid, capabilities=CAPS),
+            )
+            self.assertEqual(1030.0, self.runtime._instance(self.iid)["next_run_at"])
+        with patch("cordate.runtime.engine.time.time", return_value=1030.0):
+            second = await self.begin()
+            self.assertNotIn("next_run_at", self.runtime._instance(self.iid))
+            await self.finish(second)
+            self.assertEqual(1060.0, self.runtime._instance(self.iid)["next_run_at"])
+
+    async def test_loop_interval_does_not_delay_intermediate_flow_steps(self):
+        await self.flow([{"id": "draft"}, {"id": "review"}])
+        self.role["execution"]["loop"] = {"interval_seconds": 30}
+        await self.reload()
+        with patch("cordate.runtime.engine.time.time", return_value=2000.0):
+            first = await self.begin()
+            await self.finish(first)
+            instance = self.runtime._instance(self.iid)
+            self.assertEqual(1, instance["step_index"])
+            self.assertNotIn("next_run_at", instance)
+            second = await self.begin()
+            await self.finish(second)
+            instance = self.runtime._instance(self.iid)
+            self.assertEqual(1, instance["cycles"])
+            self.assertEqual(2030.0, instance["next_run_at"])
+            await self.error(
+                "loop_not_due",
+                self.runtime.prepare_execution(self.iid, capabilities=CAPS),
+            )
+
+    async def test_final_allowed_cycle_does_not_wait_for_loop_interval(self):
+        self.role["execution"] = {
+            "mode": "single_round",
+            "loop": {"max_cycles": 1, "interval_seconds": 30},
+        }
+        await self.reload()
+        with patch("cordate.runtime.engine.time.time", return_value=3000.0):
+            spec = await self.begin()
+            await self.finish(spec)
+            self.assertNotIn("next_run_at", self.runtime._instance(self.iid))
+            await self.error(
+                "loop_exhausted",
+                self.runtime.prepare_execution(self.iid, capabilities=CAPS),
+            )
+
+    async def test_daily_schedule_sets_the_first_resident_cycle_boundary(self):
+        self.role["execution"] = {
+            "mode": "single_round",
+            "loop": {"daily_at": "09:00", "timezone": "Asia/Shanghai"},
+        }
+        await self.reload()
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+
+        shanghai = ZoneInfo("Asia/Shanghai")
+
+        def at(hour, minute):
+            return datetime(2026, 1, 1, hour, minute, tzinfo=shanghai).timestamp()
+
+        with patch("cordate.runtime.engine.time.time", return_value=at(8, 30)):
+            instance = await self.runtime.restart(self.iid)
+            self.assertEqual(at(9, 0), instance["next_run_at"])
+            await self.error(
+                "loop_not_due",
+                self.runtime.prepare_execution(self.iid, capabilities=CAPS),
+            )
+        with patch("cordate.runtime.engine.time.time", return_value=at(9, 0)):
+            spec = await self.begin()
+            self.assertNotIn("next_run_at", self.runtime._instance(self.iid))
+            await self.finish(spec)
+            self.assertEqual(at(9, 0) + 86400, self.runtime._instance(self.iid)["next_run_at"])
+
+    async def test_host_environment_requires_local_opt_in_and_executor_capability(self):
+        host_caps = {**CAPS, "host_environment": True}
+        self.role["execution"] = {"mode": "single_round", "environment": "host"}
+        await self.reload()
+        await self.error(
+            "host_environment_disabled",
+            self.runtime.prepare_execution(self.iid, capabilities=host_caps),
+        )
+        self.project["deployment"]["allow_host_environment"] = True
+        await self.reload()
+        await self.error(
+            "capability_mismatch",
+            self.runtime.prepare_execution(self.iid, capabilities=CAPS),
+        )
+        spec = await self.begin(caps=host_caps)
+        self.assertEqual("host", spec["environment"])
+        self.assertEqual("host", self.runtime.get_execution(spec["execution_id"])["spec"]["environment"])
+        self.assertIn("完全放开的 host 环境", spec["system_prompt"])
+        await self.finish(spec)
+        instance = self.runtime._instance(self.iid)
+        self.assertEqual("host", instance["last_session"]["environment"])
+        self.assertEqual("idle", instance["status"])
+
+    async def test_host_session_is_not_resumed_after_switching_back_to_isolated(self):
+        host_caps = {**CAPS, "host_environment": True}
+        self.role["execution"] = {
+            "mode": "single_round", "environment": "host",
+            "session": {"action": "resume"},
+        }
+        self.project["deployment"]["allow_host_environment"] = True
+        await self.reload()
+        first = await self.begin(caps=host_caps)
+        await self.finish(first)
+        self.role["execution"] = {
+            "mode": "single_round", "environment": "isolated",
+            "session": {"action": "resume"},
+        }
+        await self.reload()
+        await self.error(
+            "invalid_session",
+            self.runtime.prepare_execution(self.iid, capabilities=CAPS),
+        )
+
     async def test_resident_files_persist_across_rounds_and_isolate_instances_and_read_scopes(self):
         self.project["deployment"]["instance_groups"]["workers"]["count"] = 2
         await self.reload()

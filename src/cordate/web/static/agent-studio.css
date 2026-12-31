@@ -83,7 +83,7 @@
 .studio-editor {min-width:0;padding:clamp(16px,2.3vw,28px)}
 #agent-studio .guide-heading label {margin:0 0 8px}
 .guide-heading-fields {display:grid;grid-template-columns:minmax(0,1fr);gap:12px 18px;align-items:start;min-width:0}
-.guide-heading-fields:has(.studio-identifier) {grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+.guide-heading-fields:has(.studio-identifier) {grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}
 #agent-studio .guide-heading-fields>label,#agent-studio .studio-identifier>label {margin:0 0 8px}
 #agent-studio .guide-heading-copy {min-width:0}
 #agent-studio .guide-heading-copy h2 {margin:0}
@@ -101,9 +101,7 @@
 .guide-chip {border:1px solid var(--line);background:var(--soft);border-radius:6px;font-size:13px;padding:3px 8px;margin:2px 4px 2px 0;max-width:100%;overflow-wrap:anywhere}
 .guide-chip:hover {border-color:var(--accent)}
 .guide-preview {padding:10px 13px;border-left:3px solid var(--line);background:var(--soft);line-height:1.65;color:var(--muted);overflow-wrap:anywhere;margin:14px 0}
-.studio-role-overview {display:grid;grid-template-columns:max-content minmax(0,1fr) max-content minmax(0,1fr);gap:6px 12px;margin:10px 0 8px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--canvas);font-size:13px;line-height:1.45;overflow-wrap:anywhere}
-.studio-role-overview dt {color:var(--muted)}
-.studio-role-overview dd {margin:0;min-width:0}
+.studio-host-warning {color:var(--danger)!important;font-weight:550}
 .guide-details,.studio-global {border-top:1px solid var(--line);margin-top:13px;padding-top:11px}
 .guide-details summary,.studio-global>summary {font-size:13px;font-weight:550;cursor:pointer}
 .guide-details-body pre {white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}
@@ -172,7 +170,6 @@
   .studio-outline .studio-role-template {margin:0}
   .studio-outline .studio-goal-entry,.studio-outline #studio-project-goal {border:0;padding:0;margin:0}
   .studio-outline #studio-project-goal {color:var(--focus);font-weight:550;font-size:13px;padding:5px 2px}
-  .studio-role-overview {grid-template-columns:max-content minmax(0,1fr)}
   #agent-studio .guide-heading-fields:has(.studio-identifier) {grid-template-columns:minmax(0,1fr)}
   .guide-access {gap:7px}.guide-links {padding:9px}
   .studio-workspace-views {width:100%;order:1}

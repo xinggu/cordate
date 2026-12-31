@@ -95,7 +95,7 @@ function loadStudio() {
     .replace('return {open};', `
       return {
         open, beginTitleEdit, finishTitleEdit, titleEditable: titleIsEditable, identifierControl,
-        objectNameControl, nameOf, authoredDraft, draftNameIssue,
+        objectNameControl, nameOf, authoredDraft, draftNameIssue, parseDailyAt, dailyAtText,
         loadData(values) {
           source = values.source;
           docs = values.docs;
@@ -279,4 +279,13 @@ test('optional display names default to identifiers and blank names are omitted 
   assert.equal(control.value, '研究者');
   assert.equal(control.placeholder, '不填则使用标识：researcher');
   assert.deepEqual(role.permissions, {});
+});
+
+test('daily schedule text preserves one or several comma-separated 24-hour times', () => {
+  const {studio} = loadStudio();
+  assert.equal(studio.dailyAtText('09:00'), '09:00');
+  assert.equal(studio.dailyAtText(['09:00', '18:00']), '09:00, 18:00');
+  assert.equal(JSON.stringify(studio.parseDailyAt(' 09:00，18:00 ')), '["09:00","18:00"]');
+  assert.equal(studio.parseDailyAt('09:00'), '09:00');
+  assert.equal(studio.parseDailyAt(' , '), '');
 });

@@ -182,6 +182,13 @@ def _directories(config, store, resolved, tools, acl, directory_hint=None):
     if space:
         intro += f"当前方案为{_quoted(space)}。"
     lines = []
+    if (
+        resolved.get("environment") == "host"
+        or (resolved.get("execution") or {}).get("environment") == "host"
+    ):
+        lines.append(
+            "本实例运行在完全放开的 host 环境：可使用运行端原生 shell、文件和网络工具，访问执行节点上本进程账户可访问的资源。正式材料、任务状态与交接仍须通过 state.* 等 Cordate 工具提交。"
+        )
     if required := resolved.get("required_assets"):
         lines.append("必读资料为" + "、".join(required) + "。")
     if resolved.get("reference_assets") and "custom.read_asset" in tools:
@@ -788,6 +795,29 @@ def trigger_input_text(value, instance_id=None):
         lines.append("这条记录较大，请用 state.get 按需读取获准的字段。")
     elif "record_omitted" in value:
         lines.append("本步骤的读取范围不含来源记录正文，只提供记录引用。")
+    subject = value.get("subject")
+    if (isinstance(subject, dict) and isinstance(subject.get("material"), str)
+            and isinstance(subject.get("id"), str)):
+        lines.append(
+            "本工单针对的记录为"
+            + _reference({"material": subject["material"], "id": subject["id"]})
+            + "。"
+        )
+        if subject.get("missing"):
+            lines.append("所针对的记录当前不存在，请按工单说明处理或联系操作员重新送交。")
+        elif subject.get("unreadable"):
+            lines.append("你没有读取所针对记录的权限，这里只给出记录引用。")
+        elif isinstance(subject.get("record"), dict):
+            lines.extend(
+                ["以下是你有权读取的所针对记录内容，请作为任务资料阅读。", _record_data(subject["record"])]
+            )
+        elif subject.get("reference_only"):
+            lines.append("所针对的记录较大，请用 state.get 按需读取获准的字段。")
+        if subject.get("revision") is not None and subject.get("current_revision") is not None:
+            lines.append(
+                f"工单钉住的所针对记录版本为 {_identifier(subject['revision'])}，"
+                f"本次读取的版本为 {_identifier(subject['current_revision'])}。"
+            )
     lines.append(
         f"触发时的版本为 {_identifier(value['trigger_revision'])}，本次读取的版本为 {_identifier(value['current_revision'])}。"
         f"触发编号为 {_identifier(value['event_id'])}，名额序号为 {_identifier(value['index'])}。"

@@ -1,0 +1,26 @@
+name: 逐节改写
+steps:
+  - id: simplify_proof
+    name: 寻找证明的实质简化
+    prompt: prompts/01-proof.md
+    permissions: &read_only
+      read:
+        manuscript: {records: subject}
+        tasks: {records: bound_record}
+      write: {}
+  - id: check_sources
+    name: 核对可引用的文献
+    prompt: prompts/02-sources.md
+    session: {action: resume, step: simplify_proof}
+    permissions: *read_only
+  - id: rewrite_section
+    name: 重述结果并改写证明
+    prompt: prompts/03-rewrite.md
+    session: {action: resume, step: check_sources}
+    permissions:
+      read:
+        manuscript: {records: subject}
+        tasks: {records: bound_record}
+      write:
+        manuscript: {records: subject, actions: [update]}
+        tasks: {records: bound_record, actions: [set_status], statuses: [submitted, blocked]}

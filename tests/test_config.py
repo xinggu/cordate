@@ -137,6 +137,64 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(120, inherited["goal_duration_seconds"])
         self.assertEqual(3, inherited["execution"]["loop"]["max_cycles"])
 
+    def test_loop_interval_and_daily_schedule_inherit_and_validate(self):
+        group = self.project["deployment"]["instance_groups"]["workers"]
+        self.role["execution"] = {"loop": {
+            "max_cycles": 5,
+            "interval_seconds": 60,
+            "daily_at": ["09:00", "18:00"],
+            "timezone": "Asia/Shanghai",
+        }}
+        group["execution"] = {"loop": {"interval_seconds": 120, "daily_at": None}}
+        self.save()
+        resolved = load_project(self.root).resolve("workers")["execution"]["loop"]
+        self.assertEqual(5, resolved["max_cycles"])
+        self.assertEqual(120, resolved["interval_seconds"])
+        self.assertIsNone(resolved["daily_at"])
+        self.assertEqual("Asia/Shanghai", resolved["timezone"])
+        self.assertEqual({"interval_seconds": 120, "daily_at": None},
+                         load_project(self.root).source_document("agents.yaml")[
+                             "deployment"]["instance_groups"]["workers"]["execution"]["loop"])
+
+        for invalid in (-1, "60", True, 1.5):
+            self.role["execution"] = {"loop": {"interval_seconds": invalid}}
+            self.save()
+            self.error("config_invalid", lambda: load_project(self.root))
+        for invalid in ("9:00", "24:00", "09:60", ["09:00", "09:00"], 5, [""]):
+            self.role["execution"] = {"loop": {"daily_at": invalid}}
+            self.save()
+            self.error("config_invalid", lambda: load_project(self.root))
+        self.role["execution"] = {"loop": {"daily_at": "09:00", "timezone": "Mars/Olympus"}}
+        self.save()
+        self.error("config_invalid", lambda: load_project(self.root))
+
+    def test_execution_environment_host_defaults_isolated_and_validates(self):
+        group = self.project["deployment"]["instance_groups"]["workers"]
+        initial = load_project(self.root)
+        self.assertEqual("isolated", initial.resolve("workers")["execution"]["environment"])
+        self.assertFalse(initial.deployment["allow_host_environment"])
+        self.assertNotIn("allow_host_environment", initial.source_document("agents.yaml")["deployment"])
+
+        self.role["execution"] = {"environment": "host"}
+        group["execution"] = {"environment": "isolated"}
+        self.save()
+        self.assertEqual("isolated", load_project(self.root).resolve("workers")["execution"]["environment"])
+
+        del group["execution"]
+        self.project["deployment"]["allow_host_environment"] = True
+        self.save()
+        config = load_project(self.root)
+        self.assertTrue(config.deployment["allow_host_environment"])
+        self.assertEqual("host", config.resolve("workers")["execution"]["environment"])
+
+        self.role["execution"] = {"environment": "sandbox"}
+        self.save()
+        self.error("config_invalid", lambda: load_project(self.root))
+        self.role["execution"] = {}
+        self.project["deployment"]["allow_host_environment"] = "yes"
+        self.save()
+        self.error("config_invalid", lambda: load_project(self.root))
+
     def test_dormant_group_goal_duration_never_overrides_goal_inside_flow(self):
         flow = self.add_flow()
         flow["steps"][1]["goal_duration_seconds"] = 17
@@ -743,6 +801,75 @@ class ConfigTests(unittest.TestCase):
         }
         self.save()
         self.assertEqual({}, load_project(self.root).groups)
+
+    def test_group_claimable_round_trips_and_is_not_backfilled_into_source(self):
+        from cordate.config.runtime_defaults import runtime_summary
+
+        group = self.project["deployment"]["instance_groups"]["workers"]
+        config = load_project(self.root)
+        self.assertNotIn("claimable", config.groups["workers"])
+        self.assertNotIn(
+            "claimable", config.raw["deployment"]["instance_groups"]["workers"]
+        )
+        self.assertNotIn("claimable", config.resolve("workers")["group_config"])
+        source = config.source_document("agents.yaml")
+        self.assertNotIn(
+            "claimable", source["deployment"]["instance_groups"]["workers"]
+        )
+        # The runtime defaults view neither invents a default claimable flag
+        # nor writes anything back into the authored source document.
+        summary = runtime_summary(source)
+        self.assertEqual({"workers": {"count": 1}}, summary["groups"])
+        self.assertNotIn(
+            "claimable", source["deployment"]["instance_groups"]["workers"]
+        )
+
+        for value in (True, False):
+            with self.subTest(value=value):
+                group["claimable"] = value
+                self.save()
+                loaded = load_project(self.root)
+                self.assertIs(value, loaded.groups["workers"]["claimable"])
+                self.assertIs(
+                    value,
+                    loaded.raw["deployment"]["instance_groups"]["workers"][
+                        "claimable"
+                    ],
+                )
+                self.assertIs(
+                    value,
+                    loaded.resolve("workers")["group_config"]["claimable"],
+                )
+                document = loaded.source_document("agents.yaml")
+                self.assertIs(
+                    value,
+                    document["deployment"]["instance_groups"]["workers"][
+                        "claimable"
+                    ],
+                )
+                runtime_summary(document)
+                self.assertIs(
+                    value,
+                    document["deployment"]["instance_groups"]["workers"][
+                        "claimable"
+                    ],
+                )
+
+        for value in ("yes", 1, None):
+            with self.subTest(invalid=value):
+                group["claimable"] = value
+                self.save()
+                with self.assertRaises(ResearchError) as caught:
+                    load_project(self.root)
+                self.assertEqual(
+                    "config_invalid",
+                    caught.exception.code,
+                    caught.exception.to_dict(),
+                )
+                self.assertEqual(
+                    "groups.workers.claimable",
+                    caught.exception.details.get("path"),
+                )
 
     def test_only_trigger_capacity_can_be_unlimited_and_still_requires_a_known_executor(self):
         group = self.project["deployment"]["instance_groups"]["workers"]

@@ -14,13 +14,16 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import yaml
 
 from cordate.errors import ResearchError
+from cordate.loop_schedule import DAILY_TIME
 from cordate.util import digest
 from .sources import config_paths, content_digest, open_config_reference, local_directory, workspace_root
 from .schema import check_json, validate_json_schema
+from .workflow import compile_workflow, grant_workflow_permissions
 
 STATE_TOOLS = frozenset(
     {
@@ -38,6 +41,7 @@ STATE_TOOLS = frozenset(
     }
 )
 TASK_TOOLS = frozenset({"task.delegate", "task.reply", "task.discuss"})
+CLAIM_TOOLS = frozenset({"task.available", "task.claim"})
 AGENT_TOOLS = frozenset({"agent.send", "agent.peers"})
 WORKSPACE_TOOLS = frozenset({"workspace.list", "workspace.read", "workspace.write"})
 SHARED_TOOLS = frozenset({"shared.read", "shared.write"})
@@ -67,6 +71,7 @@ COMMON_ROLE_FIELDS = frozenset(
         "required_tools",
         "project_concurrency_limit",
         "tools",
+        "capabilities",
     }
 )
 IDENTIFIER = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
@@ -185,6 +190,30 @@ def _strings(value, path, *, unique=True):
         _error("Expected a list of nonempty strings", path)
     if unique and len(set(value)) != len(value):
         _error("Duplicate list item", path)
+    return value
+
+
+def _capabilities(value, path):
+    """Validate capability labels without rewriting the authored list."""
+    if not isinstance(value, list):
+        _error("Expected a list of capability labels", path)
+    seen = set()
+    for item in value:
+        if (
+            not isinstance(item, str)
+            or not item
+            or len(item) > 64
+            or not item.isprintable()
+            or not item.strip()
+            or item != item.strip()
+        ):
+            _error(
+                "Each capability must be a nonempty printable string of at most 64 characters",
+                path,
+            )
+        if item in seen:
+            _error("Duplicate capability label", path)
+        seen.add(item)
     return value
 
 
@@ -372,8 +401,40 @@ def _goal_duration(value, path, *, group_parameter=False):
         _count(value["goal_duration_seconds"], path + ".goal_duration_seconds", 1)
 
 
+def _loop_daily_at(value, path):
+    if value is None:
+        return
+    values = [value] if isinstance(value, str) else value
+    if not isinstance(values, list):
+        _error("每日定时须使用 24 小时制 HH:MM", path)
+    normalized = []
+    for item in values:
+        if not isinstance(item, str) or not DAILY_TIME.fullmatch(item):
+            _error("每日定时须使用 24 小时制 HH:MM", path)
+        if item in normalized:
+            _error("每日定时不能有重复时间", path)
+        normalized.append(item)
+
+
+def _loop_timezone(value, path):
+    if value is None:
+        return
+    if not isinstance(value, str) or not value.strip():
+        _error("未知的时区", path)
+    try:
+        ZoneInfo(value)
+    except (ZoneInfoNotFoundError, ValueError):
+        _error("未知的时区", path)
+
+
 def _execution(value, path, *, group_parameters=False):
-    _object(value, {"mode", "flow", "loop", "session", "goal_duration_seconds"}, path)
+    _object(
+        value,
+        {"mode", "flow", "loop", "session", "goal_duration_seconds", "environment"},
+        path,
+    )
+    if "environment" in value:
+        _choice(value["environment"], {"isolated", "host"}, path + ".environment")
     _goal_duration(value, path, group_parameter=group_parameters)
     if "flow" in value:
         if "mode" in value and value["mode"] != "flow":
@@ -382,9 +443,23 @@ def _execution(value, path, *, group_parameters=False):
     if "mode" in value:
         _choice(value["mode"], {"single_round", "goal", "flow"}, path + ".mode")
     if "loop" in value:
-        _object(value["loop"], {"max_cycles"}, path + ".loop")
+        _object(
+            value["loop"],
+            {"max_cycles", "interval_seconds", "daily_at", "timezone"},
+            path + ".loop",
+        )
         if "max_cycles" in value["loop"]:
             _count(value["loop"]["max_cycles"], path + ".max_cycles", 1, True)
+        if "interval_seconds" in value["loop"]:
+            interval = value["loop"]["interval_seconds"]
+            if interval is not None and (type(interval) is not int or interval < 0):
+                _error("循环间隔必须是非负整数秒", path + ".interval_seconds")
+            if interval is not None and interval > 2**31 - 1:
+                _error("循环间隔超出可支持的范围", path + ".interval_seconds")
+        if "daily_at" in value["loop"]:
+            _loop_daily_at(value["loop"]["daily_at"], path + ".daily_at")
+        if "timezone" in value["loop"]:
+            _loop_timezone(value["loop"]["timezone"], path + ".timezone")
     if "session" in value:
         _session(value["session"], path + ".session", None)
 
@@ -507,7 +582,7 @@ def validate_permissions(value, states, path="permissions", role=None, limits=No
             if "records" in grant:
                 _choice(
                     grant["records"],
-                    {"all", "own_authored", "bound_record"},
+                    {"all", "own_authored", "bound_record", "subject"},
                     path + ".records",
                 )
             if "fields" in grant:
@@ -703,6 +778,10 @@ class ProjectConfig:
     @property
     def triggers(self):
         return self.raw["triggers"]
+
+    @property
+    def workflow(self):
+        return self.raw.get("workflow")
 
     @property
     def task_result_rules(self):
@@ -984,7 +1063,7 @@ def _load_project(path, *, baseline=None) -> ProjectConfig:
     raw["project"] = {**rules, **{k: topic[k] for k in ("id", "name", "output_language") if k in topic}}
     _object(
         raw,
-        {"name", "project", "executors", "model_policies", "triggers", "deployment"},
+        {"name", "project", "executors", "model_policies", "triggers", "deployment", "workflow"},
         "agents.yaml",
         {"project", "deployment"},
     )
@@ -1013,6 +1092,7 @@ def _load_project(path, *, baseline=None) -> ProjectConfig:
             "node_id",
             "node_profile",
             "execution_source",
+            "allow_host_environment",
             "network",
             "state_directory",
             "defaults",
@@ -1035,6 +1115,9 @@ def _load_project(path, *, baseline=None) -> ProjectConfig:
         {"configured_executor", "host"},
         "deployment.execution_source",
     )
+    if "allow_host_environment" in deployment:
+        _bool(deployment["allow_host_environment"], "deployment.allow_host_environment")
+    deployment.setdefault("allow_host_environment", False)
     defaults = deployment.setdefault("defaults", {})
     _object(defaults, {"model", "executor", "reasoning_effort"}, "deployment.defaults")
     _reasoning_effort(defaults, "deployment.defaults")
@@ -1333,6 +1416,7 @@ def _load_project(path, *, baseline=None) -> ProjectConfig:
             objects[value["id"]] = value
         catalogs[dirname] = objects
     states, characters, flows = (catalogs[k] for k in ("states", "characters", "flows"))
+    workflow = compile_workflow(raw, states, characters)
     goal_materials = [name for name, state in states.items() if state.get("kind") == "project_goal"]
     if len(goal_materials) > 1:
         _error("每个方案只能设置一份项目目标状态材料", "states")
@@ -1662,7 +1746,7 @@ def _load_project(path, *, baseline=None) -> ProjectConfig:
         if spec["id"] not in {"custom." + Path(name).stem, Path(name).stem}:
             _error("Custom tool ID must match filename", name)
         _id(spec["id"], name + ".id")
-        if spec["id"].startswith("state.") or spec["id"] in (TASK_TOOLS | AGENT_TOOLS | WORKSPACE_TOOLS | SHARED_TOOLS):
+        if spec["id"].startswith("state.") or spec["id"] in (TASK_TOOLS | CLAIM_TOOLS | AGENT_TOOLS | WORKSPACE_TOOLS | SHARED_TOOLS):
             _error("The state namespace is reserved for core tools", name)
         if spec["id"] in tools:
             _error("Duplicate tool ID", name)
@@ -1693,7 +1777,7 @@ def _load_project(path, *, baseline=None) -> ProjectConfig:
         spec["documentation"] = match.group(2).strip()
         spec["path"] = name
         tools[spec["id"]] = spec
-    catalog = STATE_TOOLS | TASK_TOOLS | AGENT_TOOLS | WORKSPACE_TOOLS | SHARED_TOOLS | set(tools)
+    catalog = STATE_TOOLS | TASK_TOOLS | CLAIM_TOOLS | AGENT_TOOLS | WORKSPACE_TOOLS | SHARED_TOOLS | set(tools)
     if not any(schema.get("proposal") for schema in states.values()):
         catalog = catalog - {"state.propose"}
 
@@ -1748,10 +1832,13 @@ def _load_project(path, *, baseline=None) -> ProjectConfig:
                 "required_tools",
                 "limits",
                 "task_completion",
+                "capabilities",
             },
             "characters." + role_id,
             set(),
         )
+        if "capabilities" in role:
+            _capabilities(role["capabilities"], "characters." + role_id + ".capabilities")
         if "name" in role:
             if not isinstance(role["name"], str):
                 _error("Role name must be nonempty text", role_id + ".name")
@@ -1803,8 +1890,10 @@ def _load_project(path, *, baseline=None) -> ProjectConfig:
         role.setdefault("execution", {})
         _execution(role["execution"], role_id + ".execution")
         role["execution"].setdefault("mode", "single_round")
+        role["execution"].setdefault("environment", "isolated")
         role["execution"].setdefault("loop", {"max_cycles": None})
         role["execution"]["loop"].setdefault("max_cycles", None)
+        role["execution"]["loop"].setdefault("interval_seconds", None)
         if (
             role["execution"]["mode"] == "flow"
             and role["execution"].get("flow") not in flows
@@ -1842,6 +1931,7 @@ def _load_project(path, *, baseline=None) -> ProjectConfig:
                 if not set(complete["writer_roles"]).issubset(characters):
                     _error("Unknown completion writer", role_id)
 
+    grant_workflow_permissions(workflow, characters, states)
     triggers = raw["triggers"]
     if not isinstance(triggers, dict):
         _error("triggers must map rule IDs to rules", "triggers")
@@ -2114,6 +2204,8 @@ def _load_project(path, *, baseline=None) -> ProjectConfig:
                 "instruction_assets",
                 "required_assets",
                 "reference_assets",
+                "capabilities",
+                "claimable",
             },
             "groups." + group_id,
             {"character"},
@@ -2121,6 +2213,17 @@ def _load_project(path, *, baseline=None) -> ProjectConfig:
         if group["character"] not in characters:
             _error("Unknown group character", group_id)
         role = characters[group["character"]]
+        if "capabilities" in group:
+            _capabilities(group["capabilities"], "groups." + group_id + ".capabilities")
+            if "capabilities" in role and not set(group["capabilities"]).issubset(
+                role["capabilities"]
+            ):
+                _error(
+                    "Group capabilities exceed the character upper bound",
+                    "groups." + group_id + ".capabilities",
+                )
+        if "claimable" in group:
+            _bool(group["claimable"], "groups." + group_id + ".claimable")
         if "model" not in group:
             model = role.get("model", defaults.get("model"))
             if model is not None:
@@ -2307,6 +2410,9 @@ def _load_project(path, *, baseline=None) -> ProjectConfig:
             for k, v in tools.items()
         },
     }
+    if raw.get("workflow"):
+        # Routing maps, watchers and dispatch modes are shared policy too.
+        common["workflow"] = copy.deepcopy(raw["workflow"])
     # Peers that still enforce edge whitelists must not sign a free-status policy.
     result_rules = {step["wait_for"]["trigger"] for flow in flows.values()
                     for step in flow["steps"] if "join" in step.get("wait_for", {})}

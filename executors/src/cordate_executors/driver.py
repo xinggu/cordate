@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 
 from cordate.errors import ResearchError
+from cordate.loop_schedule import loop_due
 from cordate.util import await_owned, digest
 from .base import ConfirmedCancellation, ExecutionContext, maybe_await
 
@@ -669,6 +670,10 @@ class Driver:
             self._retry_after.pop(instance_id, None)
             return result
         except Exception as exc:
+            if isinstance(exc, ResearchError) and exc.code == "loop_not_due":
+                self.runtime.store.delete_local("driver_blocks", instance_id)
+                self._retry_after.pop(instance_id, None)
+                return {"status": "waiting", "reason": "loop_not_due"}
             if isinstance(exc, ResearchError) and exc.code == "loop_exhausted":
                 # Runtime has already closed the instance at the configured limit.
                 self.runtime.store.delete_local("driver_blocks",instance_id)
@@ -730,6 +735,7 @@ class Driver:
             i
             for i in instances
             if i["status"] in {"idle", "prepared"}
+            and (i.get("current_execution") or loop_due(i))
         ]
         if not candidates or not await self._project_allows_dispatch():
             return []
@@ -806,6 +812,7 @@ class Driver:
                         )
                     continue
             if (self.runtime.state.ready and instance["status"] in {"idle", "prepared"}
+                    and (instance.get("current_execution") or loop_due(instance))
                     and self.runtime.can_dispatch(instance)):
                 # This snapshot only avoids futile preflights. Prepare and the
                 # actual start grant continue to check the live rules per worker.
@@ -880,4 +887,3 @@ class Driver:
                 for owner in owners:
                     self._release_adapter_generation(owner)
                 self._shutdown_retirements = None
-

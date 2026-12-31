@@ -27,7 +27,7 @@ from .permissions import (
 )
 from .control import initial_control, apply_control, validate_model_admission
 from .membership import membership_transition
-from . import token_seats, boards, discussion, goal_completion, messages
+from . import token_seats, boards, discussion, goal_completion, messages, workflow
 from .store import COMPLETION_CHANGE_LIMIT
 from .control_rows import COLLECTIONS, ControlItems, control_changes, has_unfinished_execution
 from .triggers import (
@@ -434,6 +434,9 @@ class StateService:
                 result["record_omitted"] = (
                     "The current flow step excludes source content."
                 )
+                subject = workflow.subject_ref(record)
+                if subject is not None:
+                    result["subject"] = self._subject_projection(acl, record, subject, content=False)
                 return result
             visible = acl.read(ref["material"], record)
             if len(canonical_json(visible).encode()) <= 64 * 1024:
@@ -443,7 +446,48 @@ class StateService:
                 result["read_hint"] = (
                     "Use state.get with permitted fields to read this source."
                 )
+            subject = workflow.subject_ref(record)
+            if subject is not None:
+                result["subject"] = self._subject_projection(acl, record, subject)
             return result
+
+    def _subject_projection(self, acl, task_record, subject, *, content=True):
+        """Project the record a ticket is about with this execution's own grant.
+
+        A missing or unreadable subject stays a reference: the handoff input
+        must not fail just because its target is gone or out of scope.
+        """
+        projection = {
+            "material": subject["material"],
+            "id": subject["id"],
+            "revision": (task_record.get("domain") or {}).get("subject_revision"),
+        }
+        if not content:
+            return projection
+        try:
+            record = self.store.get_record(
+                subject["material"], subject["id"], acl.owner(subject["material"])
+            )
+        except ResearchError:
+            projection["unreadable"] = True
+            return projection
+        if not record:
+            projection["missing"] = True
+            return projection
+        try:
+            visible = acl.read(subject["material"], record)
+        except ResearchError:
+            projection["unreadable"] = True
+            return projection
+        projection["current_revision"] = record["_revision"]
+        if len(canonical_json(visible).encode()) <= 64 * 1024:
+            projection["record"] = visible
+        else:
+            projection["reference_only"] = True
+            projection["read_hint"] = (
+                "Use state.get with permitted fields to read this subject."
+            )
+        return projection
 
     def bind(self, principal):
         return BoundState(self, principal)
@@ -1073,6 +1117,7 @@ class StateService:
                 fail("invalid_record", "此记录类型不支持原处更新")
             record = copy.deepcopy(old)
             changes = payload["domain"]
+            workflow.validate_update(self.config, material, changes)
             definitions = schema.get("domain_fields", {})
             grants = acl.specs("write", material, "update")
             for field, value in changes.items():
@@ -1137,6 +1182,7 @@ class StateService:
                         any(visible.get("domain", {}).get(k) != v for k, v in old["domain"].items() if k not in changes)):
                     fail("permission_denied", "Only visible fields can be copied to a successor")
                 payload["domain"] = {**old["domain"], **changes}
+            payload = workflow.ticket_entry(self, material, payload)
             record = self._entry(material, payload, acl, command, check_board=not legacy_board)
             if schema["kind"] in {"folder", "other"}:
                 from ..shared_folder import validate_entry
@@ -1156,12 +1202,13 @@ class StateService:
         elif action == "set_status":
             if resolved_handoff:
                 acl.read(material, old)
+            workflow.validate_outcome(self.config, material, old, args["status"])
             self._status(schema, old, args, acl, material)
             record = copy.deepcopy(old)
             if old.get("record_state") == "proposal":
-                workflow = schema.get("proposal", {})
-                if (old["status"] != workflow.get("pending") or
-                        args["status"] not in [schema.get("initial_status"), *workflow.get("returned", [])]):
+                proposal_flow = schema.get("proposal", {})
+                if (old["status"] != proposal_flow.get("pending") or
+                        args["status"] not in [schema.get("initial_status"), *proposal_flow.get("returned", [])]):
                     fail("invalid_transition", "Only a pending proposal can be reviewed")
                 execution = self._control()["executions"].get(principal.execution_id, {}) if principal.execution_id else {}
                 event = self._control()["trigger_events"].get((execution.get("trigger") or {}).get("event_id"), {})
@@ -1217,6 +1264,17 @@ class StateService:
         completion = self.config.project.get("completion", {})
         if completion.get("goal") and action in ("append", "set_status", "replace", "update"):
             goal_completion.close_with_result(self, acl, completion, material, records, command)
+        if self.config.raw.get("workflow"):
+            # Conclusions and watcher conditions open their next tickets in this
+            # same transaction, so the dispatch occurrences are registered below.
+            acl._pending_records = {(name, record["id"]): record for name, _, record in records}
+            try:
+                tickets = workflow.follow_up_tickets(self, command, acl, records)
+            finally:
+                acl._pending_records = {}
+            if tickets:
+                records.extend(tickets)
+                result["workflow_tickets"] = [ticket["id"] for _, _, ticket in tickets]
         if command.get("record_timestamps") == 1:
             for _, _, changed in records:
                 changed["updated_at"] = command["time"]
@@ -1509,9 +1567,16 @@ class StateService:
         if source_owner.startswith("node:") and owner not in ("shared", source_owner):
             fail("private_reference", "Node-private state cannot reference an instance-private record")
         record = self.store.get_record(ref["material"], ref["id"], owner)
+        pending = False
+        if record is None:
+            # A ticket opened by this submission may cite a record it creates.
+            # That framework-owned link does not need a separate read grant on
+            # a record the same command is still committing.
+            record = getattr(acl, "_pending_records", {}).get((ref["material"], ref["id"]))
+            pending = record is not None
         if not record:
             fail("invalid_reference", "Reference is absent or inaccessible")
-        if read:
+        if read and not pending:
             try:
                 acl.read(ref["material"], record)
             except ResearchError:

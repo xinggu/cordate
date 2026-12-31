@@ -13,6 +13,7 @@ CAPABILITY_NAMES = {
     "reasoning_effort",
     "resume_session",
     "context_isolation",
+    "host_environment",
     "tools",
     "usage_tokens",
     "usage_time",
