@@ -1,10 +1,23 @@
 name: 独立验证
-instruction_assets: [assets/evidence.md]
-tools: [state.get, state.query, state.describe, state.append, state.set_status, searxng_search, read_arxiv]
-task_completion:
-  material: candidates
-  status_in: [correct, minor_fixes, critically_flawed]
+instruction_assets:
+- assets/evidence.md
+tools:
+- state.get
+- state.query
+- state.describe
+- state.append
+- state.set_status
+- searxng_search
+- read_arxiv
+- task.reply
 permissions:
-  candidates: {read: true, write: true}
-  reviews: {read: true, write: true}
+  tasks:
+    read: true
+    write: true
+  candidates:
+    read: true
+    write: true
+  reviews:
+    read: true
+    write: true
 permission_limits: characters/permission-limits.json

@@ -5,13 +5,13 @@
 
 下文为方案内的逻辑路径。对已初始化的课题，从网页直接编辑；在磁盘上将改过的文件保存到课题的 `config/` 下，相同路径的共享文件由框架自动读取。
 
-本例将 Virtual Lab 的科研讨论方法表达为本框架的文件、角色、任务和状态配置：团队讨论、专家与批评者交替、独立重复、最终总结合并。所有会议、发言、总结索引和检索证据都在原生状态材料中；实例直接调用 `state.*`。
+本例将 Virtual Lab 的科研讨论方法表达为本框架的文件、角色、任务和状态配置：团队讨论、专家与批评者交替、独立重复、最终总结合并。所有会议、发言、总结索引和检索证据都在原生状态材料中；实例直接调用 `state.*` 与 `task.*`。
 
-**没有 Virtual Lab Python 会议控制器、消息适配器、独立状态系统或运行扩展。** `deployment.extensions: []`。角色行为与顺序写在提示词中，任务交接由框架已有的 task 触发、权限和循环机制实现。数据由本框架网页展示，不移植上游展示或文件导出程序。
+**没有 Virtual Lab Python 会议控制器、消息适配器、独立状态系统或运行扩展。** `deployment.extensions: []`。角色行为与顺序写在提示词中，任务交接由框架任务系统（`tasks:` 编译的共享 `tasks` 材料、`task.delegate`/`task.reply`、权限和循环）实现；没有材料触发器或系统 `goal` 阶段。数据由本框架网页展示，不移植上游展示或文件导出程序。
 
 ## 配置约定
 
-`states/`、`characters/` 和 `flows/` 的文件名就是标识，不在文件中重复声明 `id`；同名显示名称、共享作用域、默认新会话和无限循环均由系统补齐。真正影响科研过程的字段解释、权限、模型准入、触发条件与工具选择仍显式保留。
+`states/`、`characters/` 和 `flows/` 的文件名就是标识，不在文件中重复声明 `id`；同名显示名称、共享作用域、默认新会话和无限循环均由系统补齐。真正影响科研过程的字段解释、权限、模型准入、任务类型与输入/结果合同及工具选择仍显式保留。
 
 本节点的公共型号只在 `agents.yaml` 的 `deployment.defaults.model` 填写一次；某组需要不同型号时再在该组覆盖。配置只有一个执行端时系统自动选用。`init --model` 会更新本机默认型号及模板中需要匹配的模型准入名单；名单是执行资格要求，仍与本机型号选择分别配置。
 
@@ -29,12 +29,12 @@
 
 | 部分 | 原生配置的表达 |
 | --- | --- |
-| 团队会议 | 协调者读取议程、成员顺序和 num_rounds，发布 PI 开场、各成员发言、轮间综合和最后总结任务 |
+| 团队会议 | 协调者读取议程、成员顺序和 num_rounds，用 `task.delegate` 发布 PI 开场、各成员发言、轮间综合和最后总结任务 |
 | 个人会议 | 专家初次回答，Scientific Critic 批评，专家修订；按 num_rounds 重复 |
 | 独立重复 | 每个 run_key 创建独立任务；任务只带本会议先前发言和允许的公共输入 |
 | 合并 | 所有重复完成后，合并任务仅带最终总结，要求标明各总结的贡献与选择依据 |
 | 议程之间的依赖 | summaries_from 对应原生 summary 引用，完成后才能作为后续输入 |
-| 失败与继续 | worker 确认退出后按框架规则继续；未提交回答的任务仍 pending |
+| 失败与继续 | worker 确认退出后按框架规则继续；未提交回答的任务仍 pending，必要时由协调者 `task.cancel` 后创建替换任务 |
 | 完成 | coordinator 在所有议程有有效总结后写 lab_status；只表示讨论完成 |
 
 团队 N=0 时只有 PI 初次回应；个人 N=0 时只有专家初次回答。团队有 N 轮时，成员严格按配置顺序发言，中间由 PI 综合，最后 PI 总结。合并按 MERGE_PROMPT 提取各次结果的最佳成分，并用 merge_rounds 指定批评/修订次数。
@@ -45,8 +45,8 @@
 
 | 材料 | 保存什么 |
 | --- | --- |
+| tasks | 由顶层 `tasks:` 编译的发言任务：四种角色对应四个任务类型，携带本轮议程、问题、规则和获准上下文，结果指向实际发言 |
 | meetings | 每个独立会议或合并会议的计划快照和完成状态 |
-| turn_tasks | 当前科学家工作、议程、问题、规则和显式允许的上下文 |
 | turns | 科学家直接提交的完整发言，通过 task_ref 关联任务 |
 | sources | 一条记录保存一篇文献或一段可独立引用的真实证据 |
 | retrievals | 实际查询、结果/空结果/失败，以及对应 source_refs |
@@ -58,7 +58,7 @@
 
 ### 独立重复与阅读权限
 
-科学家只可读取正在执行的 `bound_record`，而且只见明确允许的任务字段。会议全集、其他实例的发言、其它任务和总结材料不授予一般读取权。任务保存的 meeting_ref/context_refs 对科学家隐藏，保留给协调者核验来源。即使知道另一个记录 ID，也不能通过 `state.get/query` 读取。
+科学家只可读取正在执行的 `bound_record`，而且只见明确允许的任务字段（`domain.input` 中的 instruction、agenda、stage、questions、rules、context、turn_index、pubmed_allowed、run_key，以及任务的 kind/stage/assignee 等）。会议全集、其他实例的发言、其它任务和总结材料不授予一般读取权。任务 `domain.input.meeting_ref` 与 `domain.input.context_refs` 对科学家隐藏，保留给协调者核验来源。即使知道另一个记录 ID，也不能通过 `state.get/query` 读取。
 
 科学家可以读取自己写的发言和检索结果，用于同一任务的失败恢复；任务实例不被调度为另一次会议的实例。新的发言任务总是新会话，因此不会自动带入另一次重复的对话。
 
@@ -66,7 +66,7 @@
 
 ### 写入与推进
 
-科学家用 `state.append` 写 turns，再用 `state.set_status` 完成自己的任务，附发言引用。协调者按可信 `author.role_id`、任务、meeting_ref 和 turn_index 核验发言归属与顺序，再发布下一任务。只看到 worker 结束、空输出或任务的自报角色，不足以推进。
+科学家用 `state.append` 写 turns，再用 `task.reply(result="done", output={"turn": 发言引用}, evidence_refs=[发言引用])` 完成自己的绑定任务。任务结果合同要求实际 turns 引用，缺少产物会被拒绝。协调者按可信 `author.role_id`、任务类型/assignee、meeting_ref 和 turn_index 核验发言归属与顺序，再创建下一任务。只看到 worker 结束、空输出或任务的自报角色，不足以推进。
 
 任务重试时，可查询自己已提交的发言并完成原任务；不得因为网络结果未知重新制造一项写入。框架处理调用身份、实际退出、任务领取和状态同步；没有复制上游恢复账本。
 
@@ -113,21 +113,21 @@ python scripts/bootstrap.py
 
 测试执行端提供受控科研发言和协调决定，没有调用付费模型。它验证配置能表达流程以及权限边界，没有把测试脚本的协调逻辑当作运行期隐藏控制器。
 
-## 触发配置与单项输入
+## 任务协作与单项输入
 
-`agents.yaml` 的 `triggers` 按 turn_tasks 中的 role 选择发言角色，每条发言任务产生一个对应角色的全网处理名额。会议发言顺序由 coordinator 发布的具体任务表达；同时存在多条任务时，本地容量限制实际并行数量。
+`agents.yaml` 顶层 `tasks:` 声明四种技能对应的任务类型：`principal_investigator_turn`、`scientific_critic_turn`、`statistician_turn`、`signal_scientist_turn`。协调者用 `task.delegate` 创建任务并填写 `fields.input`；运行器按任务类型以 dedicated 实例绑定到对应角色，同角色最多并发 `max_concurrent: 2` 个实例。会议发言顺序由协调者创建的具体任务表达；协调者可用 `task.set_priority`、`task.resume`、`task.cancel` 管理未终态任务。
 
-实例启动时只注入其绑定来源记录的可读字段；隐藏的来源指针和其它任务不会进入初始输入。记录范围使用 `bound_record`，字段选择直接复用角色的 read 权限，无须另写触发输入模板。其它材料仍按角色权限读取。角色文件不再包含 activation 或重复的触发规则。
+实例启动时只注入其绑定任务的可读字段投影；隐藏的 `meeting_ref`/`context_refs` 和其它任务不会进入初始输入。记录范围使用 `bound_record`，字段选择直接复用角色的 read 权限，无须另写输入投影脚本。其它材料仍按角色权限读取。角色文件不再包含 `task_completion` 或重复的触发规则。
 
-触发在记录进入匹配条件时登记；重复扫描、重启和同步不会重新派发同一次事件，离开后重新进入可产生新事件。现有角色通过 `task_completion.status_in` 判断自己的任务结束，已确认退出但任务仍未完成时继续下一轮。触发条件不再兼任实例结束条件。上述名额属于全网；本节点 `max_concurrent` 只控制承接容量，执行前仍须通过模型和共同授权检查。
+任务进入 `pending` 后由运行器调度一次 dedicated 实例；失败或中断时，已确认退出后可复用同一待处理任务重试，未确认退出不得重叠执行。发言者只通过 `task.reply` 提交结果，已确认退出但任务仍未完成时可继续下一轮；不存在 `turn_tasks` 材料或材料触发器。执行前仍须通过模型和共同授权检查。
 
 ## 科研产物与结案
 
-turn_tasks 和 meetings 的 done 均要求 evidence_refs。发言者先保存 turns，再以其引用结束绑定任务；协调者先保存总结索引，再以其引用结束会议。引用非空和可访问由程序检查，产物内容和任务是否相符仍由角色核验。
+四个发言任务类型的结果合同都要求 `turn` 指向 active 的 `turns` 记录，`done` 结果还要求非空 `evidence_refs`；`meetings` 的 done 同样要求 evidence_refs。发言者先保存 turns，再以实际引用调用 `task.reply`；协调者先保存总结索引，再用其引用结束会议。引用非空和可访问由程序检查，产物内容和任务是否相符仍由角色核验。
 
 旧版 sources 的 articles 数组不再是当前结构。新版本每篇文献/片段一条 sources，原检索词及查询结果进入 retrievals，空结果/失败不创建伪造来源。网络工具的返回格式仍是 {query, articles}，它只获取数据，不写状态。locator/version/retrieved_at 只填真实取得的信息，未取得可省略；摘要和全文片段明确区分。
 
 
 首次冻结会议前，coordinator 必须将议程与 project.yaml 的实际问题核对；不把内置弱信号示例当成新题答案。若只是新题替换了样例，先以相同科学身份和会议方法形成相关议程，再建立不可变计划；已开始的会议不因资产编辑而静默换题。
 
-本模板采用目标阶段调度。协调岗位须先切到对应阶段再派发任务，在最终验收阶段保存本模板原有的结项记录；成功提交时，工作台同时确认 complete 并记录验收引用。各岗位与允许的退回路径见本目录的 states/goal.yaml、角色权限及[内置模板阶段表](../../docs/reference-profiles.md#内置模板的阶段退回与最终验收)。
+本模板不使用 `goal` 阶段材料或材料触发器。协调岗位在续接会话、`meetings`、`summaries` 与 `lab_status` 中维护会议目标、依赖和完成判断；在所有议程都有有效总结后写 `lab_status`（`outcome=completed`、`summary_refs`），该记录直接满足 `project.completion`。各岗位权限与任务类型见本目录的 `agents.yaml` 与 `characters/`。

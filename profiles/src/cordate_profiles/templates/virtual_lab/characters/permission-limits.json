@@ -1,24 +1,23 @@
 {
   "coordinator": {
     "read": {
-      "meetings": {},
-      "turn_tasks": {},
-      "turns": {},
-      "summaries": {},
-      "sources": {},
+      "tasks": {},
       "lab_status": {},
-      "user_messages": {},
+      "meetings": {},
       "retrievals": {},
-      "goal": {}
+      "sources": {},
+      "summaries": {},
+      "turns": {},
+      "user_messages": {}
     },
     "write": {
-      "meetings": {
+      "tasks": {
         "actions": [
           "append",
-          "set_status"
+          "update"
         ]
       },
-      "turn_tasks": {
+      "meetings": {
         "actions": [
           "append",
           "set_status"
@@ -33,60 +32,32 @@
         "actions": [
           "append"
         ]
-      },
-      "goal": {
-        "actions": [
-          "set_status"
-        ],
-        "transitions": [
-          {
-            "from": [
-              "会议与修订"
-            ],
-            "to": "议程准备"
-          },
-          {
-            "from": [
-              "议程准备",
-              "会议验收"
-            ],
-            "to": "会议与修订"
-          },
-          {
-            "from": [
-              "会议与修订"
-            ],
-            "to": "会议验收"
-          },
-          {
-            "from": [
-              "会议验收"
-            ],
-            "to": "complete"
-          }
-        ]
       }
     }
   },
   "principal_investigator": {
     "read": {
-      "turn_tasks": {
+      "tasks": {
         "records": "bound_record",
         "fields": [
           "id",
           "record_type",
           "record_state",
           "status",
-          "domain.run_key",
-          "domain.turn_index",
-          "domain.role",
+          "domain.kind",
           "domain.stage",
-          "domain.instruction",
-          "domain.agenda",
-          "domain.questions",
-          "domain.rules",
-          "domain.context",
-          "domain.pubmed_allowed"
+          "domain.stage_attempt",
+          "domain.priority",
+          "domain.assignee",
+          "domain.input.instruction",
+          "domain.input.agenda",
+          "domain.input.stage",
+          "domain.input.questions",
+          "domain.input.rules",
+          "domain.input.context",
+          "domain.input.turn_index",
+          "domain.input.pubmed_allowed",
+          "domain.input.run_key"
         ]
       },
       "turns": {
@@ -100,6 +71,12 @@
       }
     },
     "write": {
+      "tasks": {
+        "records": "bound_record",
+        "actions": [
+          "set_status"
+        ]
+      },
       "turns": {
         "actions": [
           "append"
@@ -108,15 +85,6 @@
       "sources": {
         "actions": [
           "append"
-        ]
-      },
-      "turn_tasks": {
-        "records": "bound_record",
-        "actions": [
-          "set_status"
-        ],
-        "statuses": [
-          "done"
         ]
       },
       "retrievals": {
@@ -128,23 +96,27 @@
   },
   "scientific_critic": {
     "read": {
-      "turn_tasks": {
+      "tasks": {
         "records": "bound_record",
         "fields": [
           "id",
           "record_type",
           "record_state",
           "status",
-          "domain.run_key",
-          "domain.turn_index",
-          "domain.role",
+          "domain.kind",
           "domain.stage",
-          "domain.instruction",
-          "domain.agenda",
-          "domain.questions",
-          "domain.rules",
-          "domain.context",
-          "domain.pubmed_allowed"
+          "domain.stage_attempt",
+          "domain.priority",
+          "domain.assignee",
+          "domain.input.instruction",
+          "domain.input.agenda",
+          "domain.input.stage",
+          "domain.input.questions",
+          "domain.input.rules",
+          "domain.input.context",
+          "domain.input.turn_index",
+          "domain.input.pubmed_allowed",
+          "domain.input.run_key"
         ]
       },
       "turns": {
@@ -158,6 +130,12 @@
       }
     },
     "write": {
+      "tasks": {
+        "records": "bound_record",
+        "actions": [
+          "set_status"
+        ]
+      },
       "turns": {
         "actions": [
           "append"
@@ -166,15 +144,6 @@
       "sources": {
         "actions": [
           "append"
-        ]
-      },
-      "turn_tasks": {
-        "records": "bound_record",
-        "actions": [
-          "set_status"
-        ],
-        "statuses": [
-          "done"
         ]
       },
       "retrievals": {
@@ -186,23 +155,27 @@
   },
   "signal_scientist": {
     "read": {
-      "turn_tasks": {
+      "tasks": {
         "records": "bound_record",
         "fields": [
           "id",
           "record_type",
           "record_state",
           "status",
-          "domain.run_key",
-          "domain.turn_index",
-          "domain.role",
+          "domain.kind",
           "domain.stage",
-          "domain.instruction",
-          "domain.agenda",
-          "domain.questions",
-          "domain.rules",
-          "domain.context",
-          "domain.pubmed_allowed"
+          "domain.stage_attempt",
+          "domain.priority",
+          "domain.assignee",
+          "domain.input.instruction",
+          "domain.input.agenda",
+          "domain.input.stage",
+          "domain.input.questions",
+          "domain.input.rules",
+          "domain.input.context",
+          "domain.input.turn_index",
+          "domain.input.pubmed_allowed",
+          "domain.input.run_key"
         ]
       },
       "turns": {
@@ -216,6 +189,12 @@
       }
     },
     "write": {
+      "tasks": {
+        "records": "bound_record",
+        "actions": [
+          "set_status"
+        ]
+      },
       "turns": {
         "actions": [
           "append"
@@ -224,15 +203,6 @@
       "sources": {
         "actions": [
           "append"
-        ]
-      },
-      "turn_tasks": {
-        "records": "bound_record",
-        "actions": [
-          "set_status"
-        ],
-        "statuses": [
-          "done"
         ]
       },
       "retrievals": {
@@ -244,23 +214,27 @@
   },
   "statistician": {
     "read": {
-      "turn_tasks": {
+      "tasks": {
         "records": "bound_record",
         "fields": [
           "id",
           "record_type",
           "record_state",
           "status",
-          "domain.run_key",
-          "domain.turn_index",
-          "domain.role",
+          "domain.kind",
           "domain.stage",
-          "domain.instruction",
-          "domain.agenda",
-          "domain.questions",
-          "domain.rules",
-          "domain.context",
-          "domain.pubmed_allowed"
+          "domain.stage_attempt",
+          "domain.priority",
+          "domain.assignee",
+          "domain.input.instruction",
+          "domain.input.agenda",
+          "domain.input.stage",
+          "domain.input.questions",
+          "domain.input.rules",
+          "domain.input.context",
+          "domain.input.turn_index",
+          "domain.input.pubmed_allowed",
+          "domain.input.run_key"
         ]
       },
       "turns": {
@@ -274,6 +248,12 @@
       }
     },
     "write": {
+      "tasks": {
+        "records": "bound_record",
+        "actions": [
+          "set_status"
+        ]
+      },
       "turns": {
         "actions": [
           "append"
@@ -282,15 +262,6 @@
       "sources": {
         "actions": [
           "append"
-        ]
-      },
-      "turn_tasks": {
-        "records": "bound_record",
-        "actions": [
-          "set_status"
-        ],
-        "statuses": [
-          "done"
         ]
       },
       "retrievals": {

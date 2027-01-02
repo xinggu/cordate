@@ -16,17 +16,35 @@ tools:
 - state.append
 - state.set_status
 - custom.read_asset
+- task.delegate
+- task.set_priority
+- task.resume
+- task.cancel
 placement: master_only
 project_concurrency_limit: 1
 permissions:
-  goal: {read: true, write: true}
-  campaign: {read: true, write: true}
-  hypotheses: {read: true}
-  knowledge_graph: {read: true, write: true}
-  paths: {read: true, write: true}
-  research_reports: {read: true, write: true}
-  results: {read: true}
-  sources: {read: true, write: true}
-  user_messages: {read: true}
-  work_items: {read: true, write: true}
+  tasks:
+    read: true
+    write: true
+  campaign:
+    read: true
+    write: true
+  hypotheses:
+    read: true
+  knowledge_graph:
+    read: true
+    write: true
+  paths:
+    read: true
+    write: true
+  research_reports:
+    read: true
+    write: true
+  results:
+    read: true
+  sources:
+    read: true
+    write: true
+  user_messages:
+    read: true
 permission_limits: characters/permission-limits.json

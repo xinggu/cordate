@@ -7,11 +7,12 @@ tools:
 - state.describe
 - state.get
 - state.query
-- state.propose
 - state.append
 - state.set_status
-- state.replace
-- state.invalidate
+- task.delegate
+- task.available
+- task.claim
+- task.reply
 - custom.read_asset
 - search_arxiv_theorems
 required_tools:
@@ -36,28 +37,17 @@ reference_assets:
 - assets/upstream/danus/agents/skills/worker/search-math-results/SKILL.md
 - assets/upstream/danus/agents/skills/worker/verify-proof/SKILL.md
 permissions:
-  assignments:
+  tasks:
     read: true
+    write: true
   facts:
     read: true
-    propose: true
   global_memory:
     read: true
     write: true
   glossary:
     read: true
-    propose: true
-  local_memory:
-    read: true
-    write: true
   project_status:
-    read: true
-  recheck_reports:
-    read: true
-  recheck_tasks:
-    read: true
-    write: true
-  review_feedback:
     read: true
   sources:
     read: true

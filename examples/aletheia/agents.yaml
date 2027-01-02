@@ -1,7 +1,6 @@
 name: Aletheia
 project:
   completion:
-    goal: goal
     material: problems
     where:
       record_state: active
@@ -28,24 +27,178 @@ deployment:
     reviser:
       character: reviser
       max_concurrent: 1
-triggers:
-  generate:
-    material: work
-    where:
-      status: pending
-      domain.stage: generate
-    roles:
-      generator: 1
-  verify:
-    material: candidates
-    where:
-      status: pending
-    roles:
-      verifier: 1
-  revise:
-    material: work
-    where:
-      status: pending
-      domain.stage: revise
-    roles:
-      reviser: 1
+tasks:
+  material: tasks
+  types:
+    generate:
+      title: 生成候选证明
+      description: 生成者独立求解或构造反例，把固定题面与完整证据写入新的 candidates 版本；重做时不接触前稿与评语正文。
+      assignee: generator
+      dispatch: dedicated
+      preemptible: false
+      initial_priority: P2
+      create_roles:
+      - coordinator
+      input:
+        stage:
+          type: string
+          required: true
+          enum:
+          - generate
+          description: 生成或修订阶段标识；须与任务类型一致。
+        statement:
+          type: string
+          required: true
+          description: 固定题面原文，逐字复制，供本任务角色读取。
+        attempt:
+          type: integer
+          required: true
+          minimum: 1
+          description: 本题候选版本序号；从 1 起，初稿、修订与重做各占一次。
+        problem_ref:
+          type: record_ref
+          required: true
+          reference_where:
+            material: problems
+            record_state: active
+          description: 固定题面与尝试上限记录。
+        previous_ref:
+          type: record_ref
+          required: false
+          reference_where:
+            material: candidates
+            record_state: active
+          description: 前版候选；供协调者追溯，生成重做不向前台角色展示。
+        review_ref:
+          type: record_ref
+          required: false
+          reference_where:
+            material: reviews
+            record_state: active
+          description: 引发本次修订或重做的核查报告；供协调者追溯。
+      result:
+        candidate_ref:
+          type: record_ref
+          required: true
+          description: 本任务实际写入的 candidates 记录；结案前须已 committed。
+      outcomes:
+        done:
+          complete: done
+          require_evidence: true
+    revise:
+      title: 修订候选证明
+      description: 修订者按前稿和独立核查意见修复局部问题，写入新的 candidates 版本并重新送审。
+      assignee: reviser
+      dispatch: dedicated
+      preemptible: false
+      initial_priority: P2
+      create_roles:
+      - coordinator
+      input:
+        stage:
+          type: string
+          required: true
+          enum:
+          - revise
+          description: 生成或修订阶段标识；须与任务类型一致。
+        statement:
+          type: string
+          required: true
+          description: 固定题面原文，逐字复制，供本任务角色读取。
+        attempt:
+          type: integer
+          required: true
+          minimum: 1
+          description: 本题候选版本序号；从 1 起，初稿、修订与重做各占一次。
+        problem_ref:
+          type: record_ref
+          required: true
+          reference_where:
+            material: problems
+            record_state: active
+          description: 固定题面与尝试上限记录。
+        previous_ref:
+          type: record_ref
+          required: true
+          reference_where:
+            material: candidates
+            record_state: active
+          description: 前版候选；供协调者追溯，生成重做不向前台角色展示。
+        review_ref:
+          type: record_ref
+          required: true
+          reference_where:
+            material: reviews
+            record_state: active
+          description: 引发本次修订或重做的核查报告；供协调者追溯。
+        previous_text:
+          type: string
+          required: true
+          minLength: 1
+          description: 上一版公开证明全文。
+        feedback:
+          type: string
+          required: true
+          minLength: 1
+          description: 独立核查给出的修订意见。
+      result:
+        candidate_ref:
+          type: record_ref
+          required: true
+          description: 本任务实际写入的 candidates 记录；结案前须已 committed。
+      outcomes:
+        done:
+          complete: done
+          require_evidence: true
+    verify:
+      title: 独立验证候选
+      description: 验证者在独立实例中只读绑定任务给出的题面、候选版本和证据，提交 reviews 并把候选状态更新为 correct、minor_fixes
+        或 critically_flawed。
+      assignee: verifier
+      dispatch: dedicated
+      preemptible: false
+      initial_priority: P2
+      create_roles:
+      - coordinator
+      input:
+        candidate_ref:
+          type: record_ref
+          required: true
+          reference_where:
+            material: candidates
+            record_state: active
+            status: pending
+          description: 本次独立验证的候选版本。
+        problem_ref:
+          type: record_ref
+          required: true
+          reference_where:
+            material: problems
+            record_state: active
+          description: 固定题面与尝试上限记录。
+        statement:
+          type: string
+          required: true
+          description: 将任务原题逐字交给独立验证者。
+        solution:
+          type: string
+          required: true
+          description: 待核查候选的完整公开证明、反例或明确缺口。
+      result:
+        review_ref:
+          type: record_ref
+          required: true
+          description: 本次独立核查写入的 reviews 记录；结案前须已 committed。
+      outcomes:
+        correct:
+          complete: correct
+          require_reason: true
+          require_evidence: true
+        minor_fixes:
+          complete: minor_fixes
+          require_reason: true
+          require_evidence: true
+        critically_flawed:
+          complete: critically_flawed
+          require_reason: true
+          require_evidence: true

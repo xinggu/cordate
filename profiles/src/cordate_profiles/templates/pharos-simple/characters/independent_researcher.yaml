@@ -1,27 +1,28 @@
 name: 独立研究员
+prompt: prompts/independent_researcher.md
 required_assets:
 - project.yaml
+instruction_assets:
+- assets/adapter/native-state.md
 tools:
 - state.describe
 - state.query
 - state.get
 - state.append
+- task.delegate
 - custom.polynomial_probe
 permissions:
-  read:
-    conjectures: {}
-    facts: {}
-    glossary: {}
-    computations: {}
-    conjecture_tasks: {}
-  write:
-    conjectures:
-      actions:
-      - start_topic
-      - reply
-    conjecture_tasks:
-      actions:
-      - append
-    computations:
-      actions:
-      - append
+  tasks:
+    read: true
+    write: true
+  conjectures:
+    read: true
+    write: true
+  facts:
+    read: true
+  glossary:
+    read: true
+  computations:
+    read: true
+    write: true
+permission_limits: characters/permission-limits.json

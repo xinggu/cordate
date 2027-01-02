@@ -2948,30 +2948,99 @@ const agentStudio=(()=>{
   }
   function renderWorkflowOverview(){
     const workflow=root().workflow;
-    if(!workflow||typeof workflow!=='object'||!workflowTaskEntries().length)return [];
+    const entries=workflowTaskEntries().filter(([,def])=>def&&typeof def==='object');
+    if(!workflow||typeof workflow!=='object'||!entries.length)return [];
     const nextLabel=target=>target==='finish'?t('结项'):target==='wait'?t('等待人工处理'):String(target);
-    const rows=workflowTaskEntries().filter(([,def])=>def&&typeof def==='object').map(([id,def])=>{
-      const row=el('li'),copy=el('dl','studio-collab-rule studio-handoff-summary');
-      const outcomes=(Array.isArray(def.outcomes)&&def.outcomes.length?def.outcomes:['done']).join(listSeparator);
-      const next=def.on_result&&typeof def.on_result==='object'?Object.entries(def.on_result).map(([outcome,target])=>outcome+' → '+nextLabel(target)).join(listSeparator):'';
-      renderHandoffSummary(copy,[
-        [t('工单'),id],
-        [t('接手'),nameOf('characters',def.assignee)],
-        [t('针对'),def.subject?t('针对 {material}',{material:nameOf('states',def.subject)}):t('不绑定材料')],
-        [t('交回'),outcomes],
-        ...(next?[[t('之后'),next]]:[]),
-      ]);
-      row.append(copy);return row;
-    });
     const watchers=workflow.watchers&&typeof workflow.watchers==='object'?Object.entries(workflow.watchers):[];
-    if(watchers.length){
-      const row=el('li'),copy=el('dl','studio-collab-rule studio-handoff-summary');
-      renderHandoffSummary(copy,[[t('值守'),watchers.map(([wid,item])=>wid+' → '+(item?.open||'')).join(listSeparator)]]);
-      row.append(copy);rows.push(row);
+    const taskIds=new Set(entries.map(([id])=>id));
+    const connected=new Set();
+    for(const [,w] of watchers)if(w?.open&&taskIds.has(w.open))connected.add(w.open);
+    for(const [id,def] of entries){
+      for(const target of Object.values(def.on_result||{})){
+        if(target==='finish'||taskIds.has(target)){
+          connected.add(id);
+          if(taskIds.has(target))connected.add(target);
+        }
+      }
     }
+    const chainEntries=entries.filter(([id])=>connected.has(id));
+    const poolEntries=entries.filter(([id])=>!connected.has(id));
+
+    const buildCard=([id,def])=>{
+      const card=el('div','studio-wf-card');
+      const head=el('div','studio-wf-card-head');
+      head.append(el('strong','',id));
+      if(def.claim==='passive'){
+        const cap=typeof def.max_claims==='number'?t('被动申领')+' · '+def.max_claims:t('被动申领');
+        head.append(el('span','studio-wf-pill',cap));
+      }
+      card.append(head);
+      const meta=el('div','studio-wf-card-meta');
+      meta.append(el('span','',t('接手')+' · '+nameOf('characters',def.assignee)));
+      if(def.subject)meta.append(el('span','',t('针对 {material}',{material:nameOf('states',def.subject)})));
+      card.append(meta);
+      const outcomes=Array.isArray(def.outcomes)&&def.outcomes.length?def.outcomes:['done'];
+      const outs=el('div','studio-wf-outcomes');
+      for(const outcome of outcomes){
+        const target=def.on_result?.[outcome];
+        const cls=target==='finish'?'is-finish':target==='wait'?'is-wait':'';
+        outs.append(el('span','studio-wf-outcome '+cls,target?outcome+' → '+nextLabel(target):outcome));
+      }
+      card.append(outs);
+      return card;
+    };
+
+    const previewLi=el('li','studio-wf-preview-item');
+    const preview=el('div','studio-wf-preview');
+
+    if(chainEntries.length){
+      const lane=el('div','studio-wf-lane');
+      if(poolEntries.length)lane.append(el('span','studio-wf-lane-label',t('交接链路')));
+      const row=el('div','studio-wf-row');
+      for(const [wid,item] of watchers){
+        const wbox=el('div','studio-wf-watcher');
+        const where=item?.where&&typeof item.where==='object'?Object.entries(item.where).map(([k,v])=>k+'='+v).join(', '):'';
+        wbox.append(el('strong','',t('值守')+' · '+nameOf('states',item?.material||wid)),
+          el('small','',where?where+' → '+(item?.open||''):'→ '+(item?.open||'')));
+        row.append(wbox,el('span','studio-wf-arrow','→'));
+      }
+      let hasFinish=false;
+      chainEntries.forEach((entry,idx)=>{
+        const [id,def]=entry;
+        if(idx>0){
+          const [prevId,prevDef]=chainEntries[idx-1];
+          const fwd=Object.entries(prevDef.on_result||{}).filter(([,tgt])=>tgt===id).map(([o])=>o);
+          const bwd=Object.entries(def.on_result||{}).filter(([,tgt])=>tgt===prevId).map(([o])=>o);
+          if(fwd.length||bwd.length){
+            const conn=el('span','studio-wf-conn');
+            if(fwd.length)conn.append(el('small','',fwd.join('/')));
+            conn.append(el('span','studio-wf-arrow',fwd.length&&bwd.length?'⇄':fwd.length?'→':'←'));
+            if(bwd.length)conn.append(el('small','',bwd.join('/')));
+            row.append(conn);
+          }
+        }
+        if(Object.values(def.on_result||{}).includes('finish'))hasFinish=true;
+        row.append(buildCard(entry));
+      });
+      if(hasFinish){
+        row.append(el('span','studio-wf-arrow','→'),el('span','studio-wf-finish',t('结项')));
+      }
+      lane.append(row);
+      preview.append(lane);
+    }
+
+    if(poolEntries.length){
+      const lane=el('div','studio-wf-lane');
+      lane.append(el('span','studio-wf-lane-label',t('开放工单池')));
+      const row=el('div','studio-wf-row');
+      for(const entry of poolEntries)row.append(buildCard(entry));
+      lane.append(row);
+      preview.append(lane);
+    }
+
+    previewLi.append(preview);
     const hint=el('li','studio-hint',t('workflow 由 YAML 编辑；运行时编译为工单材料、派工规则与结项条件。'));
-    rows.push(hint);
-    return rows;
+    return [previewLi,hint];
   }
   function renderCollaboration(){
     const entries=Object.entries(root().triggers||{}),list=$('studio-handoff-list');

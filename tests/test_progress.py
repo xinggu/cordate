@@ -329,12 +329,22 @@ class ProgressTests(unittest.IsolatedAsyncioTestCase):
                     version=data["input"]["id"]
                     self.assertEqual(data["input"],(await spaces.initial_input(target,{"source":sk}))["input"])
                     index=progress.manifest_for(root,version)
-                    self.assertEqual(6,index["records"])
+                    # Danus migrated to 7 native materials without a goal record.
+                    self.assertEqual(5,index["records"])
                     by={m["material"]:m for m in index["materials"]}
-                    self.assertEqual(("project_goal",1),(by["goal"]["kind"],by["goal"]["records"]))
+                    self.assertNotIn("goal",by)
+                    self.assertEqual(
+                        {"tasks","facts","global_memory","glossary",
+                         "project_status","sources","user_messages","debate"},
+                        set(by),
+                    )
+                    for material in ("tasks","global_memory","glossary",
+                                     "project_status","sources","user_messages"):
+                        self.assertEqual(0,by[material]["records"],material)
                     self.assertEqual(0,by["sources"]["records"])
                     shown=progress.read(root,version,{"action":"inventory","limit":50},for_web=True)
                     self.assertIn("debate",{m["material"] for m in shown["materials"]})
+                    self.assertIn("tasks",{m["material"] for m in shown["materials"]})
                     self.assertNotIn("sources",{m["material"] for m in shown["materials"]})
                     with self.assertRaises(ResearchError):
                         progress.read(root,version,{"action":"schema","material":"sources"},for_web=True)
@@ -375,13 +385,22 @@ class ProgressTests(unittest.IsolatedAsyncioTestCase):
                         result=await target.state.call("append",{"material":material,"entry":{"domain":domain}},target.operator())
                         return {"material":material,"id":result["result"]["record_ids"][0]}
                     problem=await append("problems",{"statement":"p","max_attempts":1})
-                    work=await append("work",{"problem_ref":problem,"attempt":1,"stage":"generate","statement":"p"})
+                    generated=await target.state.call("state.task_create",{
+                        "material":"tasks","kind":"generate",
+                        "input":{"stage":"generate","statement":"p","attempt":1,"problem_ref":problem},
+                    },target.operator())
+                    work={"material":"tasks","id":generated["result"]["record_ids"][0]}
                     candidate=await append("candidates",{"work_ref":work,"statement":"p","solution":"proof"})
-                    transition=await target.state.call("set_status",{"material":"goal","id":"project_goal","status":"独立验证"},target.operator())
-                    self.assertEqual("committed",transition["status"],transition)
+                    verifying=await target.state.call("state.task_create",{
+                        "material":"tasks","kind":"verify",
+                        "input":{"candidate_ref":candidate,"problem_ref":problem,
+                                 "statement":"p","solution":"proof"},
+                    },target.operator())
+                    self.assertEqual("committed",verifying["status"],verifying)
+                    verify_task={"material":"tasks","id":verifying["result"]["record_ids"][0]}
                     await target.runtime.reconcile()
                     worker=next(i for i in target.runtime.list_instances() if i.get("role_id")=="verifier"
-                                and i.get("task_ref")==candidate)
+                                and i.get("task_ref")==verify_task)
                     isolated=await target.runtime.prepare_execution(worker["instance_id"],capabilities=CAPS)
                     self.assertNotIn("progress_input",isolated)
                     self.assertNotIn(progress.READER,{t["id"] for t in isolated["tools"]})
@@ -393,5 +412,36 @@ class ProgressTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(["debate"],[m["material"] for m in progress.manifest_for(root,limited)["materials"]])
                     await spaces.initial_input(target,{"source":None})
                     self.assertNotIn("progress_input",load_spaces(root)["profiles"][spaces.key_for(target)])
+                finally:
+                    await spaces.close()
+
+    async def test_pharos_progress_snapshot_has_tasks_without_goal_material(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve() / "topic"
+            initialize_project(root, template="pharos", model="fixture")
+            async with Node(root, auto_drive=False) as source:
+                spaces = ProjectSpaces(source)
+                try:
+                    target = await spaces.get(
+                        await spaces.add("aletheia", "fixture", "codex", None)
+                    )
+                    data = await spaces.initial_input(
+                        target, {"source": spaces.key_for(source)}
+                    )
+                    index = progress.manifest_for(root, data["input"]["id"])
+                    by = {m["material"]: m for m in index["materials"]}
+                    self.assertNotIn("goal", by)
+                    self.assertIn("tasks", by)
+                    for material in (
+                        "facts", "glossary", "route_board", "checkpoints",
+                        "expert_guidance", "computations", "worker_reports",
+                        "sources", "project_status", "user_messages",
+                    ):
+                        self.assertIn(material, by)
+                    self.assertNotIn(
+                        "goal", source.config.project["completion"]
+                    )
+                    self.assertEqual({}, source.config.triggers)
+                    self.assertNotIn("proposal", source.config.states["facts"])
                 finally:
                     await spaces.close()

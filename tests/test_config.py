@@ -77,16 +77,25 @@ def minimal_package(root):
 class ConfigTests(unittest.TestCase):
     def test_old_adopted_protocol_is_trusted_only_at_the_reviewed_digest(self):
         from dataclasses import replace
-        example = Path(__file__).resolve().parents[1] / "examples/pharos"
+        # Exercise the byte-identical release path with the untouched native
+        # research core (migrated profiles no longer use instruction_assets).
+        example = Path(__file__).resolve().parents[1] / "examples/research"
         cfg = load_project(example)
-        role = dict(cfg.characters["verifier"])
+        role = dict(cfg.characters["researcher"])
         protocol = role.pop("instruction_assets")[0]
         role["required_assets"] = [protocol]
-        legacy = replace(cfg, characters={**cfg.characters, "verifier": role})
-        self.assertEqual([protocol], legacy.resolve("verification")["instruction_assets"])
+        legacy = replace(cfg, characters={**cfg.characters, "researcher": role})
+        group = next(
+            key
+            for key, value in legacy.groups.items()
+            if value["character"] == "researcher"
+        )
+        self.assertEqual(
+            [protocol], legacy.resolve(group)["instruction_assets"]
+        )
         changed = replace(legacy, _files={**legacy._files, protocol: b"Unreviewed paper content"})
-        self.assertEqual([], changed.resolve("verification")["instruction_assets"])
-        self.assertIn(protocol, changed.resolve("verification")["required_assets"])
+        self.assertEqual([], changed.resolve(group)["instruction_assets"])
+        self.assertIn(protocol, changed.resolve(group)["required_assets"])
 
     def test_relative_configuration_directory_uses_its_real_containment_boundary(self):
         import os

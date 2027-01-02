@@ -2,7 +2,7 @@
 
 ## 输入材料
 
-本次绑定的 tasks、输入引用及任务分配的讨论主题。
+本次绑定的 `tasks` 任务记录、其 `domain.input` 中的目标/输入引用，以及任务分配的讨论主题。
 
 ## 执行任务
 
@@ -12,9 +12,9 @@
 
 承接 analyst 任务。对收到的文档先读原件；可以直接回答的问题附定位和答案。需要数据的任务先明确来源、许可的样本、变量、缺失值与统计口径。网络发现使用实际检索工具；没有真实数据或全文时记录覆盖边界。将输入版本、可执行分析脚本、表图与解释放入共享目录，调用 build_test 在节点已有的数据分析镜像运行脚本并保存 outputs。根据真实日志修订代码并重新验证。
 
-在 deliverables 追加 kind=analysis、结论、局限及文件引用。负责人和工程师应能据此复查输入与结果；任务 done 附产物引用，依赖缺失则 blocked 说明原因。
+在 deliverables 追加 kind=analysis、结论、局限及文件引用。负责人和工程师应能据此复查输入与结果；任务完成时用 `task.reply` 附产物引用；依赖缺失则用 `blocked` 在 `reason` 与 `output.summary` 说明原因。
 
-任务带有 domain.topic 时，先用 state.get 读主题首帖，再用 state.query(material=discussion, thread_ref=该首帖引用) 按游标读回复。交接涉及已更改的约束或版本时，在同一主题回复具体帖子，domain.refs 附相关文件或检查记录。任务只要求文件且没有分配主题时，直接提交文件。
+任务带有 domain.input.topic 时，先用 state.get 读主题首帖，再用 state.query(material=discussion, thread_ref=该首帖引用) 按游标读回复。交接涉及已更改的约束或版本时，在同一主题回复具体帖子，domain.refs 附相关文件或检查记录。任务只要求文件且没有分配主题时，直接提交文件。
 
 ## 产出与完成条件
 

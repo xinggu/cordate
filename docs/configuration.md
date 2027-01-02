@@ -95,6 +95,8 @@
 
 窄屏使用一个按角色和材料分组的选单。
 
+以下「任务交接」编辑器及任务讨论/等待说明对应未迁移核心模板和旧式 `workflow` 工单。已迁移任务模板的交接定义在 `agents.yaml` 的顶层 `tasks:`（目前通过 YAML 编辑，见 [任务中心](task-center.md)）；任务由 `task.delegate` 创建、`task.reply` 推进阶段，不依赖交接卡或 `wait_for`。
+
 在「任务交接」点「添加交接」。材料可以现选，也可以在这里新建。交接卡可以配置何时派工、谁来办理、交付什么、提交者等待哪份结论，以及任务讨论如何唤醒。同一条交接可以选多种角色，或给一个角色安排多份。每次安排的份数与本机并发上限分别设置。填入通过后的成果材料，可以生成保存定稿的步骤和课题结束条件。新建流程在确认派工后才等待。手写同样的约束时，在 `wait_for` 中设 `required: true`。
 
 交接列表下方的「验收与结项」汇总草稿中实际配置的状态要求、证据条件及项目结项条件。点击「查看材料」可回到对应的材料设置查看字段和角色权限。
@@ -170,6 +172,8 @@ triggers:
 - 审核员调用 `task.discuss({text: "请确认引理引用的版本。", notify: "requester", wait: true})`，确认消息发出后结束当前轮。工作台显示「等待讨论答复」。
 - 提交者醒来后针对收到的消息调用 `task.discuss({text: "请按修订后的第二版审核。", reply_to: 12})`，其中 `12` 换成实际追问序号。审核员收到指定对象对这条追问的答复后，继续同一任务。
 
+以下材料提案与交接说明适用于未迁移的核心模板和自定义配置；已迁移到顶层 `tasks:` 的模板把候选与审核放在任务输入/阶段结果中，不声明材料提案工作流。
+
 事实入库可以使用材料自己的提案规则。在交接卡选「有人提交新提案时」，再选一位独立核验员和「审核通过后进入正式材料」。材料尚无提案权限时可在此指定提交角色。通过后原提案成为正式记录，退回后可以按同一编号提交修订。多个材料可以共用一位核验员，每条交接使用自己的合法结果。需要所有内容先审后存时，请核对图谱是否还授予了直接追加或替换的权限。
 
 材料已经声明 `proposal` 时，手写 YAML 可以在 `agents.yaml` 中省略标准待审条件。角色仍须有材料读取和本任务的 `bound_record` 状态权限。省略 `result` 时，已有角色的 `task_completion` 继续按原配置使用。
@@ -205,7 +209,48 @@ triggers:
 
 ### 用 workflow 写工单与交接卡
 
-`agents.yaml` 的可选顶层 `workflow` 是交接的作者层：用 `tasks` 写工单类型（承办角色、针对哪份材料、可提交哪些结论、结论之后交给哪张工单或结项），用 `watchers` 写值守规则（源记录进入条件时自动开单）。加载时它被编译成原生的工单材料、派工触发规则、承办角色的工单读写授权和 `finish` 对应的结项条件，作者不必再手写这些重复部分，工单类型名也不能与已有 `triggers` 重名。只使用原生 `triggers` 的既有配置行为不变。语法、校验、运行语义和 v1 边界见[工作流：工单与交接卡](workflow.md)。
+`agents.yaml` 的可选顶层 `workflow` 是交接的作者层：用 `tasks` 写工单类型（标题与说明、配置者填写的用户 `guide`、承办角色、针对哪份材料、自定义 `input` / `output` 字段契约、可提交哪些结论、结论之后交给哪张工单或结项），用 `watchers` 写值守规则（源记录进入条件时自动开单）。任务契约支持自定义输入/输出字段、输入引用 `pin` 与 `on_result` 对象 `map` 映射交接：创建工单时校验并写入 `domain.input`，`task.reply` 可按 `output` 契约原子提交结构化结果，框架再按 `map` 生成下一张工单的输入；绑定执行会在触发消息中收到脱敏的输出契约摘要与用户 `guide`。加载时它被编译成原生的工单材料、派工触发规则、承办角色的工单读写授权和 `finish` 对应的结项条件，作者不必再手写这些重复部分，工单类型名也不能与已有 `triggers` 重名。只使用原生 `triggers` 的既有配置行为不变。语法、校验、运行语义和 v1 边界见[工作流：工单与交接卡](workflow.md)。
+
+当前参考模板已不使用 `workflow`：两个论文模板已迁移到下面的顶层 `tasks:`，其它科研与团队模板同样不使用 `workflow`/watcher；该节作为仍保留的框架能力说明。
+
+### 用 tasks 写扁平任务契约
+
+`agents.yaml` 的可选顶层 `tasks` 是任务模板使用的协作层，已由 Danus、Pharos、`pharos-simple`、Xean、Virtual Lab、STORM、SciAgents、Aletheia、三套团队模板与两个论文模板采用。它编译成一份共享 `tasks` 列表材料（材料名默认 `tasks`，不能与已有材料或 `workflow` 的材料同名），**不编译 triggers、watchers、goal 或任务树**；共享材料变化不会直接触发智能体，任务只由 `task.delegate` 或受权任务命令显式创建。`workflow` 的工单/交接链语义保持不变，但当前参考模板只使用 `tasks`。
+
+```yaml
+tasks:
+  material: tasks
+  types:
+    review_fact:
+      assignee: verifier
+      dispatch: dedicated          # dedicated | assigned | claimed
+      preemptible: false
+      initial_priority: P1         # P0 最高，默认 P2
+      create_roles: [worker]       # 只有这些角色能创建该类型任务
+      input:
+        statement: {type: string, required: true, description: 待审命题}
+        proof: {type: string, required: true, description: 完整书面证明}
+      result:                      # 阶段结果契约；单阶段类型的隐式阶段为 default
+        summary: {type: string, required: true, description: 审核概述}
+        critical_errors: {type: array, items: string, required: true, description: 严重错误}
+        gaps: {type: array, items: string, required: true, description: 证明缺口}
+      outcomes:
+        accepted:
+          complete: accepted
+          require_evidence: true
+          evidence_must_be_written: true
+        needs_revision: {complete: needs_revision}
+        rejected: {complete: rejected}
+```
+
+- **任务类型**：`assignee`、`dispatch`、`preemptible`、`initial_priority`、`create_roles`、`input`、`result`、`outcomes`；也可以写 `stages` 定义有限业务阶段。多阶段类型每个阶段可重新声明 `assignee` / `dispatch` / `preemptible` / `priority`、独立的 `result` 契约和 `outcomes`。单阶段简写会被规范化为 `default` 阶段。
+- **阶段去向**：每个 outcome 是严格对象，必须且只能声明 `next`（同任务进入另一阶段，可回退/同阶段重试）、`complete`（任务完成并写最终 outcome）、`wait`（进入等待，需受权角色 `task.resume`）、`transfer`（同一任务改派角色/派发方式/阶段）之一；可附带 `priority`、`require_reason`、`require_evidence`、`evidence_must_be_written`。任务不形成父子任务树，也不自动派生新任务。
+- **系统生命周期与业务阶段分开**：任务记录的核心 `status` 为 `pending / waiting / suspended / completed / failed / cancelled`，`claimed / active` 由当前 claim / 执行派生。业务进度在 `domain.stage`、`domain.stage_attempt`、`domain.stage_results`（追加式，保留每次阶段结果、outcome、理由、证据引用、操作者和实际去向）；最终业务结论在 `domain.outcome`。`domain.priority` 为当前优先级，`domain.priority_history` 记录初始/阶段/结果/手工调整；`domain.dispatch`、`domain.assignee`、`domain.target` 描述当前派发。
+- **派发方式**：`dedicated` 为每个待处理任务创建专属临时实例（任务或阶段结束后关闭）；`assigned` 指派给已有常驻 `count` 实例或角色池，常驻实例完成任务后只解除绑定、继续自主循环；`claimed` 进入任务池，由符合条件的空闲常驻实例用 `task.available` / `task.claim` 领取。调度按 `pending` 任务的当前优先级（P0 最高）排序，优先级只影响顺序与更高优先级任务的轮次边界让出，不突破角色资格、模型政策、工具权限或预算。
+- **任务命令与状态隔离**：创建用 `task.delegate(rule=<类型>, fields={input?, target?, priority?})`；承办者在绑定执行中调用 `task.reply(result=<outcome>, output=<阶段结果>, reason?, evidence_refs?)` 提交阶段结论，任务记录随之更新或流转；协调者可显式授权 `task.set_priority`、`task.resume`、`task.cancel`。普通 `state.append/update/set_status/replace/invalidate` 对任务材料一律拒绝，避免绕过阶段/证据校验。
+- **任务不写业务状态**：阶段结果只存在任务记录里；正式事实、定义等仍由具备写权限的角色用通用 `state.*` 工具写入。`task.reply` 会校验证据引用可读，并在 `require_evidence` / `evidence_must_be_written` 时要求引用非空且至少一条证据由本次执行写入或更新。目标由高层智能体自行维护，不是系统对象。
+
+两个论文模板展示了两种常见组织方式：`paper-simplification` 用一个 `paper_simplification` 任务的 `simplify ↔ review` 两阶段表达同任务的提交与退修，简化员以 `state.replace` 留下新清稿；`paper-handoffs` 用 `simplify_manuscript` 与 `review_manuscript` 两个任务类型显式交接，并在输入 `record_ref` 上写 `pin: true` 钉住稿件版本。两者都由新增的 `coordinator` 在 active 稿件没有未终态任务时通过 `task.delegate` 开单，审核员只能读取稿件的 `domain.text` 与元数据，不能读取 `brief`/`notes`，也没有稿件写权。
 
 ## 工作台保存与断线恢复
 
@@ -277,11 +322,11 @@ permissions:
 
 再创建 `prompts/researcher.md`，写明研究问题和保存笔记的要求。角色默认读取这个同名文件；使用 `prompts/native_researcher.md` 等其它路径时才填写 `prompt`。省略执行设置表示按单轮、新会话持续循环，直到项目、任务、限额或手动控制要求停止。
 
-这个例子没有硬预算和项目完成条件。需要自动结束时，添加项目完成状态或实际限额；需要任务触发时，添加 [触发规则](triggers.md) 和角色的任务完成条件。可直接用 `init --template ... --model ...` 创建包含完整科研流程的现有案例，命令见 [CLI](cli.md)。
+这个最小例子没有硬预算和项目完成条件。需要自动结束时，可添加项目完成状态或实际限额；未迁移模板可用 [触发规则](triggers.md) 和角色的 `task_completion`，已迁移任务模板则改用顶层 `tasks:` 与 `project.completion` 的 `where` 条件。可直接用 `init --template ... --model ...` 创建包含完整科研流程的现有案例，命令见 [CLI](cli.md)。
 
 ### 用 YAML 配置任务交接与本机私信
 
-作者把待审内容提交给审核员。每份待审稿生成一项任务，审核员只在任务到来时启动，只能读取绑定的稿件。审核员提交结论后结束该任务。
+以下示例演示未迁移模板常用的材料触发与 `task_completion` 写法。已迁移任务模板改用 `agents.yaml` 的 `tasks:` 合同，角色不再写 `task_completion`，但同样由 `task.delegate` 创建任务、`task.reply` 提交结论。作者把待审内容提交给审核员。每份待审稿生成一项任务，审核员只在任务到来时启动，只能读取绑定的稿件。审核员提交结论后结束该任务。
 
 **`agents.yaml`**
 
@@ -493,12 +538,12 @@ flow 文件保留每一步的 `id`，因为选材和会话续接需要引用具�
 
 在配置工作区打开「流程编排」，或在角色的「运行模式」选择 **Flow → 创建 Flow**。Flow 保存在当前智能体配置内，可以供该配置中的多个角色使用。为每步填写名称和专用提示词，选择单轮、Goal 或「等待反馈 · 单轮」。选 Goal 后可填正整数秒，留空为不限。完成后返回角色，选择要使用的 Flow，保存智能体配置。单轮与 Goal 的会话策略由角色设置，Flow 的会话衔接由各步骤设置。角色的默认运行轮次在「运行方式」填写，课题运行时可按实例组调整。
 
-在普通提交步骤之后选「等待反馈 · 单轮」，指定现有材料触发规则，并给状态选择「执行一轮并重新送出」或「执行收尾单轮并推进」。未选中的状态继续等待。比如论文方案的第四步使用以下设置：
+在普通提交步骤之后选「等待反馈 · 单轮」，指定现有材料触发规则，并给状态选择「执行一轮并重新送出」或「执行收尾单轮并推进」。未选中的状态继续等待。例如一个旧式材料触发流程的等待步骤可写成下面这样（这里只示意 `wait_for` 语法；当前两个论文模板已迁移到 `tasks`，不再包含此 Flow）：
 
 ```yaml
 - id: revise_or_archive
   wait_for:
-    trigger: review_article
+    trigger: review_submission
     repeat_on: [revise, author_replied]
     finish_on: [accepted]
 ```
@@ -669,6 +714,8 @@ permissions:
 
 旧方案的普通材料转换表在加载时失效。旧角色权限按原来可以到达的目标状态转换为 `statuses`，后续保存或导出方案使用简化格式。已运行课题的记录及引用保留原值。联网课题的所有参与节点应使用相同的状态规则版本。
 
+以下为未迁移核心模板或自定义配置可选的材料内提案写法；已迁移任务模板不使用 `proposal` 工作流：
+
 先审后入的材料定义正式 initial_status 和待审/退回状态：
 
 ```yaml
@@ -685,7 +732,7 @@ status_requirements:
 
 研究者对材料授予 read/propose，审核者授予 read/write 并收窄 write.actions。触发条件显式同时匹配 record_state: proposal 与 status: pending；审核角色的 task_completion 包含正式和退回状态。正式前提的 read 范围需保持 all，原生提案触发在核心隐藏其它 pending 候选并允许正式前提读取；不要误设 bound_record 导致无法核对前提。普通任务仍用 bound_record。详见 [权限](permissions.md) 和 [接口](state-api.md)。
 
-任务终态提交后仍需交接当前轮时，可在角色 task_completion 增加 `after_round: true`。这是布尔值，省略保留默认立即停止；它不延迟明确停工、项目完成或限额。真实退出后关闭已完成任务，不增加一轮。Danus/Pharos verifier 用它完成事实晋升后的 glossary 登记，详见 [runtime.md](runtime.md)。
+任务终态提交后仍需交接当前轮时，可在未迁移模板角色的 `task_completion` 增加 `after_round: true`。这是布尔值，省略保留默认立即停止；它不延迟明确停工、项目完成或限额。真实退出后关闭已完成任务，不增加一轮。所有已迁移任务模板都不使用 `after_round`/`task_completion`：角色先用通用 `state.*` 写入业务材料，再以 `task.reply` 提交阶段结果、理由与证据引用；Danus、Pharos、`pharos-simple` 的 verifier 先写 facts/glossary（`pharos-simple` 还包括回帖和裁决状态），两个论文模板的简化员/审核员分别写稿件或完成审核，再提交任务结果。详见 [runtime.md](runtime.md)。
 
 
 `reference_where.status` 可为精确字符串或非空允许列表，例如 `[unreviewed, verified]`，可保留探索阶段的未核验依赖而拒绝 dead。明确指向材料时还可核对其一个标量业务字段，例如 `domain.exit_code: 0`。用 `any_of` 包含多组条件，组内须全部满足，组间任一组满足即可。引用字段不可读仍统一拒绝，写入时在当前确认头检查。这不是传递级联算法，历史正文不改写。
@@ -730,11 +777,40 @@ status_requirements:
 
 智能体用 `state.query` 对 `shared_files` 按 `domain.path` 查询，使用 `shared.read` 读取小文件、`shared.write` 写入新文件。修改已有文件时给出 `previous` 记录 ID；大文件经共享目录或专用构建、媒体工具流式处理。
 
+### Host 模式共享工作目录（软件开发）
+
+`shared_files` 目录是状态附件的同步映射，适合文档和交付物交换；大型代码工程需要真实、可持续运行编译器/Git/测试的共享目录，使用节点本地的 **host 共享工作目录**：
+
+```yaml
+deployment:
+  allow_host_environment: true
+  shared_folders:
+    app_repo:
+      path: ../shared/my-app      # 绝对路径，或相对课题目录；支持 ~
+      mode: read_write            # read_write（默认）或 read_only
+      description: 产品共享代码仓库
+  instance_groups:
+    developers:
+      character: developer
+      count: 2
+      execution:
+        environment: host
+      shared_folders: [app_repo]
+```
+
+- `deployment.shared_folders` 定义本机目录，属于节点本地配置，不进入共同配置版本；其他节点若需要同一逻辑目录，应各自配置路径/挂载或使用 Git remote。`instance_groups.<组>.shared_folders` 只授予列出的逻辑目录；未列出的目录不会注入该组。
+- 共享目录不能是课题目录本身或其上级，不能位于 `research-state/`、`agent-profiles/`、`.cordate/`、`inputs/`、`originals/`、`shared-folder/`、`config/` 内；由共享目录标识派生的 `CORDATE_SHARED_<NAME>` 环境变量不能重复。只有 `execution.environment: host` 且 `deployment.allow_host_environment: true` 的实例组才能声明非空共享目录。
+- 执行准备时，框架创建/核对获准目录，并把目录逻辑名、绝对路径、读写模式、说明和 `CORDATE_SHARED_<NAME>` 环境变量注入 host 执行的提示词；支持单次执行环境变量的执行端（Codex App、Claude CLI、DeepSeek）同时把变量注入执行进程。Pi 等执行端始终从提示词取得绝对路径。实例私有 workspace 继续作为草稿和默认工作目录存在，二者并存。
+- **边界**：host 模式本身不受 Cordate 沙箱限制；共享目录授权和路径注入是协作约定，不是操作系统权限。真正隔离请使用独立 OS 用户/容器/挂载权限。不要在共享目录保存密钥、token 或 Cordate 状态与配置。
+- **大型工程约定**：建议在共享目录内使用共享 Git 仓库，每个编码任务使用独立分支或 worktree，集成任务负责合并与测试；任务输入/结果记录 `repo`、`branch`、`commit`、测试与产物引用。完成后的交付物可再写入 `shared_files` 作为版本化附件或跨节点交换。
+
 引用数组可用 `uniqueItems: true` 拒绝重复引用，与 minItems、maxItems 共同约束数量。舆情主持批次要求五个不同的已授权研究帖；校验使用写入者能读到的记录字段。
 
 留言板上的引用字段可加 `same_topic: true`，仅允许引用同板同一主题的帖子。引用条件里的 `author.role_id` 可填写角色或角色列表，校验使用获权可见的原始作者。
 
 ## 项目目标阶段与运行角色
+
+本节说明未迁移核心模板（如 `research`/`api`）仍保留的原生 `goal` 阶段与 `project.completion.goal` 签收方式。已迁移任务模板不使用系统 `goal`：没有系统目标阶段或阶段切换，项目完成由 `project.completion` 的 `where` 条件直接检查 `tasks`、`search_runs`、`campaign`、`problems`、`lab_status` 或 `delivery` 等正式材料；任务阶段由 `tasks` 记录承载。
 
 项目目标状态是框架默认维护的系统状态。新建课题后，「课题总览 → 项目目标」显示当前生命周期。执行提示词自动带入课题状态及结项说明，配置库的已保存提示词预览使用运行时占位。这里的状态用来跟踪课题是否运行或已经验收，课题题面继续提供具体的研究任务。
 
@@ -758,7 +834,7 @@ status_transitions:
   - {from: [验收], to: complete}
 ```
 
-`phase_roles` 是阶段的角色名单。常驻角色在所属实例组的数量范围内启动，任务角色还需要有效触发任务和可用名额。把角色列入多个阶段可以让其跨阶段持续运行；空名单可表示等待人工决定。系统固定将 `complete` 作为终态，停止所有角色，包括主控、常驻实例和按任务启动的实例。完成后管理员仍能查看成果。独立配置的目标与成果完成条件可分别生效；内置模板用下述 goal 关联将它们合为一次签收。
+`phase_roles` 是阶段的角色名单。常驻角色在所属实例组的数量范围内启动，任务角色还需要有效触发任务和可用名额。把角色列入多个阶段可以让其跨阶段持续运行；空名单可表示等待人工决定。系统固定将 `complete` 作为终态，停止所有角色，包括主控、常驻实例和按任务启动的实例。完成后管理员仍能查看成果。独立配置的目标与成果完成条件可分别生效；核心 `research`/`api` 等未迁移模板用下述 goal 关联将它们合为一次签收，已迁移任务模板不用 goal 关联。
 
 对于自定义阶段，主节点通过正常的共享提交通道初始化唯一记录，编号固定为 `project_goal`。协调者需要读取权限和 `actions: [set_status]` 的写权限，并开放 `state.get`、`state.set_status`。其他角色可按需要只读。联网项目沿用共同确认、节点授权和阶段转换的理由或证据要求。框架依据已确认的阶段决定哪些角色可以运行。
 
@@ -768,4 +844,4 @@ status_transitions:
 
 通用研究另设 `receipt`，指定提案结案回执的材料、匹配条件及 `result_ref: domain.target_ref`。该引用和回执的 evidence_refs 须指向同一份已经确认的全项目任务。单独保存 tasks.done 时任务结果已持久化，项目继续运行。审核者提交对应的 accepted 回执时全员停机。恢复或人工直接切换 complete 时仍须引用完整的合格验收依据。
 
-状态的 `status_requirements.<状态>.evidence_where` 可复用引用字段的筛选条件，要求 evidence_refs 中至少一项为可见且匹配的成果。例如，STORM 验收要求文章，Aletheia 要求解答或未解记录。全部模板的角色和阶段见[内置模板阶段表](reference-profiles.md#内置模板的阶段退回与最终验收)。
+状态的 `status_requirements.<状态>.evidence_where` 可复用引用字段的筛选条件，要求 evidence_refs 中至少一项为可见且匹配的成果。例如，STORM 的 `campaign.completed` 要求文章，Aletheia 的 `problems.finished` 要求解答或未解记录。全部模板的任务、阶段与验收条件见[内置模板任务与验收表](reference-profiles.md#内置模板的任务模型与验收)。

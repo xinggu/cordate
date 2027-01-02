@@ -1,7 +1,6 @@
 name: Xean
 project:
   completion:
-    goal: goal
     material: search_runs
     where:
       status: finished
@@ -46,51 +45,301 @@ model_policies:
   reviewer_models:
     allowed_model_ids:
     - YOUR_MODEL_ID
-triggers:
-  xean_correctness:
-    material: review_tasks
-    where:
-      status: pending
-      domain.kind: correctness
-    roles:
-      correctness: 1
-  xean_proof:
-    material: proof_tasks
-    where:
-      status: pending
-    roles:
-      proof: 1
-  xean_reconstruction:
-    material: review_tasks
-    where:
-      status: pending
-      domain.kind: reconstruction
-    roles:
-      reconstruction: 1
-  xean_requirements:
-    material: review_tasks
-    where:
-      status: pending
-      domain.kind: requirements
-    roles:
-      requirements: 1
-  xean_source:
-    material: review_tasks
-    where:
-      status: pending
-      domain.kind: source
-    roles:
-      source: 1
-  xean_statement:
-    material: review_tasks
-    where:
-      status: pending
-      domain.kind: statement
-    roles:
-      statement: 1
-  xean_exploration:
-    material: exploration_tasks
-    where:
-      status: pending
-    roles:
-      explorer: 1
+tasks:
+  material: tasks
+  types:
+    exploration:
+      title: 科学探索轮次
+      description: 协调者发布的一轮有界探索；explorer 写新笔记后回交真实笔记引用。
+      assignee: explorer
+      dispatch: dedicated
+      preemptible: false
+      initial_priority: P2
+      create_roles:
+      - coordinator
+      input:
+        problem:
+          type: string
+          required: true
+          description: 来自固定运行的完整原题。
+        completion_criteria:
+          type: string
+          required: true
+          description: 来自固定运行的完成标准。
+        guidance:
+          type: string
+          required: false
+          description: 本轮新的用户建议；它可能错误，不是协调者对数学方向的命令。
+        turn:
+          type: integer
+          required: true
+          minimum: 1
+          description: 从1起算的科学探索轮次；重试继续同一任务，不另占轮。
+        run_ref:
+          type: record_ref
+          required: true
+          description: 固定题面、完成标准和轮次上限的运行记录。
+      outcomes:
+        done:
+          complete: done
+          require_evidence: true
+          evidence_must_be_written: true
+    review_source:
+      title: 来源与依赖检查
+      description: 检查外部结果、来源条件与声明的依赖。
+      assignee: source
+      dispatch: dedicated
+      preemptible: false
+      initial_priority: P2
+      create_roles:
+      - coordinator
+      input:
+        problem:
+          type: string
+          required: true
+          description: 冻结的完整原题，不能热替换。
+        completion_criteria:
+          type: string
+          required: true
+          description: 固定完成标准；requirements 检查据此判断。
+        note_text:
+          type: string
+          required: true
+          description: 本项被审原笔记的完整不可变正文，精确复制，不是协调者概括。
+        instruction:
+          type: string
+          required: false
+          description: 需要核查的精确范围及本轮补充要求。
+        note_summary:
+          type: string
+          required: false
+          description: 原摘要和详细索引；核对它们不强化正文。
+        support_text:
+          type: string
+          required: true
+          description: 完整声明支持闭包的正文、精确条件、可信外部核验及相关历史 verdict；不含无关笔记。
+        candidate_ref:
+          type: record_ref
+          required: true
+          description: 原生 proposals 记录；同一引用代表同一次验证尝试。
+        note_ref:
+          type: record_ref
+          required: true
+          description: 本次检查的原 notes 节点。
+        support_refs:
+          type: array
+          items: record_ref
+          required: true
+          description: 选中的前提及祖先记录；不得将未经核验的目标当成假设。
+      outcomes:
+        done:
+          complete: done
+          require_evidence: true
+          evidence_must_be_written: true
+    review_correctness:
+      title: 正确性检查
+      description: 检查原论证、边界、反例与支撑结论。
+      assignee: correctness
+      dispatch: dedicated
+      preemptible: false
+      initial_priority: P2
+      create_roles:
+      - coordinator
+      input:
+        problem:
+          type: string
+          required: true
+          description: 冻结的完整原题，不能热替换。
+        completion_criteria:
+          type: string
+          required: true
+          description: 固定完成标准；requirements 检查据此判断。
+        note_text:
+          type: string
+          required: true
+          description: 本项被审原笔记的完整不可变正文，精确复制，不是协调者概括。
+        instruction:
+          type: string
+          required: false
+          description: 需要核查的精确范围及本轮补充要求。
+        note_summary:
+          type: string
+          required: false
+          description: 原摘要和详细索引；核对它们不强化正文。
+        support_text:
+          type: string
+          required: true
+          description: 完整声明支持闭包的正文、精确条件、可信外部核验及相关历史 verdict；不含无关笔记。
+        candidate_ref:
+          type: record_ref
+          required: true
+          description: 原生 proposals 记录；同一引用代表同一次验证尝试。
+        note_ref:
+          type: record_ref
+          required: true
+          description: 本次检查的原 notes 节点。
+        support_refs:
+          type: array
+          items: record_ref
+          required: true
+          description: 选中的前提及祖先记录；不得将未经核验的目标当成假设。
+      outcomes:
+        done:
+          complete: done
+          require_evidence: true
+          evidence_must_be_written: true
+    review_requirements:
+      title: 完成标准检查
+      description: 判断笔记是否满足原任务的完整完成标准。
+      assignee: requirements
+      dispatch: dedicated
+      preemptible: false
+      initial_priority: P2
+      create_roles:
+      - coordinator
+      input:
+        problem:
+          type: string
+          required: true
+          description: 冻结的完整原题，不能热替换。
+        completion_criteria:
+          type: string
+          required: true
+          description: 固定完成标准；requirements 检查据此判断。
+        note_text:
+          type: string
+          required: true
+          description: 本项被审原笔记的完整不可变正文，精确复制，不是协调者概括。
+        instruction:
+          type: string
+          required: false
+          description: 需要核查的精确范围及本轮补充要求。
+        note_summary:
+          type: string
+          required: false
+          description: 原摘要和详细索引；核对它们不强化正文。
+        support_text:
+          type: string
+          required: true
+          description: 完整声明支持闭包的正文、精确条件、可信外部核验及相关历史 verdict；不含无关笔记。
+        candidate_ref:
+          type: record_ref
+          required: true
+          description: 原生 proposals 记录；同一引用代表同一次验证尝试。
+        note_ref:
+          type: record_ref
+          required: true
+          description: 本次检查的原 notes 节点。
+        support_refs:
+          type: array
+          items: record_ref
+          required: true
+          description: 选中的前提及祖先记录；不得将未经核验的目标当成假设。
+      outcomes:
+        done:
+          complete: done
+          require_evidence: true
+          evidence_must_be_written: true
+    blind_review:
+      title: 盲证与独立重构流程
+      description: 协调者创建的三阶段任务：statement 提取精确目标与准许前提，proof 只读命题和前提独立证明，reconstruction
+        比较原论证与独立证明。
+      assignee: statement
+      dispatch: dedicated
+      preemptible: false
+      initial_priority: P2
+      create_roles:
+      - coordinator
+      input:
+        problem:
+          type: string
+          required: true
+          description: 冻结的完整原题，不能热替换。
+        completion_criteria:
+          type: string
+          required: true
+          description: 固定完成标准；requirements 检查据此判断。
+        note_text:
+          type: string
+          required: true
+          description: 本项被审原笔记的完整不可变正文，精确复制，不是协调者概括。
+        instruction:
+          type: string
+          required: false
+          description: 需要核查的精确范围及本轮补充要求。
+        note_summary:
+          type: string
+          required: false
+          description: 原摘要和详细索引；核对它们不强化正文。
+        support_text:
+          type: string
+          required: true
+          description: 完整声明支持闭包的正文、精确条件、可信外部核验及相关历史 verdict；不含无关笔记。
+        candidate_ref:
+          type: record_ref
+          required: true
+          description: 原生 proposals 记录；同一引用代表同一次验证尝试。
+        note_ref:
+          type: record_ref
+          required: true
+          description: 本次检查的原 notes 节点。
+        support_refs:
+          type: array
+          items: record_ref
+          required: true
+          description: 选中的前提及祖先记录；不得将未经核验的目标当成假设。
+      stages:
+        statement:
+          title: 命题提取
+          description: 从绑定原笔记和支持闭包提取精确目标与准许前提，形成盲证输入。
+          assignee: statement
+          dispatch: dedicated
+          preemptible: false
+          result:
+            targets:
+              type: array
+              items: string
+              required: true
+              description: 精确待证命题批次，每项标注笔记标识与支持关系。不得含证明方法、原论证、摘要或审查报告。
+              minItems: 1
+            premises:
+              type: array
+              items: string
+              required: true
+              description: 明确准许采用的来源结果或已独立重构的前提，只给完整陈述、条件和引用身份。不得含证明。
+          outcomes:
+            ready:
+              next: proof
+              require_evidence: true
+              evidence_must_be_written: true
+        proof:
+          title: 独立盲证明
+          description: proof 角色只读冻结题面、完成标准和上一阶段提取的目标与前提，独立重建全批证明。
+          assignee: proof
+          dispatch: dedicated
+          preemptible: false
+          result:
+            joint_proof:
+              type: string
+              required: true
+              description: 逐目标完整论证；若未完成，指出具体目标标识与缺口。此文本本身不具有审查通过地位。
+            proof_ref:
+              type: record_ref
+              required: true
+              description: 本次独立证明在 proofs 中的记录引用。
+          outcomes:
+            proved:
+              next: reconstruction
+              require_evidence: true
+              evidence_must_be_written: true
+        reconstruction:
+          title: 独立重构比较
+          description: reconstruction 角色比较原论证与独立盲证明，逐目标写入检查结果并完成本任务。
+          assignee: reconstruction
+          dispatch: dedicated
+          preemptible: false
+          outcomes:
+            done:
+              complete: done
+              require_evidence: true
+              evidence_must_be_written: true

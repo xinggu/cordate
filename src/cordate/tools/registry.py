@@ -16,11 +16,19 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Callable
 
 from cordate.config import STATE_TOOLS
-from cordate.config.loader import AGENT_TOOLS, CLAIM_TOOLS, FrozenDict, TASK_TOOLS, freeze
+from cordate.config.loader import (
+    AGENT_TOOLS,
+    CLAIM_TOOLS,
+    FrozenDict,
+    TASK_MANAGE_TOOLS,
+    TASK_TOOLS,
+    freeze,
+)
 from cordate.config.schema import check_json, validate_value
 from cordate.errors import ResearchError
 from cordate.state.triggers import source_key
 from cordate.state import discussion, messages
+from cordate.state.tasks import TASK_ACTIONS as TASK_STATE_ACTIONS
 from cordate.models import Principal
 from cordate.task_requirements import claimable_group, group_claimable
 from cordate.util import canonical_json, digest, new_id, utc_now
@@ -41,6 +49,7 @@ WRITE_TOOLS = STATE_TOOLS - {
     "state.query",
     "state.export",
 }
+TASK_STATE_TOOLS = frozenset("state." + action for action in TASK_STATE_ACTIONS)
 
 
 @dataclass(frozen=True)
@@ -183,6 +192,8 @@ class ToolContext:
             tool, arguments = tasks.delegate(self._registry.config, arguments)
         elif tool == "task.reply":
             tool, arguments = tasks.reply(self._registry.state, self._principal, arguments)
+        elif tool in TASK_MANAGE_TOOLS:
+            tool, arguments = tasks.manage(self._registry.state, tool, arguments)
         elif tool == "agent.send":
             tool, arguments = "state.append", messages.send_args(self._registry.config, self._principal, arguments)
         if tool in CLAIM_TOOLS:
@@ -240,7 +251,12 @@ class ToolContext:
             discussion_write = True
             evidence.update(tool_id=tool, arguments_digest=digest(arguments))
         record_result = tool == "task.record_result"
-        if tool not in WRITE_TOOLS and not record_result and not discussion_write:
+        if (
+            tool not in WRITE_TOOLS
+            and tool not in TASK_STATE_TOOLS
+            and not record_result
+            and not discussion_write
+        ):
             return await self._registry.state.call(tool, arguments, principal, operation_id=operation_id)
 
         def record_intent(store):
@@ -666,10 +682,24 @@ class ToolRegistry:
             allowed.discard("state.update")
         selected_task_tools = {tool for selection in selections if isinstance(selection, (list, tuple))
                                for tool in selection if tool in TASK_TOOLS}
-        if "task.delegate" not in selected_task_tools and not tasks.writable_routes(self.config, layers or ()):
+        if "task.delegate" not in selected_task_tools and not tasks.writable_routes(
+            self.config, layers or (), role_id=resolved.get("character")
+        ):
             allowed.discard("task.delegate")
         if "task.reply" not in selected_task_tools and not tasks.may_reply(self.config, resolved):
             allowed.discard("task.reply")
+        task_material = (self.config.raw.get("tasks") or {}).get("material")
+        manage_allowed = bool(
+            task_material
+            and layers is not None
+            and all(
+                "update"
+                in layer.get("write", {}).get(task_material, {}).get("actions", ())
+                for layer in layers
+            )
+        )
+        if not manage_allowed:
+            allowed -= TASK_MANAGE_TOOLS
         if not any(rule.get("discussion") for rule in getattr(self.config, "triggers", {}).values()):
             allowed.discard("task.discuss")
         selected_claim_tools = {
@@ -682,7 +712,7 @@ class ToolRegistry:
         group_config = resolved.get("group_config")
         if (
             selected_claim_tools
-            and self.config.raw.get("triggers")
+            and (self.config.raw.get("triggers") or self.config.raw.get("tasks"))
             and claimable_group(group_config)
         ):
             allowed -= CLAIM_TOOLS - selected_claim_tools
@@ -728,7 +758,11 @@ class ToolRegistry:
                 entry.get("properties",{}).pop("domain",None)
                 entry["description"] = "普通列表直接填写业务字段和值；文件条目使用 record_type、domain.path 和 content_ref。"
             elif tool["id"] == "task.delegate":
-                routes = tasks.writable_routes(self.config, resolved.get("permissions_layers", ()))
+                routes = tasks.writable_routes(
+                    self.config,
+                    resolved.get("permissions_layers", ()),
+                    role_id=resolved.get("character"),
+                )
                 if routes:
                     props["rule"]["enum"] = routes
         return descriptors
@@ -746,7 +780,9 @@ class ToolRegistry:
             allowed.add(progress.READER)
         for tool_id in sorted(allowed):
             spec = definitions[tool_id]
-            if tool_id not in (STATE_TOOLS | TASK_TOOLS | AGENT_TOOLS | CLAIM_TOOLS):
+            if tool_id not in (
+                STATE_TOOLS | TASK_TOOLS | TASK_MANAGE_TOOLS | AGENT_TOOLS | CLAIM_TOOLS
+            ):
                 binding = (
                     self._script_binding(spec)
                     if spec["implementation"].startswith("script:")
@@ -830,10 +866,25 @@ class ToolRegistry:
             for tool in scope["tools"]
             if tool in CLAIM_TOOLS
         }
+        layers = [
+            *principal.permission_layers,
+            *(scope["permissions"] for scope in scopes if "permissions" in scope),
+        ]
+        task_material = (self.config.raw.get("tasks") or {}).get("material")
+        if not (
+            task_material
+            and layers
+            and all(
+                "update"
+                in layer.get("write", {}).get(task_material, {}).get("actions", ())
+                for layer in layers
+            )
+        ):
+            allowed -= TASK_MANAGE_TOOLS
         group_id = toolset.scope.get("group_id")
         if (
             selected_claim_tools
-            and self.config.raw.get("triggers")
+            and (self.config.raw.get("triggers") or self.config.raw.get("tasks"))
             and group_claimable(self.config, group_id)
         ):
             allowed -= CLAIM_TOOLS - selected_claim_tools
@@ -1325,7 +1376,9 @@ class ToolRegistry:
             else:
                 result = await self._run_process(binding, args, context, output_schema)
             result = _checked_result(result, output_schema)
-            writes = tool_id in (WRITE_TOOLS | TASK_TOOLS | {"agent.send", "task.claim"})
+            writes = tool_id in (
+                WRITE_TOOLS | TASK_TOOLS | TASK_MANAGE_TOOLS | {"agent.send", "task.claim"}
+            )
             if tool_id == "task.discuss":
                 writes = "text" in args
             if writes and result.get("status") not in {

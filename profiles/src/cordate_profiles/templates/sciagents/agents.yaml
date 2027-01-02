@@ -1,7 +1,6 @@
 name: SciAgents
 project:
   completion:
-    goal: goal
     material: campaign
     where:
       domain.outcome: protocol_complete
@@ -38,46 +37,372 @@ deployment:
       count: 1
   defaults:
     model: openai/gpt-4o
-triggers:
-  sciagents_critic:
-    material: work_items
-    where:
-      domain.role: critic
-      status: pending
-    roles:
-      critic: 1
-  sciagents_expander:
-    material: work_items
-    where:
-      domain.role: expander
-      status: pending
-    roles:
-      expander: 1
-  sciagents_experimental:
-    material: work_items
-    where:
-      domain.role: experimental
-      status: pending
-    roles:
-      experimental: 1
-  sciagents_modeling:
-    material: work_items
-    where:
-      domain.role: modeling
-      status: pending
-    roles:
-      modeling: 1
-  sciagents_ontologist:
-    material: work_items
-    where:
-      domain.role: ontologist
-      status: pending
-    roles:
-      ontologist: 1
-  sciagents_scientist:
-    material: work_items
-    where:
-      domain.role: scientist
-      status: pending
-    roles:
-      scientist: 1
+tasks:
+  material: tasks
+  types:
+    ontologist:
+      title: 本体与路径释义
+      description: 定义选定知识图谱路径中的所有概念，并解释每条关系；输入限于路径文本和来源限定。
+      assignee: ontologist
+      dispatch: dedicated
+      preemptible: false
+      initial_priority: P2
+      create_roles:
+      - coordinator
+      input:
+        role:
+          type: string
+          required: true
+          enum:
+          - ontologist
+          description: 本任务对应的科研角色；须与任务类型和 assignee 一致。
+        research_input:
+          type: string
+          required: true
+          description: 当前科学阶段唯一允许使用的科学正文；只复制必要输入，不包含完整状态库或运行历史。
+        stage:
+          type: string
+          required: true
+          description: 当前科学阶段标识；expander 的阶段为 expand:<field>。
+        ordinal:
+          type: integer
+          required: true
+          minimum: 1
+          maximum: 12
+          description: 12 个科学阶段的次序；重试另计，不改变科学阶段编号。
+        path_text:
+          type: string
+          required: true
+          description: 选定路径的概念与关系原文，保持方向和证据限定。
+        source_summary:
+          type: string
+          required: true
+          description: 当前路径的来源与证据性质，不夹带后续研究答案。
+        path_ref:
+          type: record_ref
+          required: true
+          reference_where:
+            material: paths
+            record_state: active
+          description: 本任务所依据的原生路径记录；由协调者读取，不向阶段角色开放路径库。
+        input_refs:
+          type: array
+          items: record_ref
+          required: true
+          description: 本阶段准许使用的确切前序成果引用；协调者用来核对依赖和重发范围。
+      result:
+        output_ref:
+          type: record_ref
+          required: true
+          description: 本阶段实际写入的 results 或 hypotheses 记录；任务结案前须已 committed。
+      outcomes:
+        done:
+          complete: done
+          require_evidence: true
+    scientist:
+      title: 七字段原始假说
+      description: 依据同一路径与本体解释，提出七个固定字段的原始研究假说；结果写入 hypotheses 并保持不可变。
+      assignee: scientist
+      dispatch: dedicated
+      preemptible: false
+      initial_priority: P2
+      create_roles:
+      - coordinator
+      input:
+        role:
+          type: string
+          required: true
+          enum:
+          - scientist
+          description: 本任务对应的科研角色；须与任务类型和 assignee 一致。
+        research_input:
+          type: string
+          required: true
+          description: 当前科学阶段唯一允许使用的科学正文；只复制必要输入，不包含完整状态库或运行历史。
+        stage:
+          type: string
+          required: true
+          description: 当前科学阶段标识；expander 的阶段为 expand:<field>。
+        ordinal:
+          type: integer
+          required: true
+          minimum: 1
+          maximum: 12
+          description: 12 个科学阶段的次序；重试另计，不改变科学阶段编号。
+        path_text:
+          type: string
+          required: true
+          description: 选定路径的概念与关系原文，保持方向和证据限定。
+        source_summary:
+          type: string
+          required: true
+          description: 当前路径的来源与证据性质，不夹带后续研究答案。
+        path_ref:
+          type: record_ref
+          required: true
+          reference_where:
+            material: paths
+            record_state: active
+          description: 本任务所依据的原生路径记录；由协调者读取，不向阶段角色开放路径库。
+        input_refs:
+          type: array
+          items: record_ref
+          required: true
+          description: 本阶段准许使用的确切前序成果引用；协调者用来核对依赖和重发范围。
+      result:
+        output_ref:
+          type: record_ref
+          required: true
+          description: 本阶段实际写入的 results 或 hypotheses 记录；任务结案前须已 committed。
+      outcomes:
+        done:
+          complete: done
+          require_evidence: true
+    expander:
+      title: 单字段独立扩展
+      description: 只扩展一个指定字段；七次扩展均读取相同原始七字段假说，不读其它扩展结果。
+      assignee: expander
+      dispatch: dedicated
+      preemptible: false
+      initial_priority: P2
+      create_roles:
+      - coordinator
+      input:
+        role:
+          type: string
+          required: true
+          enum:
+          - expander
+          description: 本任务对应的科研角色；须与任务类型和 assignee 一致。
+        research_input:
+          type: string
+          required: true
+          description: 当前科学阶段唯一允许使用的科学正文；只复制必要输入，不包含完整状态库或运行历史。
+        stage:
+          type: string
+          required: true
+          description: 当前科学阶段标识；expander 的阶段为 expand:<field>。
+        ordinal:
+          type: integer
+          required: true
+          minimum: 1
+          maximum: 12
+          description: 12 个科学阶段的次序；重试另计，不改变科学阶段编号。
+        path_text:
+          type: string
+          required: true
+          description: 选定路径的概念与关系原文，保持方向和证据限定。
+        source_summary:
+          type: string
+          required: true
+          description: 当前路径的来源与证据性质，不夹带后续研究答案。
+        path_ref:
+          type: record_ref
+          required: true
+          reference_where:
+            material: paths
+            record_state: active
+          description: 本任务所依据的原生路径记录；由协调者读取，不向阶段角色开放路径库。
+        input_refs:
+          type: array
+          items: record_ref
+          required: true
+          description: 本阶段准许使用的确切前序成果引用；协调者用来核对依赖和重发范围。
+        target_field:
+          type: string
+          required: true
+          enum:
+          - hypothesis
+          - outcome
+          - mechanisms
+          - design_principles
+          - unexpected_properties
+          - comparison
+          - novelty
+          description: 本次唯一扩展的原始假说字段；不得读取其它扩展结果。
+      result:
+        output_ref:
+          type: record_ref
+          required: true
+          description: 本阶段实际写入的 results 或 hypotheses 记录；任务结案前须已 committed。
+      outcomes:
+        done:
+          complete: done
+          require_evidence: true
+    critic:
+      title: 科学批评与改进建议
+      description: 综合路径、本体解释、原始假说和七项扩展，给出总结、优缺点、逻辑问题和改进建议。
+      assignee: critic
+      dispatch: dedicated
+      preemptible: false
+      initial_priority: P2
+      create_roles:
+      - coordinator
+      input:
+        role:
+          type: string
+          required: true
+          enum:
+          - critic
+          description: 本任务对应的科研角色；须与任务类型和 assignee 一致。
+        research_input:
+          type: string
+          required: true
+          description: 当前科学阶段唯一允许使用的科学正文；只复制必要输入，不包含完整状态库或运行历史。
+        stage:
+          type: string
+          required: true
+          description: 当前科学阶段标识；expander 的阶段为 expand:<field>。
+        ordinal:
+          type: integer
+          required: true
+          minimum: 1
+          maximum: 12
+          description: 12 个科学阶段的次序；重试另计，不改变科学阶段编号。
+        path_text:
+          type: string
+          required: true
+          description: 选定路径的概念与关系原文，保持方向和证据限定。
+        source_summary:
+          type: string
+          required: true
+          description: 当前路径的来源与证据性质，不夹带后续研究答案。
+        path_ref:
+          type: record_ref
+          required: true
+          reference_where:
+            material: paths
+            record_state: active
+          description: 本任务所依据的原生路径记录；由协调者读取，不向阶段角色开放路径库。
+        input_refs:
+          type: array
+          items: record_ref
+          required: true
+          description: 本阶段准许使用的确切前序成果引用；协调者用来核对依赖和重发范围。
+      result:
+        output_ref:
+          type: record_ref
+          required: true
+          description: 本阶段实际写入的 results 或 hypotheses 记录；任务结案前须已 committed。
+      outcomes:
+        done:
+          complete: done
+          require_evidence: true
+    modeling:
+      title: 建模研究重点
+      description: 从同一已批评的科学草案中选出分子建模最值得研究的问题，提出分步建模建议；不宣称实际运行模拟。
+      assignee: modeling
+      dispatch: dedicated
+      preemptible: false
+      initial_priority: P2
+      create_roles:
+      - coordinator
+      input:
+        role:
+          type: string
+          required: true
+          enum:
+          - modeling
+          description: 本任务对应的科研角色；须与任务类型和 assignee 一致。
+        research_input:
+          type: string
+          required: true
+          description: 当前科学阶段唯一允许使用的科学正文；只复制必要输入，不包含完整状态库或运行历史。
+        stage:
+          type: string
+          required: true
+          description: 当前科学阶段标识；expander 的阶段为 expand:<field>。
+        ordinal:
+          type: integer
+          required: true
+          minimum: 1
+          maximum: 12
+          description: 12 个科学阶段的次序；重试另计，不改变科学阶段编号。
+        path_text:
+          type: string
+          required: true
+          description: 选定路径的概念与关系原文，保持方向和证据限定。
+        source_summary:
+          type: string
+          required: true
+          description: 当前路径的来源与证据性质，不夹带后续研究答案。
+        path_ref:
+          type: record_ref
+          required: true
+          reference_where:
+            material: paths
+            record_state: active
+          description: 本任务所依据的原生路径记录；由协调者读取，不向阶段角色开放路径库。
+        input_refs:
+          type: array
+          items: record_ref
+          required: true
+          description: 本阶段准许使用的确切前序成果引用；协调者用来核对依赖和重发范围。
+      result:
+        output_ref:
+          type: record_ref
+          required: true
+          description: 本阶段实际写入的 results 或 hypotheses 记录；任务结案前须已 committed。
+      outcomes:
+        done:
+          complete: done
+          require_evidence: true
+    experimental:
+      title: 实验研究重点
+      description: 使用与 modeling 相同的已批评草案，选出合成生物学最值得实验检验的问题与步骤；不读取建模答案，不宣称已做实验。
+      assignee: experimental
+      dispatch: dedicated
+      preemptible: false
+      initial_priority: P2
+      create_roles:
+      - coordinator
+      input:
+        role:
+          type: string
+          required: true
+          enum:
+          - experimental
+          description: 本任务对应的科研角色；须与任务类型和 assignee 一致。
+        research_input:
+          type: string
+          required: true
+          description: 当前科学阶段唯一允许使用的科学正文；只复制必要输入，不包含完整状态库或运行历史。
+        stage:
+          type: string
+          required: true
+          description: 当前科学阶段标识；expander 的阶段为 expand:<field>。
+        ordinal:
+          type: integer
+          required: true
+          minimum: 1
+          maximum: 12
+          description: 12 个科学阶段的次序；重试另计，不改变科学阶段编号。
+        path_text:
+          type: string
+          required: true
+          description: 选定路径的概念与关系原文，保持方向和证据限定。
+        source_summary:
+          type: string
+          required: true
+          description: 当前路径的来源与证据性质，不夹带后续研究答案。
+        path_ref:
+          type: record_ref
+          required: true
+          reference_where:
+            material: paths
+            record_state: active
+          description: 本任务所依据的原生路径记录；由协调者读取，不向阶段角色开放路径库。
+        input_refs:
+          type: array
+          items: record_ref
+          required: true
+          description: 本阶段准许使用的确切前序成果引用；协调者用来核对依赖和重发范围。
+      result:
+        output_ref:
+          type: record_ref
+          required: true
+          description: 本阶段实际写入的 results 或 hypotheses 记录；任务结案前须已 committed。
+      outcomes:
+        done:
+          complete: done
+          require_evidence: true

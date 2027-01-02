@@ -8,4 +8,4 @@ domain_fields:
   proof_task_ref:
     type: record_ref
     required: true
-    description: 此证明对应的绑定 proof_tasks 记录。
+    description: 此证明对应的绑定 blind_review 任务（tasks）记录。

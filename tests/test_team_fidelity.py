@@ -30,17 +30,16 @@ class TeamFidelity(unittest.IsolatedAsyncioTestCase):
         self.addAsyncCleanup(self.node.close)
         self.lead = await self.f.begin(self.node, "lead")
 
-    async def worker(self, role, topic=None):
-        await self.append(
+    async def worker(self, role, topic=None, inputs=None):
+        task = await self.f.delegate(
+            self.node,
             self.lead,
-            "tasks",
-            {
-                "stage": role,
-                "goal": "核实受控样本",
-                **({"topic": topic} if topic else {}),
-            },
+            role,
+            goal="核实受控样本",
+            topic=topic,
+            inputs=inputs,
         )
-        return await self.f.begin(self.node, role)
+        return await self.f.begin(self.node, role, task)
 
     async def call(self, actor, tool, args):
         return await self.f.call(self.node, actor, tool, args)
@@ -308,7 +307,6 @@ class TeamFidelity(unittest.IsolatedAsyncioTestCase):
             "plans",
             {"summary": "剧本分场", "workflow": "script2video", "files": [file]},
         )
-        await fixture.phase_driver.final_review(self.node)
         delivery = await self.append(
             self.lead, "delivery", {"summary": "已交付文字规划", "review": plan}
         )
@@ -319,7 +317,8 @@ class TeamFidelity(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual("committed", result["status"])
         self.assertTrue(self.node.state.project_complete())
-        fixture.phase_driver.verify_archived_goal(self.node)
+        self.assertNotIn("goal", self.node.config.states)
+        self.assertEqual({}, self.node.config.triggers)
 
     async def test_real_corpus_selection_and_provider_shapes(self):
         await self.start("public_opinion")

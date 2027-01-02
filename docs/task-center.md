@@ -4,11 +4,11 @@
 
 ## 简体中文
 
-任务中心是现有科研状态之上的一层**只读统一投影**：它把任务材料记录、触发发生项、名额、认领、执行回执和审核结论汇总成普通用户可理解的任务视图，不新建任务表、队列或调度器。
+任务中心是现有科研状态之上的一层**只读统一投影**：对已迁移模板，它把顶层 `tasks:` 编译出的共享 `tasks` 记录直接投影为扁平任务（不要求触发事件）；对未迁移模板和旧 `workflow`，它把任务材料记录、触发发生项、名额、认领、执行回执和审核结论汇总成普通用户可理解的任务视图。它不新建任务表、队列或调度器。
 
 ### 什么会出现在任务中心
 
-任务中心以一个共享材料记录对应一项顶层任务。一个源记录可以触发多条规则、多个角色名额或多个审核轮次，它们都归在同一项任务下：
+任务中心以一个共享材料记录对应一项顶层任务。对使用触发器或旧 `workflow` 的任务材料，一个源记录可以触发多条规则、多个角色名额或多个审核轮次，它们都归在同一项任务下：
 
 - 触发事件来自 `control/trigger_events/*`，其 `source` 指向任务材料记录；
 - 每个触发事件下的 `roles` 是全网名额，按 `role:index` 形成席位（seat）；
@@ -36,7 +36,7 @@
 
 ### 任务字段：资格与派发模式
 
-任务材料可以在 `domain_fields` 中声明以下可选字段；旧模板不声明时按“不限资格、主动触发、认领数不限”处理，行为不变：
+使用触发器或旧 `workflow` 的任务材料可以在 `domain_fields` 中声明以下可选字段；不声明时按“不限资格、主动触发、认领数不限”处理，行为不变。顶层 `tasks:` 的扁平任务另有自己的 `dispatch`/`assignee`/`priority` 合同，见下文「任务契约视图（tasks）」：
 
 | 字段 | 类型 | 语义 |
 | --- | --- | --- |
@@ -54,7 +54,7 @@
 - 负数、布尔值或非整数会按 `invalid_task_requirements` fail closed。
 - 触发规则 `triggers.<rule>.roles: {role: N}` 中的 `N` 是一次发生项该角色的席位数。每个席位同时只能有一个 live claim；同一任务可以匹配多条触发规则和多个角色，开放席位总数构成并发认领的可能数。有效并发认领上限 = min(开放席位数, `max_claims`)；省略 `max_claims` 时仅受开放席位数限制。
 
-示例任务材料：
+旧式触发任务材料的示例（顶层 `tasks:` 的任务材料由 `agents.yaml` 编译生成，不手写下列字段）：
 
 ```yaml
 kind: list
@@ -84,6 +84,55 @@ title: 核对三条引文
 dispatch_mode: passive_claim
 max_claims: 2
 ```
+
+### Workflow 任务契约视图
+
+项目在 `agents.yaml` 配置 `workflow` 后，每张工单记录仍作为一项任务投影（`kind` 为 `task` 或按工单类型判定的 `review`）；任务列表项与详情在原有字段之外带有 `workflow` 对象（未配置 `workflow` 时省略）。列表响应顶层另带 `workflow` 汇总，包含 `material`、`material_label`、`tasks`（各工单类型的契约元数据与计数）和 `watchers`。
+
+每个任务视图的 `workflow` 包含：
+
+| 字段 | 形状 | 说明 |
+| --- | --- | --- |
+| `title` | 字符串 | 工单类型的自定义标题；未声明时回退为工单类型标识 |
+| `description` | 字符串或 `null` | 工单类型说明；未声明时为 `null` |
+| `guide` | 字符串或 `null` | 配置者填写的用户 Guide；未声明时为 `null`，只作展示，不参与调度 |
+| `input_schema` | 数组 | 输入字段契约，每项 `{name, type, required, description, enum, pin}`；未声明时为 `[]` |
+| `output_schema` | 数组 | 输出字段契约，每项结构同上；未声明时为 `[]` |
+| `input` | 对象 | 该工单实际的 `domain.input`，按调用者可读字段投影；未写入时为 `{}` |
+| `output` | 对象 | 该工单实际的 `domain.output`，只在绑定执行通过 `task.reply` 提交结论后出现；未写入时为 `{}` |
+| `routes` | 数组 | 有序路由列表，每项 `{outcome, target, map}`。`target` 是下一工单类型、`finish` 或 `wait`；`map` 是「目标输入字段 → 来源路径」映射，如 `{"editor_note": "output.completion_note"}` |
+| `input_pins` | 数组 | `domain.pins` 的投影，每项 `{field, material, record_id, pinned_revision, current_revision, record_state, stale, readable}` |
+
+补充约定：
+
+- `routes` 保留 `on_result` 的声明顺序；扁平的 `on_result` 字段仍以 `{outcome: target}` 提供（对象路由取其 `task`）。`workflow` 还保留 `ticket_kind`、`outcomes`、`assignee`、`claim`、`subject`（含 `pinned_revision` / `current_revision` / `stale`）、`parent`、`outcome_route`、`next_kind` 以及链位置 `chain_step`、`is_latest_in_chain` 等投影字段。
+- `input_pins[].pinned_revision` 是创建工单时记录的钉住版本，`current_revision` 是被钉住记录的当前版本。工单未终结且记录版本已变化或已作废时 `stale` 为 `true`；已终态工单的钉住项不标 stale。调用者无权读取被钉住记录时，`readable` 为 `false`，不泄露其标题或内容，`current_revision` 与 `record_state` 为 `null`，且不推断 `stale`。
+- 列表响应顶层的 `workflow.tasks[]` 也包含 `title`、`description`、`guide`、`input_schema`、`output_schema`、`routes`，以及 `outcomes`、`on_result`、`assignee`、`subject`、`claim`、`max_claims` 与各状态计数；`watchers[]` 列出值守规则。
+
+### 任务契约视图（tasks）
+
+项目在 `agents.yaml` 配置顶层 `tasks` 后，该契约材料（默认 `tasks`）下的共享记录**直接作为顶层任务出现，不要求存在 `trigger_events`**；一条记录就是一项扁平任务，不按 `parent` / `children` 分组，也不返回 `workflow` / `workflow_chain`。旧 `workflow` 与原生 trigger 的投影语义保持不变。
+
+Danus、Pharos、`pharos-simple`、Xean、Virtual Lab、STORM、SciAgents、Aletheia、三套团队模板与两个论文模板都通过这个视图展示 `tasks`；其任务类型、阶段、`stage_results`、`priority_history` 与 `task_type` 元数据由各自 `agents.yaml` 的 `tasks:` 提供。
+
+列表项与详情在原有通用字段之外带有 `projection: "task_contract"`，并返回：
+
+| 字段 | 说明 |
+| --- | --- |
+| `type_id` / `type_title` / `type_description` | 任务类型及显示名；`kind` 保留粗粒度的 `task` / `review` 兼容值 |
+| `lifecycle_status` / `lifecycle_status_raw` / `normalized_status` | 系统生命周期投影。记录存储 `pending / waiting / suspended / completed / failed / cancelled`；存在 live claim 或执行时显示为 `active`（未运行认领可显示 `pending` / `active`）。`normalized_status` 继续供旧摘要与筛选使用 |
+| `stage` | 当前业务阶段：`id`、`title`、`index`、`total`、`known`；详情另含当前阶段 `result_schema`、`routes`、`assignee`、`dispatch` 与 `attempt` |
+| `priority` / `priority_label` / `priority_rank` | 当前优先级 `P0`–`P3`（P0 最高） |
+| `outcome` / `outcome_label` | 完成时的最终业务结论；进行中时为空 |
+| `dispatch`、`assignee`、`roles` | 当前派发方式（`dedicated` / `assigned` / `claimed`）、当前承接角色及关联角色 |
+| `stage_results` | 仅详情：追加式阶段结果历史，每项含阶段、attempt、outcome、result、reason、evidence_refs、actor 与实际 `transition` |
+| `priority_history` | 仅详情：优先级变更历史 `{from, to, reason, at}` |
+| `task_type` | 仅详情：任务类型、阶段顺序、各阶段结果契约与去向、最终结论定义 |
+| `evidence_refs`、`waiting_reason`、`input`、`claim`、`transfer` | 仅详情：证据引用的 ACL 投影（不可读目标不泄露标题/版本/stale）、等待原因、输入投影、当前认领摘要与最近转交信息 |
+
+列表响应顶层另带 `task_contract` 汇总（材料、任务类型、阶段、优先级定义与计数），与旧 `workflow` 汇总互不覆盖。筛选与分面支持 `task_type`、`stage`、`priority`；`status` 继续按 `normalized_status` 过滤。
+
+任务中心仍是只读投影：当前阶段结果与去向按 ACL 展示，配置中的 `routes` 只是业务去向说明，不会被投影成可执行的写入动作。
 
 ### 能力标签（由操作员配置声明）
 
@@ -275,9 +324,9 @@ max_claims: 2
 打开课题工作台的「任务中心」（`#tasks`）可查看：
 
 - 顶部状态摘要：待处理、进行中、需关注、已完成；
-- 按状态、类型、角色、派发模式和可领性筛选，以及标题搜索；
-- 任务列表行：归一状态、类型与角色、派发模式标签、`claim_state` 徽章、可领性、发生项/派工/活跃执行计数与更新时间；
-- 任务详情：状态依据、任务字段、派发模式与 `claim_state`、触发事件/席位、关联执行摘要、资格候选与原因（含能力要求、允许角色/模型/执行端与认领上限）、只读动作；
+- 按状态、类型、工单类型（`workflow_kind`）、角色、派发模式和可领性筛选，以及标题搜索；配置 `workflow` 时还可勾选「仅看最新一棒」（`latest_only`）；
+- 任务列表行：归一状态、类型与角色、派发模式标签、`claim_state` 徽章、可领性、发生项/派工/活跃执行计数与更新时间；工单任务还显示 `workflow` 标题、工单类型与交接链步数；
+- 任务详情：状态依据、任务字段、派发模式与 `claim_state`、触发事件/席位、关联执行摘要、资格候选与原因（含能力要求、允许角色/模型/执行端与认领上限）、只读动作；工单任务还显示 `workflow` 契约与交接视图（`title`、`description`、`input_schema` / `output_schema`、实际 `input` / `output`、`routes`（含 `map`）、所针对材料的钉住版本与 stale 标记、`input_pins`（`pinned_revision` / `current_revision` / `stale`））以及工单链 `workflow_chain`；
 - 窄屏下列表与详情切换，支持 `#tasks/<task_id>` 深链。
 
 页面只读，不直接创建、编辑或派发任务；所有动作是否可用由后端返回的 `actions[].decision` 决定。外部任务仍使用独立页面。
@@ -286,7 +335,7 @@ max_claims: 2
 
 | 方法与路径 | 权限 | 用途 |
 | --- | --- | --- |
-| `GET /api/workbench/tasks` | 操作员或本机只读视图 | 分页列出任务。参数：`q`、`status`、`kind`、`role`、`dispatch_mode`、`eligibility`、`cursor`、`limit`（1–100，默认 30） |
+| `GET /api/workbench/tasks` | 操作员或本机只读视图 | 分页列出任务。参数：`q`、`status`、`kind`、`workflow_kind`、`latest_only`、`task_type`、`stage`、`priority`、`role`、`dispatch_mode`、`eligibility`、`cursor`、`limit`（1–100，默认 30） |
 | `GET /api/workbench/tasks/{task_id}` | 操作员或本机只读视图 | 返回任务详情、席位、执行摘要、资格候选和只读动作 |
 | `POST /api/workbench/tasks/eligibility-preview` | 仅操作员 | 根据给定的资格字段预览候选组与可承接性；无副作用。请求体可写为 `{"requirements": {...}}`，也可直接传资格字段对象；支持 `dispatch_mode`、四类资格限制与 `max_claims`，未知字段或非法值返回 `invalid_task_requirements`；响应的 `requirements` 回显规范化字段（含 `max_claims`） |
 | `POST /api/coordinator/tasks/dispatch` | 仅操作员 | 通过现有交办规则创建正式任务；`active_trigger` 请求运行器正常承接，`passive_claim` 只进入任务池、不自动创建绑定执行；支持 `X-Operation-ID` 幂等 |
@@ -302,6 +351,8 @@ max_claims: 2
   "generated_at": "2026-01-01T00:00:00+00:00"
 }
 ```
+
+当项目声明 `workflow` 时，列表响应顶层还包含 `workflow` 汇总（`material`、`material_label`、`tasks`、`watchers`），其中 `tasks[]` 含 `title`、`description`、`input_schema`、`output_schema`、`routes`、`on_result` 与各状态计数；列表项和详情视图都带 `workflow` 对象（字段见「Workflow 任务契约视图」：`title`、`description`、`input_schema`、`output_schema`、`input`、`output`、`routes`（含 `map`）、`input_pins`（`pinned_revision` / `current_revision` / `stale`））。详情响应另含 `workflow_chain` 工单链。
 
 每个任务视图（列表项与详情）的 `dispatch` 字段：
 
@@ -347,11 +398,11 @@ max_claims: 2
 
 ## English
 
-The Task Center is a **read-only unified projection** over existing research state: task-material records, trigger occurrences, slots, claims, execution receipts, and review outcomes are combined into user-facing task views. It adds no second task table, queue, or scheduler.
+The Task Center is a **read-only unified projection** over existing research state. For migrated templates, shared `tasks` records compiled from top-level `tasks:` are projected directly as flat tasks without requiring trigger events. For non-migrated templates and legacy `workflow`, task-material records, trigger occurrences, slots, claims, execution receipts, and review outcomes are combined into user-facing task views. It adds no second task table, queue, or scheduler.
 
 ### What appears in the Task Center
 
-One shared material record maps to one top-level task. Multiple trigger rules, role slots, or review rounds for the same record are grouped under that task:
+One shared material record maps to one top-level task. For task materials that use triggers or legacy `workflow`, multiple trigger rules, role slots, or review rounds for the same record are grouped under that task:
 
 - trigger events come from `control/trigger_events/*`, with `source` pointing at the task-material record;
 - `roles` under each event are network-wide slots, expanded into `role:index` seats;
@@ -379,7 +430,7 @@ Template-specific raw states are normalized as follows. An ordinary `done` is no
 
 ### Task fields: eligibility and dispatch mode
 
-Task materials may declare these optional `domain_fields`. Existing templates that omit them keep the legacy behavior of unrestricted eligibility, active triggering, and no extra claim cap:
+Task materials that use triggers or legacy `workflow` may declare these optional `domain_fields`; omitting them keeps unrestricted eligibility, active triggering, and no extra claim cap. Flat tasks from top-level `tasks:` use their own `dispatch`/`assignee`/`priority` contract described under "Task-contract view (`tasks`)":
 
 | Field | Type | Meaning |
 | --- | --- | --- |
@@ -427,6 +478,55 @@ title: Verify three citations
 dispatch_mode: passive_claim
 max_claims: 2
 ```
+
+### Workflow task-contract view
+
+When a project configures `workflow` in `agents.yaml`, each work-item record is still projected as one task (`kind` is `task`, or `review` when determined by the work-item type); task list items and details carry a `workflow` object in addition to the existing fields (omitted when `workflow` is not configured). The list response also carries a top-level `workflow` summary with `material`, `material_label`, `tasks` (contract metadata and counts per work-item type), and `watchers`.
+
+Each task view's `workflow` contains:
+
+| Field | Shape | Meaning |
+| --- | --- | --- |
+| `title` | string | Custom title of the work-item type; falls back to the type ID when omitted |
+| `description` | string or `null` | Work-item type description; `null` when omitted |
+| `guide` | string or `null` | Operator-authored user guide; `null` when omitted. Display only; it does not affect dispatch. |
+| `input_schema` | array | Input field contract, each item `{name, type, required, description, enum, pin}`; `[]` when undeclared |
+| `output_schema` | array | Output field contract with the same item shape; `[]` when undeclared |
+| `input` | object | Actual `domain.input` of this work item, projected through the caller's readable fields; `{}` when not written |
+| `output` | object | Actual `domain.output` of this work item, present only after the bound execution submits a result through `task.reply`; `{}` when not written |
+| `routes` | array | Ordered route list, each item `{outcome, target, map}`. `target` is the next work-item type, `finish`, or `wait`; `map` maps each target input field to a source path, such as `{"editor_note": "output.completion_note"}` |
+| `input_pins` | array | Projection of `domain.pins`, each item `{field, material, record_id, pinned_revision, current_revision, record_state, stale, readable}` |
+
+Additional conventions:
+
+- `routes` preserves the declaration order of `on_result`; the flat `on_result` field remains available as `{outcome: target}` (taking `task` from object routes). `workflow` also keeps `ticket_kind`, `outcomes`, `assignee`, `claim`, `subject` (with `pinned_revision` / `current_revision` / `stale`), `parent`, `outcome_route`, `next_kind`, and chain position fields `chain_step` and `is_latest_in_chain`.
+- `input_pins[].pinned_revision` is the version pinned when the work item was created, and `current_revision` is the pinned record's current version. While the work item is open, `stale` is `true` when the record version has changed or the record was invalidated; pins on terminal work items are not marked stale. When the caller cannot read the pinned record, `readable` is `false`, no title or content is leaked, `current_revision` and `record_state` are `null`, and `stale` is not inferred.
+- The list response's top-level `workflow.tasks[]` also includes `title`, `description`, `guide`, `input_schema`, `output_schema`, `routes`, plus `outcomes`, `on_result`, `assignee`, `subject`, `claim`, `max_claims`, and per-status counts; `watchers[]` lists watch rules.
+
+### Task-contract view (`tasks`)
+
+When a project configures the top-level `tasks` block in `agents.yaml`, shared records in its material (default `tasks`) are projected **directly as top-level tasks without requiring `trigger_events`**. One record is one flat task: records are never grouped by `parent` / `children`, and `workflow` / `workflow_chain` are not returned. The existing `workflow` and native-trigger projections remain unchanged.
+
+Danus, Pharos, `pharos-simple`, Xean, Virtual Lab, STORM, SciAgents, Aletheia, the three team templates, and both paper templates use this view; their task types, stages, `stage_results`, `priority_history`, and `task_type` metadata come from each template's top-level `tasks:` block.
+
+List items and details retain common fields and add `projection: "task_contract"` plus:
+
+| Field | Meaning |
+| --- | --- |
+| `type_id` / `type_title` / `type_description` | Task type and display metadata; `kind` keeps the coarse `task` / `review` compatibility value |
+| `lifecycle_status` / `lifecycle_status_raw` / `normalized_status` | Projected system lifecycle. Records store `pending / waiting / suspended / completed / failed / cancelled`; a live claim or execution projects as `active` (an idle claim may show `pending` / `active`). `normalized_status` remains available for legacy summaries and filters |
+| `stage` | Current business stage: `id`, `title`, `index`, `total`, `known`; details also include the stage `result_schema`, `routes`, `assignee`, `dispatch`, and `attempt` |
+| `priority` / `priority_label` / `priority_rank` | Current priority `P0`–`P3` (P0 highest) |
+| `outcome` / `outcome_label` | Final business conclusion once completed; empty while open |
+| `dispatch`, `assignee`, `roles` | Current dispatch mode (`dedicated` / `assigned` / `claimed`), responsible role, and related roles |
+| `stage_results` | Details only: append-only stage-result history with stage, attempt, outcome, result, reason, evidence_refs, actor, and actual `transition` |
+| `priority_history` | Details only: priority changes `{from, to, reason, at}` |
+| `task_type` | Details only: task type, ordered stages, per-stage result contracts and routes, and final outcomes |
+| `evidence_refs`, `waiting_reason`, `input`, `claim`, `transfer` | Details only: ACL-projected evidence refs (unreadable targets reveal no title/revision/stale), wait reason, input projection, current claim summary, and latest transfer info |
+
+The list response also carries a top-level `task_contract` summary (material, task types, stages, priorities, and counts) without overwriting the legacy `workflow` summary. Filters and facets add `task_type`, `stage`, and `priority`; `status` continues to filter by `normalized_status`.
+
+The Task Center remains a read-only projection: configured `routes` describe business destinations and are never projected as executable write actions.
 
 ### Capability labels (operator-declared)
 
@@ -618,9 +718,9 @@ Workbench task rows and details show the dispatch-mode label (for example "Activ
 Open **Task Center** (`#tasks`) in the project workbench to see:
 
 - summary counts for To do, In progress, Needs attention, and Completed;
-- filters for status, kind, role, dispatch mode, and eligibility, plus title search;
-- task rows with normalized status, kind and roles, dispatch-mode label, `claim_state` badge, availability, occurrence/assignment/active-execution counts, and update time;
-- task details with status basis, fields, dispatch mode and `claim_state`, occurrences/seats, execution summaries, eligibility candidates and reasons (including capability requirements, allowed roles/models/executors, and the claim limit), and read-only actions;
+- filters for status, kind, work-item type (`workflow_kind`), role, dispatch mode, and eligibility, plus title search; when `workflow` is configured, a **Latest in chain only** option (`latest_only`) is also available;
+- task rows with normalized status, kind and roles, dispatch-mode label, `claim_state` badge, availability, occurrence/assignment/active-execution counts, and update time; work-item tasks also show the `workflow` title, work-item type, and handoff-chain step;
+- task details with status basis, fields, dispatch mode and `claim_state`, occurrences/seats, execution summaries, eligibility candidates and reasons (including capability requirements, allowed roles/models/executors, and the claim limit), and read-only actions; work-item tasks also show the `workflow` contract and handoff view (`title`, `description`, `input_schema` / `output_schema`, actual `input` / `output`, `routes` with `map`, the pinned version and stale flag of the subject record, and `input_pins` with `pinned_revision` / `current_revision` / `stale`) plus the `workflow_chain` work-item chain;
 - single-column list/detail switching on narrow screens and `#tasks/<task_id>` deep links.
 
 The page is read-only and never creates, edits, or dispatches tasks directly; every action is gated by backend `actions[].decision`. External tasks remain on their own page.
@@ -629,7 +729,7 @@ The page is read-only and never creates, edits, or dispatches tasks directly; ev
 
 | Method and path | Access | Purpose |
 | --- | --- | --- |
-| `GET /api/workbench/tasks` | Operator or local read-only view | Paginated tasks. Query: `q`, `status`, `kind`, `role`, `dispatch_mode`, `eligibility`, `cursor`, `limit` (1–100, default 30) |
+| `GET /api/workbench/tasks` | Operator or local read-only view | Paginated tasks. Query: `q`, `status`, `kind`, `workflow_kind`, `latest_only`, `task_type`, `stage`, `priority`, `role`, `dispatch_mode`, `eligibility`, `cursor`, `limit` (1–100, default 30) |
 | `GET /api/workbench/tasks/{task_id}` | Operator or local read-only view | Task detail, seats, execution summaries, eligibility candidates, and read-only actions |
 | `POST /api/workbench/tasks/eligibility-preview` | Operator only | Preview candidates and availability for supplied requirements; no side effects. The body may be `{"requirements": {...}}` or a bare requirements object; it accepts `dispatch_mode`, the four restriction fields, and `max_claims`; unknown fields or invalid values return `invalid_task_requirements`; the response `requirements` echoes normalized fields including `max_claims` |
 | `POST /api/coordinator/tasks/dispatch` | Operator only | Create a formal task through an existing handoff rule; `active_trigger` asks the runtime to pick it up normally, while `passive_claim` only enters the task pool and creates no bound execution automatically; `X-Operation-ID` idempotency |
@@ -645,6 +745,8 @@ List response shape:
   "generated_at": "2026-01-01T00:00:00+00:00"
 }
 ```
+
+When the project configures `workflow`, the list response also includes a top-level `workflow` summary (`material`, `material_label`, `tasks`, `watchers`), where `tasks[]` contains `title`, `description`, `input_schema`, `output_schema`, `routes`, `on_result`, and per-status counts; list items and detail views both carry a `workflow` object (see "Workflow task-contract view": `title`, `description`, `input_schema`, `output_schema`, `input`, `output`, `routes` with `map`, and `input_pins` with `pinned_revision` / `current_revision` / `stale`). The detail response also includes the `workflow_chain` work-item chain.
 
 The `dispatch` field of every task view (list items and details):
 

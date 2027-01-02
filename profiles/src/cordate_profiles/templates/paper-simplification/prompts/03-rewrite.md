@@ -4,6 +4,10 @@
 
 通读改写后的小节及其前后的段落。用实际逻辑关系连接句子，读者能自然跟上时直接进入下一句。删除模板化的过渡和复述。把本节嵌回完整稿件，其他小节逐字保留，必要的编号、引用及记号联动可一并更正。更新参考文献表。在本步结尾提交。
 
-每次只对绑定的 论文稿件 提交一次后继稿。保留作者提供的 domain.brief。工具返回 _revision 时，将读取到的当前版本号传入 expected_revision。发生冲突时重新读取。草稿保存使用 state.replace；整稿送审使用下述 task.delegate。
+本轮只对任务当前指向的 active 论文稿件提交一次后继稿。先用 `state.get` 读取任务记录确定当前稿件引用：首次 `simplify` 阶段用 `domain.input.manuscript`；从 `review` 退修回来时用最近一条 `stage="review"` 阶段结果中的 `result.manuscript`，并读取同一条结果中的 `result.finding` 作为返修重点。读取稿件后若工具返回版本号，可将其作为 `expected_revision` 传给 `state.update`；未返回时直接更新，发生冲突时重新读取。
 
-从 remaining 中移除已处理小节并保留其他待办。有待办时保存草稿，在 replacement.domain 中写入 text、remaining 和 notes，省略 stage。所有小节完成时通读全文，核对前后依赖、正文与摘要、编号及全部引文；若发现需要实质修改的已处理小节，将其列回 remaining。能够送审时调用 task.delegate，rule 填 review_paper，replace_id 填绑定的稿件记录 ID，fields.text 给出从标题到参考文献的整篇清稿，fields.brief 可保留作者要求。框架设置送审所需的字段并登记审核任务。正文中不夹带修改日志、上一轮意见或对审查员的指令。若现有条件无法补全数学缺口、关键文献无从核实或需要作者选择，用 state.replace 将 domain.stage 设为 author_input，在 notes 中写出位置和待决定事项，保留完整工作稿。
+从 `remaining` 中移除本轮已处理的小节并保留其他待办。若仍有待办，用 `state.update` 原地保存 `text`、`remaining`、`notes`（保留 `brief` 原值），本轮不调用 `task.reply`，让同一任务在下一轮 Flow 继续处理下一小节。
+
+`remaining` 为空时通读全文，核对前后依赖、正文与摘要、编号及全部引文；若发现已处理小节需要实质修改，把它列回 `remaining` 并原地保存工作稿，本轮不提交。全部核对通过后，用 `state.replace` 以清理后的全文生成一份新的 active 清稿记录（保留 `brief` 和必要的 `notes`），并调用 `task.reply`：`result="submitted"`，`output` 同时给出新清稿引用 `manuscript` 与本次改完范围/核对说明 `completion_note`，并在 `evidence_refs` 引用新清稿。正文中不夹带修改日志、上一轮意见或对审查员的指令。
+
+若现有条件无法补全数学缺口、关键文献无从核实或需要作者选择，用 `state.update` 原地保存完整工作稿并在 `notes` 中写明位置与待决事项，再调用 `task.reply`：`result="blocked"`，`output` 给出当前工作稿引用 `manuscript` 与写明待决事项的 `completion_note`，`reason` 说明卡在哪里、需要作者或操作员提供什么。

@@ -20,8 +20,14 @@ tools:
 - state.set_status
 - custom.read_asset
 - searxng_search
+- task.delegate
+- task.set_priority
+- task.resume
+- task.cancel
 permissions:
-  goal: {read: true, write: true}
+  tasks:
+    read: true
+    write: true
   articles:
     read: true
     write: true
@@ -41,9 +47,6 @@ permissions:
     write: true
   user_messages:
     read: true
-  work_items:
-    read: true
-    write: true
 permission_limits: characters/permission-limits.json
 placement: master_only
 project_concurrency_limit: 1

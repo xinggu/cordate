@@ -1,11 +1,9 @@
 name: 论文稿件
 kind: list
-initial_status: pending
-status_values: [pending, revise, author_input, accepted]
-status_requirements:
-  accepted: {reason: true}
-  revise: {reason: true}
-  author_input: {reason: true}
+initial_status: draft
+status_values:
+- draft
+- archived
 domain_fields:
   text:
     type: string
@@ -13,15 +11,11 @@ domain_fields:
     description: 稿件全文（Markdown 或 LaTeX），包括参考文献及审核需要的附件内容。
   brief:
     type: string
-    description: 作者要求，如目标读者、改写范围或篇幅。仅简化员可见。
-  stage:
-    type: string
-    enum: [review, author_input]
-    description: 上传原稿时留空。review 表示整稿已正式送审，author_input 表示等待作者补充。
+    description: 作者要求，如目标读者、改写范围或篇幅。仅简化员可见，审核员与协调者不可读。
   remaining:
     type: array
     items: string
     description: 尚待简化的小节标题，按处理顺序排列。
   notes:
     type: string
-    description: 改写记录、依赖、待核出处和需要作者确认的问题，仅简化员可见。
+    description: 改写记录、依赖、待核出处和需要作者确认的问题。仅简化员可见，审核员与协调者不可读。

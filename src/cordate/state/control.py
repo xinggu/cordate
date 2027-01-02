@@ -666,6 +666,35 @@ def apply_control(service, state, command):
                 close_claim(state, claim)
                 del claims[key]
         return state, {"instance_id": iid, "released": True}
+    if kind == "release_task_claim":
+        # Task bindings use the same claim table for mutual exclusion, but
+        # releasing a task attempt must not release the resident role slot or
+        # mutate legacy trigger occurrences. Only the owning instance may drop
+        # its claim; a missing or foreign claim is a safe no-op so recovery
+        # retries remain idempotent.
+        iid = command.get("instance_id")
+        task_key = command.get("task_key")
+        if not isinstance(iid, str) or not iid or not isinstance(task_key, str) or not task_key:
+            raise ResearchError(
+                "invalid_control",
+                "release_task_claim requires instance_id and task_key",
+            )
+        node_id = command.get("node_id")
+        role_id = command.get("role_id")
+        claim = claims.get(task_key)
+        owned = bool(
+            claim
+            and claim.get("instance_id") == iid
+            and (node_id is None or claim.get("node_id") == node_id)
+            and (role_id is None or claim.get("role_id") == role_id)
+        )
+        if owned:
+            del claims[task_key]
+        return state, {
+            "instance_id": iid,
+            "task_key": task_key,
+            "released": owned,
+        }
     if kind == "set_limits":
         for field in ("token_limit", "execution_time_limit"):
             if field in command:

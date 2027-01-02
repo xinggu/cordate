@@ -42,6 +42,8 @@ def record_result(service, command, acl, execution, *, itemized):
         fail("task_not_bound", "当前执行没有承接这份任务")
 
     args = command["args"]
+    if "output" in args:
+        fail("invalid_arguments", "多人独立结论不支持结构化输出")
     validate_status(service.config, event, args["status"])
     references = args.get("evidence_refs", [])
     if ("reason" in args and not isinstance(args["reason"], str)

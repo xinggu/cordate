@@ -1,31 +1,25 @@
 {
   "main": {
     "read": {
+      "tasks": {},
       "facts": {},
       "global_memory": {},
-      "assignments": {},
-      "project_status": {},
-      "user_messages": {},
-      "local_memory": {},
-      "review_feedback": {},
       "glossary": {},
+      "project_status": {},
       "sources": {},
-      "recheck_tasks": {},
-      "recheck_reports": {},
-      "helper_tasks": {},
-      "helper_results": {},
-      "goal": {}
+      "user_messages": {}
     },
     "write": {
+      "tasks": {
+        "actions": [
+          "append",
+          "update"
+        ]
+      },
       "global_memory": {
         "actions": [
           "append",
           "set_status"
-        ]
-      },
-      "assignments": {
-        "actions": [
-          "append"
         ]
       },
       "project_status": {
@@ -33,97 +27,35 @@
           "append"
         ]
       },
-      "local_memory": {
-        "actions": [
-          "append",
-          "replace",
-          "invalidate"
-        ]
-      },
       "sources": {
         "actions": [
           "append"
         ]
-      },
-      "recheck_tasks": {
-        "actions": [
-          "append"
-        ],
-        "fields": [
-          "record_type",
-          "domain.source_ref",
-          "domain.reason",
-          "domain.affected_refs",
-          "domain.action",
-          "domain.requested_status"
-        ]
-      },
-      "helper_tasks": {
-        "actions": [
-          "append"
-        ]
-      },
-      "goal": {
-        "actions": [
-          "set_status"
-        ],
-        "transitions": [
-          {
-            "from": [
-              "探索与核验"
-            ],
-            "to": "目标梳理"
-          },
-          {
-            "from": [
-              "目标梳理",
-              "全项目验收"
-            ],
-            "to": "探索与核验"
-          },
-          {
-            "from": [
-              "探索与核验"
-            ],
-            "to": "全项目验收"
-          },
-          {
-            "from": [
-              "全项目验收"
-            ],
-            "to": "complete"
-          }
-        ]
       }
-    },
-    "propose": {
-      "glossary": {}
     }
   },
   "verifier": {
     "read": {
-      "facts": {},
-      "review_feedback": {
-        "records": "own_authored"
-      },
-      "glossary": {},
-      "sources": {},
-      "recheck_tasks": {
+      "tasks": {
         "records": "bound_record"
       },
-      "recheck_reports": {}
+      "facts": {},
+      "glossary": {},
+      "sources": {}
     },
     "write": {
+      "tasks": {
+        "records": "bound_record",
+        "actions": [
+          "set_status"
+        ]
+      },
       "facts": {
         "actions": [
+          "append",
           "set_status",
           "replace",
           "invalidate"
-        ]
-      },
-      "review_feedback": {
-        "actions": [
-          "append"
         ]
       },
       "glossary": {
@@ -138,88 +70,58 @@
         "actions": [
           "append"
         ]
-      },
-      "recheck_tasks": {
-        "actions": [
-          "set_status"
-        ],
-        "records": "bound_record"
-      },
-      "recheck_reports": {
-        "actions": [
-          "append"
-        ]
       }
     }
   },
   "worker": {
     "read": {
+      "tasks": {
+        "records": "own_or_bound"
+      },
       "facts": {},
       "global_memory": {},
-      "assignments": {},
-      "project_status": {},
-      "local_memory": {},
-      "review_feedback": {},
       "glossary": {},
-      "sources": {},
-      "recheck_tasks": {},
-      "recheck_reports": {}
+      "project_status": {},
+      "sources": {}
     },
     "write": {
-      "global_memory": {
+      "tasks": {
+        "records": "own_or_bound",
         "actions": [
           "append",
           "set_status"
-        ],
-        "records": "own_authored"
+        ]
       },
-      "local_memory": {
+      "global_memory": {
+        "records": "own_authored",
         "actions": [
           "append",
-          "replace",
-          "invalidate"
+          "set_status"
         ]
       },
       "sources": {
         "actions": [
           "append"
         ]
-      },
-      "recheck_tasks": {
-        "actions": [
-          "append"
-        ]
       }
-    },
-    "propose": {
-      "glossary": {},
-      "facts": {}
     }
   },
   "helper": {
     "read": {
-      "facts": {},
-      "global_memory": {},
-      "helper_tasks": {
+      "tasks": {
         "records": "bound_record"
       },
-      "helper_results": {
-        "records": "own_authored"
-      },
+      "facts": {},
+      "global_memory": {},
       "glossary": {},
       "sources": {}
     },
     "write": {
-      "helper_results": {
-        "actions": [
-          "append"
-        ]
-      },
-      "helper_tasks": {
+      "tasks": {
+        "records": "bound_record",
         "actions": [
           "set_status"
-        ],
-        "records": "bound_record"
+        ]
       }
     }
   }

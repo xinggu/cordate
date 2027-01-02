@@ -34,6 +34,7 @@ from ..errors import ResearchError
 from ..models import Principal
 from ..config.loader import FILE_MATERIAL_KINDS, group_enabled, SCHEME_NAME, LEGACY_PROBLEM_PATHS, material_switches, set_material_switches, yaml_bytes
 from ..shared_folder import io as folder_io, relative_path
+from .. import shared_workspace
 from ..util import await_owned, canonical_json, digest, new_id
 
 PROTOCOLS = ("2025-06-18", "2025-03-26")
@@ -257,6 +258,11 @@ def create_app(
         role: str | None = Query(None, max_length=128),
         dispatch_mode: str | None = Query(None, max_length=64),
         eligibility: str | None = Query(None, max_length=64),
+        workflow_kind: str | None = Query(None, max_length=128),
+        task_type: str | None = Query(None, max_length=128),
+        stage: str | None = Query(None, max_length=128),
+        priority: str | None = Query(None, max_length=16),
+        latest_only: bool = False,
         cursor: str | None = Query(None, max_length=4096),
         limit: int = Query(30, ge=1, le=100),
     ):
@@ -274,6 +280,11 @@ def create_app(
             role=role or None,
             dispatch_mode=dispatch_mode or None,
             eligibility=eligibility or None,
+            workflow_kind=workflow_kind or None,
+            task_type=task_type or None,
+            stage=stage or None,
+            priority=priority or None,
+            latest_only=latest_only,
             q=q,
             cursor=cursor or None,
             limit=limit,
@@ -593,6 +604,9 @@ def create_app(
             "project_folder":{"path":str(spaces.root),"local":local_view},
             "standalone_idle":node.standalone_idle,
             "shared_folder":folder_summary,
+            "host_shared_folders": shared_workspace.summary(
+                node.config, include_paths=files_authenticated
+            ),
             "file_materials":file_materials,
             "goal_phase":goal_view,
             "spaces":({**spaces.catalog(),"view":spaces.key_for(node)} if spaces.catalog() else None),

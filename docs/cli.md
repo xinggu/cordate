@@ -20,11 +20,23 @@ cordate init ./sciagents-project --template sciagents --model YOUR_ACTUAL_MODEL_
 cordate init ./aletheia-project --template aletheia --model YOUR_ACTUAL_MODEL_ID
 ```
 
+### 团队与论文模板
+
+以下模板同样由内置包分发，且均已迁移到顶层 `tasks:` 任务协作模型（没有系统 `goal` 或材料触发器）：
+
+```sh
+cordate init ./software-team --template software_team --model YOUR_ACTUAL_MODEL_ID
+cordate init ./film-crew --template film_crew --model YOUR_ACTUAL_MODEL_ID
+cordate init ./public-opinion --template public_opinion --model YOUR_ACTUAL_MODEL_ID
+cordate init ./paper-simplification --template paper-simplification --model YOUR_ACTUAL_MODEL_ID
+cordate init ./paper-handoffs --template paper-handoffs --model YOUR_ACTUAL_MODEL_ID
+```
+
 创建或加入节点时可使用 `--display-name`、`--owner-name` 和 `--owner-email` 填写本节点资料。Danus 默认通过 Codex 用 `gpt-6.2-astra` 审核，允许的型号见 [Danus 说明](../examples/danus/README.md)。
 
-Pharos 默认使用 Codex App Server，其他参考案例通常默认使用 Pi。这些案例不设置硬限额，不重复填写空限额。用课题根目录的 `project.yaml` 配置科研题面，用 `agent-profiles/<方案标识>/agents.yaml` 配置本机实例及执行端。智能体配置的其他文件保存在同一目录。原提示词、状态权限、项目工具、宿主能力要求与具体差异见 [参考配置指南](reference-profiles.md)。`init --model` 不会验证账户实际权限。
+Pharos 与 `pharos-simple` 默认使用 Codex App Server，其他参考案例通常默认使用 Pi。这些案例不设置硬限额，不重复填写空限额。用课题根目录的 `project.yaml` 配置科研题面，用 `agent-profiles/<方案标识>/agents.yaml` 配置本机实例及执行端。智能体配置的其他文件保存在同一目录。原提示词、状态权限、项目工具、宿主能力要求与具体差异见 [参考配置指南](reference-profiles.md)。`init --model` 不会验证账户实际权限。
 
-这些模板也接受 `--execution-source host`、`--lan`、`--participation network`。能够创建配置不等于所选执行端满足能力要求；这些案例当前均使用普通轮次和原生状态工具，不额外要求原消息序列、独立消息层级或提交工具结束本轮。位置限制以各角色的 `placement` 为准：协调角色通常仅在主节点，Virtual Lab、STORM 的任务角色以及 Danus/Pharos 的研究角色可按各自配置分布执行，Xean 与 SciAgents 的默认配置保留主节点限制。
+这些模板也接受 `--execution-source host`、`--lan`、`--participation network`。能够创建配置不等于所选执行端满足能力要求；这些案例当前均使用普通轮次和原生状态工具，不额外要求原消息序列、独立消息层级或提交工具结束本轮。位置限制以各角色的 `placement` 为准：协调角色通常仅在主节点，Virtual Lab、STORM 的任务角色以及 Danus/Pharos/`pharos-simple` 的研究角色可按各自配置分布执行，Xean 与 SciAgents 的默认配置保留主节点限制。
 
 ### API 模板
 
@@ -35,7 +47,7 @@ cordate doctor ./my-research
 cordate run ./my-research --no-auto-drive
 ```
 
-此模板默认 `configured_executor`、`pi`，使用两步研究 flow 和按提案触发的审核角色。调用真实服务前，请配置 Pi 对应供应商的本机凭证。
+此模板默认 `configured_executor`、`pi`，保留原生两步研究 flow、材料触发与审核角色，不是已迁移模板使用的顶层 `tasks:` 任务协作模型；这里的 `tasks` 材料与 `goal` 字段按旧 API 模板的普通业务字段使用。调用真实服务前，请配置 Pi 对应供应商的本机凭证。
 
 修改触发条件或全网处理数量时，编辑 `agents.yaml.triggers`；修改本节点能承接的数量时，编辑实例组 `max_concurrent`。角色文件中的 `task_completion` 定义何时结束，权限中的 `fields` 定义可见字段。完整最小示例见 [任务与事件触发](triggers.md)，不再编辑旧的角色 `activation`。
 

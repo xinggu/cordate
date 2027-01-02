@@ -5,7 +5,7 @@ steps:
     prompt: prompts/01-proof.md
     permissions: &read_only
       read:
-        manuscript: {records: subject}
+        manuscript: {records: all}
         tasks: {records: bound_record}
       write: {}
   - id: check_sources
@@ -19,8 +19,8 @@ steps:
     session: {action: resume, step: check_sources}
     permissions:
       read:
-        manuscript: {records: subject}
+        manuscript: {records: all}
         tasks: {records: bound_record}
       write:
-        manuscript: {records: subject, actions: [update]}
-        tasks: {records: bound_record, actions: [set_status], statuses: [submitted, blocked]}
+        manuscript: {records: all, actions: [update]}
+        tasks: {records: bound_record, actions: [append, set_status]}

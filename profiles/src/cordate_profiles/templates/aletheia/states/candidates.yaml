@@ -14,8 +14,8 @@ domain_fields:
   work_ref:
     type: record_ref
     required: true
-    reference_where: {material: work, record_state: active, status: pending}
-    description: 产出本版本的任务。验证者无权读取任务的讨论或修订反馈。
+    reference_where: {material: tasks, record_state: active, status: pending}
+    description: 产出本版本的生成或修订任务。协调者据此追溯版本。
 initial_status: pending
 status_values: [pending, correct, minor_fixes, critically_flawed]
 status_requirements:

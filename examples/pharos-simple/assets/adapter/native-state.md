@@ -1,15 +1,45 @@
-## 原生状态协议
-1. 科研记录用 `state.*`，引用用 `{material,id}`。以角色已配置的工具和材料权限为准。先筛选分页查询，再读需要的全文。本人 `local_memory` 存粗稿；`global_memory` 存共享发现，判断状态变更附理由和证据。正式数学前提用 `active/verified` 且依赖仍成立的 facts。普通用户消息和主控偏好只由 main 读取；worker 从分配取得相关指导，verifier 从绑定记录与获准证据开始审查。
-2. 读定义时按 `symbol` 和 `namespace` 核对原义。将局部符号放在命题或证明，长期共享记号放 `domain.definitions`，复用已接受的定义并写明 `glossary_refs`。逐一解释非通用符号，通用符号也说明范围和角色。词表只记录定义；存在、唯一性和性质另行证明。
-3. 文献记录在 `sources`。核读执行端能取得的原文，记真实书目、版本、位置和所读内容。检索片段只作线索。用已配置的 `search_arxiv_theorems` 或执行端实际可用的检索、下载和阅读能力；无法访问时记录具体缺口。纯书目更正用 `corrects`、`correction_reason`，改变数学依据时发起复查。
+## 原生任务与科研状态协议
 
-### 提案与晋升
-1. worker 用 `state.propose` 直接写 `facts`，`entry.record_type=node`，`entry.domain` 填 `statement`、`proof`、`predecessors`、`definitions`、`glossary_refs`、`source_refs`，省略 `entry.status`。独立定义直接提案到 `glossary`，填 `symbol`、`definition`、所需的 `namespace` 和来源。待审记录用 `where={record_state: proposal}` 查询。
-2. 审核先追加 `review_feedback`，填 `proposal_ref`、`proposal_revision`、`outcome`、`reason`、`summary`、`critical_errors`、`gaps`、`undefined_symbols`、`repair_hints`。再带已审版本 `expected_revision`、理由和报告引用执行 `state.set_status`。事实通过用 `verified`，定义通过用 `accepted`，其余用 `rejected` 或 `needs_revision`。同一 ID 保留原正文与作者。回执不明时核对原操作、记录及同版本报告。
-3. 事实晋升提交后，verifier 按符号、语境和来源查重，把长期定义写入 `glossary`，以该事实作为 `source_refs`。复用相同定义，报告冲突。登记中断由 main 提交引用该事实的定义提案补齐。
-4. 退回由作者用 `state.propose(id, expected_revision, entry)` 修订同一候选。传当前 `proposal_revision` 和完整新稿，旧审查仅对应旧版本。已有正式记录走 `recheck_tasks`。
+1. 科研记录使用 `state.*`，任务协作用 `task.*`，引用用 `{material,id}`。先筛选分页查询，再读必要全文。正式数学前提只认 active/verified 且依赖仍成立的 `facts`；`global_memory` 只是共享发现，私有草稿写在实例自己的 `workspace.*` 文件（没有 `local_memory` 材料）。普通用户消息和主控偏好只由 main 读取；worker 从绑定任务取得方向，verifier 从绑定任务与获准证据开始审查。
+2. 读定义时按 `symbol` 和 `namespace` 核对原义。把局部符号放在命题或证明，长期共享记号放入事实 `definitions` 或经审核写入 `glossary`，并写明 `glossary_refs`。逐一解释非通用符号，通用符号也说明范围和角色。词表只记录定义；存在、唯一性和性质另行证明。`facts` 的 `predecessors` 是实际依赖的完整声明，图边和 relation 查询不能替代它；失效影响沿 `predecessors`、`glossary_refs`、`source_refs` 与 `sources.corrects` 递归检查。
 
-### 正式记录复查
-1. main 或 worker 保存 `source_ref`、`reason`、已知 `affected_refs`，按权限附 `action`（`replace`、`invalidate` 或 `set_status`）、`candidate` 或 `requested_status`。由独立 verifier 审查并应用已审变更，main 可请求复查。
-2. 用 `domain.predecessors`、`glossary_refs`、`source_refs`、`sources.corrects` 和实际 `supports` 边分页递归查影响。用 `contains` 筛选各引用数组；`relation` 只查询实际图边。依赖失效后显式把受影响事实送审或作废，保留旧定义及原始引用。
-3. `recheck_reports` 填 `task_ref`、`source_ref`、`affected_refs`、`outcome`、`reason`、`result_refs`。用报告和实际处置记录作为绑定任务的 `evidence_refs`。重试先查 `task_ref` 对应报告与已提交处置。
+### 任务类型与交付
+
+任务统一存放在 `tasks` 中，普通 `state.*` 不得改写任务记录：
+
+- `research`（worker，assigned，main 创建）：明确研究问题、路线背景、材料与成功标准；worker 跨轮推进，完成或阻塞时用 `task.reply` 交回。
+- `helper`（helper，dedicated，main 创建）：有界辅助问题；报告以 `body`、`evidence_status="unverified"` 和 `refs` 保存在任务结果中。
+- `review_fact`（verifier，dedicated，worker/conjecture_prover/conjecture_refuter 创建）：候选位于 `domain.input`。verifier 用 `state.append` 写 `facts`、把新定义登记到 `glossary`，再 `task.reply(accepted, output=完整报告, evidence_refs=[实际写入记录])`；退回只回复报告。
+- `review_definition`（verifier，dedicated，worker/main 创建）：独立定义审核；通过后写 `glossary` 并 `task.reply(accepted, evidence_refs=[定义])`。
+- `recheck`（verifier，dedicated，main/worker 创建）：提交已有事实、定义或出处的复查请求；verifier 用普通 `state.*` 实际处置后，在 `task.reply` 中报告 `outcome`、`report`、`affected_refs`、`result_refs`。
+- `conjecture_propose`（numeric_explorer）、`conjecture_check`（numeric_checker）、`conjecture_refute`（conjecture_refuter）、`conjecture_prove`（conjecture_prover）、`conjecture_subordinate`（subordinate_researcher）、`conjecture_review`（verifier）：均由 main 或 independent_researcher 创建，dedicated 绑定；完成时用 `task.reply` 交回主题、回复、摘要、计算或审核处置，并附 `evidence_refs`。
+
+用 `task.delegate` 创建任务，`fields.input` 必须满足该类型契约；`fields.target` 可指定负责实例，省略时运行器绑定对应岗位。main 可用 `task.set_priority`、`task.resume`、`task.cancel` 管理生命周期。每项任务只提交一次 `task.reply`，`output` 严格匹配结果字段。退回或修订后创建新的完整任务；旧任务保留为历史。`accepted` 必须有至少一条由本次 verifier 执行实际写入的证据。
+
+### 猜想留言板
+
+`conjectures` 是 `message_board`：首帖写一个命题及全部条件，初始为 `活跃`；回复用 `thread_ref` 指向首帖；实质修改条件或结论时另开关联主题，并用 `refs` 回指原主题。每个首帖和回复都保留作者、时间和主题关系。
+
+数值、反驳与证明岗位把实际实验、边界和来源写入 `computations`/`sources`，在指定主题回复并把回复、计算或审核任务引用放进任务结果。`conjecture_prove` 达到完整书面证明时创建 `review_fact` 任务，候选带 `conjecture` 首帖和 `verdict="已证明"`；`conjecture_refute` 获得满足全部假设的严格反例或反驳时创建 `review_fact` 任务，带 `conjecture` 与 `verdict="已否定"`。有限样本只能支持所检范围，不由工作者直接设置裁决。
+
+只有 verifier 可以在审核后改变猜想状态。`conjectures` 的目标状态要求：
+
+- `已证明`：必须附理由、本主题的核验回复（`evidence_subject: conjecture`）以及同一首帖且 `domain.verdict="已证明"` 的 active/verified 事实；
+- `已否定`：同上，但事实 `domain.verdict="已否定"`；
+- `活跃`：重新打开时需理由与实际核验回复。
+
+verifier 通过带 `conjecture`/`verdict` 的 `review_fact` 后，先写事实、再在主题回复独立核验过程，最后用 `state.set_status` 改首帖状态，`evidence_refs` 同时包含该主题回复与已核验事实。`conjecture_review` 任务用于复核已有裁决和依赖：一致时引用原回复；原判依据失效时先回帖说明，再把首帖恢复为 `活跃`，并在任务结果报告 `decision`、`report` 与真实引用。
+
+### 事实、定义、复查与完成
+
+`review_fact` 的 `domain.input` 含 `statement`、`proof`、`predecessors`、`definitions`、`glossary_refs`、`source_refs`（可选 `intuition`、`conjecture`、`verdict`）。verifier 按顺序核验证明、前提、非通用符号、版本与出处；只有零 `critical_errors` 且零 `gaps` 才写正式事实。事实写入后，verifier 将新引入的长期 `definitions` 登记到 `glossary`，`source_refs` 指向事实，对应 `factgraph.add` 的 `_merge_glossary`。同符号、同语境、同定义复用；冲突要报告，不覆盖，也不登记临时变量或通用记号。
+
+`recheck` 输入可含 `reason`、`source_ref`、`action`（`replace`/`set_status`/`invalidate`）、`candidate`、`requested_status`、`affected_refs`。verifier 查完整依赖闭包，实际执行已审处置，再提交报告；不会发生隐藏的自动科学级联。`sources.corrects` 只处理书目勘误，不替换事实；若定理条件或数学依据改变，必须创建复查任务。
+
+只有 main 可写 `project_status` 的 `kind=completion`，且必须引用覆盖原题全部目标、当前 active/verified 的事实。任务完成、执行退出与项目完成是三个不同事件；论文写作和对外发布未因此启用。
+
+### 实际工具与执行边界
+
+`custom.read_asset` 仅读取配置允许的原文与资料。`custom.polynomial_probe` 只开放给 numeric_explorer、numeric_checker、conjecture_refuter、subordinate_researcher、independent_researcher 与 worker，提供精确有理多项式展开、点值和有限整数网格检查；每次先定义问题，把实际输入、输出和局限写入 `computations`。verifier、helper 与 conjecture_prover 不执行计算。论文阅读与下载复用执行端实际提供的原生能力；不可用时记录具体 `source gap`，不伪造成功阅读或工具调用。
+
+`search_arxiv_theorems` 是可选真实 Matlas HTTP 检索；未配置或失败表示检索不可用，不表示结果不存在。框架强制权限、schema、引用条件、任务绑定、阶段结果与状态要求；数学证明是否正确、符号是否覆盖、引用是否适用和裁决是否充分仍由角色依据证据独立判断。

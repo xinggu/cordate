@@ -9,12 +9,13 @@ tools:
 - state.query
 - state.append
 - state.set_status
-- state.replace
-- state.invalidate
+- task.delegate
+- task.available
+- task.claim
+- task.reply
 - custom.read_asset
 - search_arxiv_theorems
 - custom.polynomial_probe
-- state.propose
 required_tools:
 - state.describe
 - state.get
@@ -37,32 +38,19 @@ reference_assets:
 - assets/upstream/pharos/agents/skills/worker/search-math-results/SKILL.md
 - assets/upstream/pharos/agents/skills/worker/verify-proof/SKILL.md
 permissions:
-  assignments:
-    read: true
-  computations:
+  tasks:
     read: true
     write: true
   facts:
     read: true
-    propose: true
+  glossary:
+    read: true
   global_memory:
     read: true
     write: true
-  glossary:
-    read: true
-    propose: true
-  local_memory:
+  computations:
     read: true
     write: true
-  project_status:
-    read: true
-  recheck_reports:
-    read: true
-  recheck_tasks:
-    read: true
-    write: true
-  review_feedback:
-    read: true
   sources:
     read: true
     write: true
@@ -70,5 +58,7 @@ permissions:
     read: true
     write: true
   expert_guidance:
+    read: true
+  project_status:
     read: true
 permission_limits: characters/permission-limits.json

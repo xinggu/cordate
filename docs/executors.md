@@ -43,6 +43,8 @@ Pi 在一个常驻 Node 进程内创建独立 SDK 会话。每个会话使用本
 
 `execution.environment` 省略时为 `isolated`。`host` 是显式的本机完全放开模式：运行端启用原生 shell、文件和网络能力，同时保留 Cordate 的 MCP 工具用于 `state.*` 等正式状态操作。只有声明 `host_environment` 能力的执行端才能启动 host 实例；节点还须在本机项目配置中设置 `deployment.allow_host_environment: true`，否则运行前返回 `host_environment_disabled`。`host` 下 Cordate 不再提供文件、网络或材料读取范围隔离，轮次、循环、预算和停止仍由运行器控制。
 
+host 实例组还可通过 `deployment.shared_folders` 与实例组 `shared_folders` 获得显式的本机共享工作目录，用于软件开发、编译、测试与 Git 协作。运行器在启动前创建/核对目录，把逻辑名、绝对路径、读写模式与 `CORDATE_SHARED_<NAME>` 环境变量写入 host 提示词；支持按次执行环境变量的适配器同时注入进程环境。该授权是协作约定，不是沙箱边界；实例私有 workspace 继续存在，真正的权限隔离仍由操作系统用户、容器或挂载权限承担。配置方法见[配置入门](configuration.md#host-模式共享工作目录软件开发)。
+
 | 执行端 | host 映射 |
 | --- | --- |
 | Codex App Server | 保留模型目录中的原生 shell、编辑和 code-mode 设置，并启用 `shell_tool`、`unified_exec`、`view_image`；线程使用 `sandbox: danger-full-access`、`approvalPolicy: never`，仍附带 Cordate 动态工具。isolated 与 host 使用独立进程缓存、模型目录与会话作用域。 |

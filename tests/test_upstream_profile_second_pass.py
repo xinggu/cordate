@@ -30,6 +30,14 @@ class MathematicalInputFidelity(unittest.IsolatedAsyncioTestCase):
     propose = fg.NativeFactGraphProfiles.propose
     feedback = fg.NativeFactGraphProfiles.feedback
     accept = fg.NativeFactGraphProfiles.accept
+    FACT_DOMAIN_FIELDS = fg.NativeFactGraphProfiles.FACT_DOMAIN_FIELDS
+    review_input = fg.NativeFactGraphProfiles.review_input
+    review_report = fg.NativeFactGraphProfiles.review_report
+    delegate = fg.NativeFactGraphProfiles.delegate
+    delegate_review_fact = fg.NativeFactGraphProfiles.delegate_review_fact
+    reply_task = fg.NativeFactGraphProfiles.reply_task
+    accept_task_fact = fg.NativeFactGraphProfiles.accept_task_fact
+    accept_task_definition = fg.NativeFactGraphProfiles.accept_task_definition
 
     async def test_upstream_verifier_has_no_main_goal_preferences_or_user_message_input(self):
         for profile in ("danus", "pharos"):
@@ -39,19 +47,60 @@ class MathematicalInputFidelity(unittest.IsolatedAsyncioTestCase):
             self.assertIn("PRIVATE_MAIN_PREFERENCES", main["prompt"])
             worker = await self.begin(node, "worker")
             self.assertNotIn("PRIVATE_MAIN_PREFERENCES", worker["prompt"])
-            proposal = await self.propose(node, worker)
-            await node.runtime.reconcile()
-            iid = next(i["instance_id"] for i in node.runtime.list_instances() if i["role_id"] == "verifier" and i["status"] == "idle")
-            await node.send_message(iid, "UNRELATED_OPERATOR_CHAT", operation_id="isolated-message")
-            reviewer = await self.begin(node, "verifier", iid)
-            self.assertEqual(proposal, reviewer["task_ref"])
-            self.assertNotIn("PRIVATE_MAIN_PREFERENCES", reviewer["prompt"])
-            self.assertNotIn("ALPHA-actual-project", reviewer["prompt"])
-            self.assertNotIn("UNRELATED_OPERATOR_CHAT", reviewer["prompt"])
-            denied = await self.raw(node, reviewer, "state.query", {"material": "user_messages"})
-            self.assertEqual("permission_denied", self.error_code(denied))
-            denied = await self.raw(node, reviewer, "custom.read_asset", {"path": "project.yaml"})
-            self.assertIn(self.error_code(denied), {"permission_denied", "asset_not_allowed"})
+            if node.config.tasks:
+                task_ref = await self.delegate_review_fact(node, worker)
+                await node.runtime.reconcile()
+                iid = next(
+                    i["instance_id"]
+                    for i in node.runtime.list_instances()
+                    if i["role_id"] == "verifier" and i["status"] == "idle"
+                )
+                await node.send_message(
+                    iid,
+                    "UNRELATED_OPERATOR_CHAT",
+                    operation_id="isolated-message",
+                )
+                reviewer = await self.begin(node, "verifier", iid)
+                self.assertEqual(task_ref, reviewer["task_ref"])
+                self.assertNotIn("PRIVATE_MAIN_PREFERENCES", reviewer["prompt"])
+                self.assertNotIn("ALPHA-actual-project", reviewer["prompt"])
+                self.assertNotIn("UNRELATED_OPERATOR_CHAT", reviewer["prompt"])
+                denied = await self.raw(
+                    node, reviewer, "state.query", {"material": "user_messages"}
+                )
+                self.assertEqual("permission_denied", self.error_code(denied))
+                for material in ("global_memory", "project_status"):
+                    denied = await self.raw(
+                        node, reviewer, "state.query", {"material": material}
+                    )
+                    self.assertIn(
+                        self.error_code(denied),
+                        ("permission_denied", "not_found_or_not_visible"),
+                    )
+                denied = await self.raw(
+                    node, reviewer, "custom.read_asset", {"path": "project.yaml"}
+                )
+                self.assertIn(
+                    self.error_code(denied),
+                    {"permission_denied", "asset_not_allowed"},
+                )
+                await self.finish(node, reviewer)
+                await self.finish(node, worker)
+                await self.finish(node, main)
+            else:
+                proposal = await self.propose(node, worker)
+                await node.runtime.reconcile()
+                iid = next(i["instance_id"] for i in node.runtime.list_instances() if i["role_id"] == "verifier" and i["status"] == "idle")
+                await node.send_message(iid, "UNRELATED_OPERATOR_CHAT", operation_id="isolated-message")
+                reviewer = await self.begin(node, "verifier", iid)
+                self.assertEqual(proposal, reviewer["task_ref"])
+                self.assertNotIn("PRIVATE_MAIN_PREFERENCES", reviewer["prompt"])
+                self.assertNotIn("ALPHA-actual-project", reviewer["prompt"])
+                self.assertNotIn("UNRELATED_OPERATOR_CHAT", reviewer["prompt"])
+                denied = await self.raw(node, reviewer, "state.query", {"material": "user_messages"})
+                self.assertEqual("permission_denied", self.error_code(denied))
+                denied = await self.raw(node, reviewer, "custom.read_asset", {"path": "project.yaml"})
+                self.assertIn(self.error_code(denied), {"permission_denied", "asset_not_allowed"})
 
     async def test_worker_can_match_its_specific_assignment_using_trusted_self_identity(self):
         for profile in ("danus", "pharos"):
@@ -67,10 +116,41 @@ class MathematicalInputFidelity(unittest.IsolatedAsyncioTestCase):
             main = await self.begin(node, "main")
             author = (await self.invoke(node, main, "state.get", finding))["record"]["author"]["id"]
             self.assertEqual(own_id, author)
-            for assignee, task in [(author, "Resolve this exact worker's obstacle"), (second["instance_id"], "A different worker's assignment")]:
-                await self.commit(node, main, "state.append", {"material": "assignments", "entry": {"domain": {"assignee": assignee, "task": task}}})
-            matches = await self.invoke(node, first, "state.query", {"material": "assignments", "where": {"domain.assignee": {"in": [own_id, "workers", "*"]}}, "sort": [{"field": "created_at", "direction": "desc"}]})
-            self.assertEqual(["Resolve this exact worker's obstacle"], [r["domain"]["task"] for r in matches["items"]])
+            if node.config.tasks:
+                await self.finish(node, first)
+                await self.finish(node, second)
+                first_task = await self.delegate(
+                    node,
+                    main,
+                    "research",
+                    input={"task": "Resolve this exact worker's obstacle"},
+                    target=author,
+                )
+                second_task = await self.delegate(
+                    node,
+                    main,
+                    "research",
+                    input={"task": "A different worker's assignment"},
+                    target=second["instance_id"],
+                )
+                await node.runtime.reconcile()
+                re_first = await self.begin(node, "worker", first["instance_id"])
+                re_second = await self.begin(node, "worker", second["instance_id"])
+                self.assertEqual(first_task, re_first["task_ref"])
+                self.assertEqual(second_task, re_second["task_ref"])
+                self.assertIn("Resolve this exact worker's obstacle", re_first["prompt"])
+                self.assertNotIn("A different worker's assignment", re_first["prompt"])
+                self.assertIn("A different worker's assignment", re_second["prompt"])
+                hidden = await self.raw(node, re_first, "state.get", second_task)
+                self.assertEqual("not_found_or_not_visible", self.error_code(hidden))
+                await self.finish(node, re_first)
+                await self.finish(node, re_second)
+                await self.finish(node, main)
+            else:
+                for assignee, task in [(author, "Resolve this exact worker's obstacle"), (second["instance_id"], "A different worker's assignment")]:
+                    await self.commit(node, main, "state.append", {"material": "assignments", "entry": {"domain": {"assignee": assignee, "task": task}}})
+                matches = await self.invoke(node, first, "state.query", {"material": "assignments", "where": {"domain.assignee": {"in": [own_id, "workers", "*"]}}, "sort": [{"field": "created_at", "direction": "desc"}]})
+                self.assertEqual(["Resolve this exact worker's obstacle"], [r["domain"]["task"] for r in matches["items"]])
 
     async def test_main_retains_its_thread_while_worker_rounds_start_fresh(self):
         for profile in ("danus", "pharos"):
@@ -108,13 +188,57 @@ class MathematicalInputFidelity(unittest.IsolatedAsyncioTestCase):
         }))
         denied = await self.raw(node, other, "state.get", report)
         self.assertEqual("not_found_or_not_visible", self.error_code(denied))
-        task = self.ref("helper_tasks", await self.commit(node, main, "state.append", {
-            "material": "helper_tasks", "entry": {"domain": {"question": "Digest the route report " + report["id"], "purpose": "Read the actual worker evidence"}},
-        }))
+        self.assertIsNone((await self.read(node, report)).get("thread_ref"))
+        route = await self.commit(
+            node,
+            main,
+            "state.append",
+            {
+                "material": "route_board",
+                "entry": {
+                    "domain": {
+                        "text": "Route A frontier is blocked by the stated obstruction.",
+                        "reason": "A controlled route snapshot for helper context.",
+                    }
+                },
+            },
+        )
+        task = await self.delegate(
+            node,
+            main,
+            "helper",
+            input={
+                "question": "Digest the route report " + report["id"],
+                "purpose": "Read the actual worker evidence",
+                "refs": [report, self.ref("route_board", route)],
+            },
+        )
+        await node.runtime.reconcile()
         helper = await self.begin(node, "helper")
         self.assertEqual(task, helper["task_ref"])
         actual = await self.invoke(node, helper, "state.get", report)
         self.assertIn("concrete obstruction", actual["record"]["domain"]["body"])
+        route_view = await self.invoke(
+            node, helper, "state.get", self.ref("route_board", route)
+        )
+        self.assertIn("Route A frontier", route_view["record"]["domain"]["text"])
+        await self.reply_task(
+            node,
+            helper,
+            "done",
+            output={
+                "body": "The worker report names the exact obstruction; the route snapshot is consistent.",
+                "evidence_status": "unverified",
+                "refs": [report, self.ref("route_board", route)],
+            },
+            reason="Report read and digested",
+        )
+        await self.finish(node, helper)
+        await node.runtime.reconcile()
+        self.assertEqual("completed", (await self.read(node, task))["status"])
+        await self.finish(node, worker)
+        await self.finish(node, other)
+        await self.finish(node, main)
 
 
 class XeanSearchFidelity(unittest.IsolatedAsyncioTestCase):
@@ -133,11 +257,17 @@ class XeanSearchFidelity(unittest.IsolatedAsyncioTestCase):
         worker = await case.explorer_round()
         task = worker["task_ref"]
         no_output = await case.call(worker, "state.set_status", {**task, "status": "done"})
-        self.assertEqual("invalid_status", no_output["result"]["error"]["code"])
+        self.assertEqual("invalid_arguments", no_output["result"]["error"]["code"])
         await case.finish(worker, reason="failed")
         retry = await case.begin("explorer", task)
         self.assertEqual(worker["instance_id"], retry["instance_id"])
-        self.assertEqual(1, len(case.node.store.list_records("exploration_tasks")))
+        self.assertEqual(
+            1,
+            sum(
+                record["domain"].get("kind") == "exploration"
+                for record in case.node.store.list_records("tasks")
+            ),
+        )
         note = await case.append(retry, "notes", {"text": "A controlled partial result", "summary": "A partial result, not a solution", "kind": "claim", "support_refs": []}, record_type="node")
         await case.done(retry, task); await case.finish(retry)
         await case.node.runtime.reconcile()
@@ -146,7 +276,7 @@ class XeanSearchFidelity(unittest.IsolatedAsyncioTestCase):
         # The original coordinator chooses verification from notes without needing explorer proposals.
         proposal = await case.append(coordinator, "proposals", {"target_material": "facts", "action": "append", "candidate": {"record_type": "node", "domain": {"text": "A controlled partial result", "note_ref": note, "support_refs": [], "completion_candidate": False}}})
         review = await case.review_task(coordinator, "source", note, proposal)
-        self.assertEqual("pending", case.node.store.get_record("review_tasks", review["id"])["status"])
+        self.assertEqual("pending", case.node.store.get_record("tasks", review["id"])["status"])
         self.assertFalse(any(i["role_id"] == "explorer" and i["status"] != "closed" for i in case.node.runtime.list_instances()))
 
     async def test_checker_reads_exact_packet_without_unrelated_proofs_or_hot_edited_goal(self):
@@ -160,9 +290,9 @@ class XeanSearchFidelity(unittest.IsolatedAsyncioTestCase):
         review = await case.review_task(coordinator, "source", note, proposal)
         checker = await case.begin("source", review)
         self.assertNotIn("UNRELATED_HOT_EDITED_GOAL", checker["prompt"])
-        packet = await case.read(checker, "review_tasks", review["id"])
-        self.assertEqual(original_goal, packet["domain"]["problem"])
-        self.assertIn(xe.ORIGINAL, packet["domain"]["note_text"])
+        packet = await case.read(checker, "tasks", review["id"])
+        self.assertEqual(original_goal, packet["domain"]["input"]["problem"])
+        self.assertIn(xe.ORIGINAL, packet["domain"]["input"]["note_text"])
         note_metadata = await case.read(checker, "notes", note["id"])
         self.assertNotIn("text", note_metadata["domain"])
         extra = await case.node.state.call("state.append", {"material": "notes", "entry": {"record_type": "node", "domain": {
@@ -236,12 +366,14 @@ class XeanSearchFidelity(unittest.IsolatedAsyncioTestCase):
         report = await case.check(checker, review, note, proposal, "INCONCLUSIVE")
         await case.done(checker, review); await case.finish(checker)
         await case.mutate(coordinator, "state.set_status", {**proposal, "status": "needs_revision", "reason": "Unresolved source applicability", "evidence_refs": [report]})
-        from phase_driver import final_review, verify_archived_goal
-        await final_review(case.node)
-        await case.mutate(coordinator, "state.set_status", {**case.run_ref, "status": "finished", "reason": "turn-limit: exact source applicability remains unresolved", "evidence_refs": [report, {"material": "exploration_tasks", "id": case.node.store.list_records("exploration_tasks")[0]["id"]}]})
+        exploration = next(
+            record
+            for record in case.node.store.list_records("tasks")
+            if record["domain"].get("kind") == "exploration"
+        )
+        await case.mutate(coordinator, "state.set_status", {**case.run_ref, "status": "finished", "reason": "turn-limit: exact source applicability remains unresolved", "evidence_refs": [report, {"material": "tasks", "id": exploration["id"]}]})
         await case.finish(coordinator); await case.node.runtime.reconcile()
         self.assertTrue((await case.node.runtime.status())["project_completed"])
-        verify_archived_goal(case.node)
         self.assertEqual([], case.node.store.list_records("campaign"))
         self.assertEqual([], case.node.store.list_records("facts"))
 
@@ -262,7 +394,7 @@ class StormInputFidelity(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("you have specific focus", interviewer["system_prompt"])
         self.assertNotIn("UNRELATED_SECRET_EVIDENCE", interviewer["prompt"])
         packet = (await case.tool(interviewer, "state.get", task))["record"]
-        self.assertIn("SELECTED", packet["domain"]["evidence_text"])
+        self.assertIn("SELECTED", packet["domain"]["input"]["evidence_text"])
         unrelated = (await case.tool(interviewer, "state.get", other))["record"]
         self.assertNotIn("excerpt", unrelated.get("domain", {}))
         with_persona = await case.task(coordinator, "interviewer", sources=[selected], perspective="A numerical analyst")
@@ -298,7 +430,10 @@ class StormInputFidelity(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("LEAD_ONLY_DISTINCT_OUTPUT", polisher["prompt"])
         denied = await case.raw(polisher, "state.get", lead)
         self.assertEqual("not_found_or_not_visible", case.code(denied))
-        tasks = case.node.store.list_records("work_items")
-        lead_task = next(t for t in tasks if t["domain"]["role"] == "lead_writer")
-        actual = case.node.store.get_record("work_items", polish_task["id"])
-        self.assertEqual(lead_task["domain"]["input_text"], actual["domain"]["input_text"])
+        tasks = case.node.store.list_records("tasks")
+        lead_task = next(t for t in tasks if t["domain"]["kind"] == "lead_writer")
+        actual = case.node.store.get_record("tasks", polish_task["id"])
+        self.assertEqual(
+            lead_task["domain"]["input"]["input_text"],
+            actual["domain"]["input"]["input_text"],
+        )

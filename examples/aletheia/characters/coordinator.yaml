@@ -1,14 +1,37 @@
 name: 研究协调
-required_assets: [project.yaml, assets/limits.json]
-tools: [state.get, state.query, state.describe, state.append, state.set_status, workspace.list, workspace.read, workspace.write]
+required_assets:
+- project.yaml
+- assets/limits.json
+tools:
+- state.get
+- state.query
+- state.describe
+- state.append
+- state.set_status
+- workspace.list
+- workspace.read
+- workspace.write
+- task.delegate
+- task.set_priority
+- task.resume
+- task.cancel
 placement: master_only
 project_concurrency_limit: 1
 permissions:
-  goal: {read: true, write: true}
-  problems: {read: true, write: true}
-  work: {read: true, write: true}
-  candidates: {read: true}
-  reviews: {read: true}
-  solutions: {read: true, write: true}
-  unresolved: {read: true, write: true}
+  tasks:
+    read: true
+    write: true
+  problems:
+    read: true
+    write: true
+  candidates:
+    read: true
+  reviews:
+    read: true
+  solutions:
+    read: true
+    write: true
+  unresolved:
+    read: true
+    write: true
 permission_limits: characters/permission-limits.json

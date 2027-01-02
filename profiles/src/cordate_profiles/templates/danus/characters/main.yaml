@@ -9,12 +9,12 @@ tools:
 - state.query
 - state.append
 - state.set_status
-- state.replace
-- state.invalidate
+- task.delegate
+- task.set_priority
+- task.resume
+- task.cancel
 - custom.read_asset
 - search_arxiv_theorems
-- state.propose
-- task.delegate
 required_tools:
 - state.describe
 - state.get
@@ -33,8 +33,7 @@ reference_assets:
 placement: master_only
 project_concurrency_limit: 1
 permissions:
-  goal: {read: true, write: true}
-  assignments:
+  tasks:
     read: true
     write: true
   facts:
@@ -44,29 +43,13 @@ permissions:
     write: true
   glossary:
     read: true
-    propose: true
-  local_memory:
-    read: true
-    write: true
   project_status:
     read: true
     write: true
-  recheck_reports:
-    read: true
-  recheck_tasks:
-    read: true
-    write: true
-  review_feedback:
-    read: true
   sources:
     read: true
     write: true
   user_messages:
-    read: true
-  helper_tasks:
-    read: true
-    write: true
-  helper_results:
     read: true
 permission_limits: characters/permission-limits.json
 execution:

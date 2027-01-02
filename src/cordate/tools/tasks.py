@@ -15,6 +15,7 @@ from cordate.state.triggers import (
     source_key,
     task_result_matches,
 )
+from cordate.state import tasks as task_state
 from cordate.state.workflow import check_subject_pin
 from cordate.task_requirements import (
     event_group_eligibility,
@@ -75,7 +76,7 @@ def delegate_rule(config, rule_id):
     return rule, action
 
 
-def writable_routes(config, layers):
+def writable_routes(config, layers, role_id=None):
     if not layers:
         return []
     routes = []
@@ -92,12 +93,36 @@ def writable_routes(config, layers):
                             for layer in layers)
         if permitted:
             routes.append(rule_id)
+    spec = task_state.spec(config)
+    if spec is not None:
+        material = spec["material"]
+        permitted = all(
+            "append"
+            in layer.get("write", {}).get(material, {}).get("actions", ())
+            for layer in layers
+        )
+        if permitted:
+            for kind, type_def in spec["types"].items():
+                creators = type_def.get("create_roles") or []
+                if creators and role_id is not None and role_id not in creators:
+                    continue
+                if kind not in routes:
+                    routes.append(kind)
     return routes
 
 
 def may_reply(config, resolved):
     role = resolved.get("character")
     layers = resolved.get("permissions_layers", ())
+    spec = task_state.spec(config)
+    if spec is not None and task_state.role_is_assignee(config, role):
+        material = spec["material"]
+        if all(
+            "set_status"
+            in layer.get("write", {}).get(material, {}).get("actions", ())
+            for layer in layers
+        ):
+            return True
     if any(
         role in config.triggers[rule_id]["roles"] and all(
             "set_status" in layer.get("write", {}).get(config.triggers[rule_id]["material"], {}).get("actions", ())
@@ -140,6 +165,29 @@ def _merge_condition(fields, path, expected):
 
 
 def delegate(config, args):
+    spec = task_state.spec(config)
+    rule_id = args.get("rule")
+    if spec is not None and isinstance(rule_id, str) and rule_id in spec["types"]:
+        if "replace_id" in args or "expected_revision" in args:
+            raise ResearchError(
+                "invalid_arguments",
+                "新任务类型不支持 replace_id 或 expected_revision",
+            )
+        fields = args.get("fields")
+        if not isinstance(fields, dict):
+            raise ResearchError("invalid_arguments", "fields 必须是对象")
+        unknown = sorted(set(fields) - {"input", "target", "priority"})
+        if unknown:
+            raise ResearchError(
+                "invalid_arguments",
+                "新任务类型字段只接受 input、target、priority",
+                {"fields": unknown},
+            )
+        translated = {"material": spec["material"], "kind": rule_id}
+        for key in ("input", "target", "priority"):
+            if key in fields:
+                translated[key] = copy.deepcopy(fields[key])
+        return "state.task_create", translated
     eligible = delegate_rule(config, args["rule"])
     if eligible is None:
         raise ResearchError("task_rule", "此规则不能直接提交新任务")
@@ -171,6 +219,29 @@ def delegate(config, args):
 def reply(state, principal, args):
     control = state._control()
     execution = control["executions"].get(principal.execution_id)
+    task_ref = (execution or {}).get("task_ref") or {}
+    if task_state.is_task_material(state.config, task_ref.get("material")):
+        if (
+            principal.kind != "instance"
+            or not principal.instance_id
+            or not principal.execution_id
+            or execution.get("finished")
+            or execution.get("fenced")
+        ):
+            raise ResearchError("task_not_bound", "当前执行没有可回复的任务")
+        if execution.get("task_ref") != task_ref or not isinstance(
+            task_ref.get("id"), str
+        ):
+            raise ResearchError("task_not_bound", "当前执行没有可回复的任务")
+        translated = {
+            "material": task_ref["material"],
+            "id": task_ref["id"],
+            "result": args.get("result"),
+        }
+        for key in ("output", "reason", "evidence_refs", "expected_revision"):
+            if key in args:
+                translated[key] = args[key]
+        return "state.task_reply", translated
     binding = (execution or {}).get("trigger") or {}
     event = control["trigger_events"].get(binding.get("event_id"))
     if not rule_enabled(state.config, event) or execution.get("task_ref") != event["source"]:
@@ -194,6 +265,8 @@ def reply(state, principal, args):
     if "result" in rule and value not in handoff_outcomes(state.config.states, rule):
         raise ResearchError("task_result", "请选择此交接允许的正式结论")
     if independent:
+        if "output" in args:
+            raise ResearchError("invalid_arguments", "多人独立结论不支持结构化输出，请分别在成果记录中提交")
         return "task.record_result", {
             **ref, "status": value, "expected_revision": revision,
             **{key: args[key] for key in ("reason", "evidence_refs") if key in args},
@@ -203,12 +276,12 @@ def reply(state, principal, args):
             or completion.get("writer_roles") and principal.role_id not in completion["writer_roles"]):
         raise ResearchError("task_result", "当前角色不能提交此任务结论")
     if "result" not in rule and "field" in completion:
-        if args.keys() & {"reason", "evidence_refs"}:
+        if args.keys() & {"reason", "evidence_refs", "output"}:
             raise ResearchError("invalid_arguments", "此任务用业务字段结案，请与依据一并填写该材料中的字段")
         return "state.update", {**ref, "fields": {completion["field"]: value}, "expected_revision": revision}
     return "state.set_status", {
         **ref, "status": value, "expected_revision": revision,
-        **{key: args[key] for key in ("reason", "evidence_refs") if key in args},
+        **{key: args[key] for key in ("reason", "evidence_refs", "output") if key in args},
     }
 
 
@@ -300,6 +373,143 @@ def _visible_title(state, principal, material, record, record_id):
             if text_value:
                 return text_value[:240]
     return f"{material} · {record_id}"
+
+
+def _task_claim_items(state, control, principal, *, target=None):
+    """Read-only projection of pending claimed tasks for one assignee role."""
+    spec = task_state.spec(state.config)
+    if spec is None:
+        return []
+    from cordate.task_center import encode_task_id
+
+    material = spec["material"]
+    claims = control.get("claims", {})
+    rows = []
+    for record in state.store.list_records(material):
+        if not isinstance(record, dict):
+            continue
+        if record.get("record_state") != "active" or record.get("status") != "pending":
+            continue
+        domain = record.get("domain") if isinstance(record.get("domain"), dict) else {}
+        if domain.get("dispatch") != "claimed":
+            continue
+        if domain.get("assignee") != principal.role_id:
+            continue
+        record_id = record.get("id")
+        if not isinstance(record_id, str) or not record_id:
+            continue
+        if target is not None and (material, record_id) != target:
+            continue
+        key = task_state.task_key_for_record(material, record)
+        if key is None or key in claims:
+            continue
+        kind = domain.get("kind")
+        type_def = task_state.task_type(state.config, kind)
+        if type_def is None:
+            continue
+        stage = domain.get("stage")
+        if task_state.stage_definition(type_def, stage) is None:
+            continue
+        priority = domain.get("priority")
+        assignee = domain.get("assignee")
+        title = task_state.task_title(record, type_def)
+        item = {
+            "task_id": encode_task_id(material, record_id),
+            "material": material,
+            "record_id": record_id,
+            "title": title,
+            "kind": kind,
+            "stage": stage,
+            "priority": priority,
+            "assignee": assignee,
+            "requirements": {
+                "dispatch": domain.get("dispatch"),
+                "assignee": assignee,
+                "priority": priority,
+                "allowed_roles": [assignee] if isinstance(assignee, str) else [],
+                "required_capabilities": [],
+                "allowed_models": [],
+                "allowed_executors": [],
+                "max_claims": None,
+            },
+            "created_at": record.get("created_at"),
+        }
+        rows.append(
+            (
+                task_state.PRIORITY_RANK.get(priority, 99),
+                str(record.get("created_at") or ""),
+                record_id,
+                key,
+                item,
+            )
+        )
+    rows.sort(key=lambda row: row[:4])
+    return [row[4] for row in rows]
+
+
+def resolve_task_id(state, task_id):
+    """Resolve a direct record id or an encoded task id to (material, record_id)."""
+    material = task_state.task_material(state.config)
+    if material is None:
+        raise ResearchError("invalid_task_id", "当前配置未启用任务系统")
+    if not isinstance(task_id, str) or not task_id.strip():
+        raise ResearchError("invalid_task_id", "A nonempty task identifier is required")
+    if task_id.startswith("task_"):
+        from cordate.task_center import decode_task_id
+
+        try:
+            decoded_material, record_id = decode_task_id(task_id)
+        except ResearchError:
+            pass
+        else:
+            if decoded_material != material:
+                raise ResearchError(
+                    "invalid_task_id", "任务不属于当前任务材料"
+                )
+            return material, record_id
+    return material, task_id
+
+
+def manage(state, tool, arguments):
+    """Translate task management tools to internal state task actions."""
+    if not isinstance(arguments, dict):
+        raise ResearchError("invalid_arguments", "Arguments must be an object")
+    if tool == "task.set_priority":
+        allowed = {"task_id", "priority", "reason"}
+        required = ("task_id", "priority")
+    elif tool == "task.resume":
+        allowed = {"task_id", "reason"}
+        required = ("task_id",)
+    elif tool == "task.cancel":
+        allowed = {"task_id", "reason"}
+        required = ("task_id", "reason")
+    else:
+        raise ResearchError("unknown_tool", "Unknown task management tool")
+    if set(arguments) - allowed or any(key not in arguments for key in required):
+        raise ResearchError("invalid_arguments", "Unexpected or missing task arguments")
+    material, record_id = resolve_task_id(state, arguments["task_id"])
+    if tool == "task.set_priority":
+        translated = {
+            "material": material,
+            "id": record_id,
+            "priority": arguments["priority"],
+        }
+        if "reason" in arguments:
+            translated["reason"] = arguments["reason"]
+        return "state.task_set_priority", translated
+    if tool == "task.resume":
+        translated = {"material": material, "id": record_id}
+        if "reason" in arguments:
+            translated["reason"] = arguments["reason"]
+        return "state.task_resume", translated
+    reason = arguments.get("reason")
+    if not isinstance(reason, str) or not reason.strip():
+        raise ResearchError("invalid_arguments", "task.cancel requires a nonempty reason")
+    return "state.task_cancel", {
+        "material": material,
+        "id": record_id,
+        "reason": reason,
+    }
 
 
 def _claim_candidates(state, control, principal, group_id, resolved, *, target=None):
@@ -453,19 +663,102 @@ def available_claimable(state, principal, arguments):
         return {"items": [], "reason": "instance_closed"}
     if _bound_to_task(execution) or _bound_to_task(instance):
         return {"items": [], "reason": "task_already_bound"}
-    if not state.config.raw.get("triggers"):
+    has_triggers = bool(state.config.raw.get("triggers"))
+    has_tasks = task_state.spec(state.config) is not None
+    if not has_triggers and not has_tasks:
         return {"items": [], "reason": "no_triggers"}
     try:
         group_id, resolved = _claim_group(state, principal, instance)
     except ResearchError as exc:
         return {"items": [], "reason": exc.code}
-    candidates, _ = _claim_candidates(
-        state, control, principal, group_id, resolved
-    )
-    items = [copy.deepcopy(candidate["item"]) for candidate in candidates[:limit]]
+    items = []
+    if has_triggers:
+        candidates, _ = _claim_candidates(
+            state, control, principal, group_id, resolved
+        )
+        items.extend(
+            copy.deepcopy(candidate["item"]) for candidate in candidates
+        )
+    if has_tasks:
+        items.extend(_task_claim_items(state, control, principal))
+    items = items[:limit]
     if not items:
         return {"items": [], "reason": "no_claimable_tasks"}
     return {"items": items}
+
+
+def _claim_new_task(
+    state,
+    principal,
+    instance,
+    material,
+    record_id,
+    task_id,
+    operation_id,
+):
+    """Bind one claimed-mode task locally; shared admission arbitrates next round."""
+    control = state._control()
+    record = state.store.get_record(material, record_id)
+    if not isinstance(record, dict) or record.get("record_state") != "active":
+        raise ResearchError("task_not_claimable", "Task record is absent")
+    if record.get("status") != "pending":
+        raise ResearchError("task_not_claimable", "Task is not pending")
+    domain = record.get("domain") if isinstance(record.get("domain"), dict) else {}
+    if domain.get("dispatch") != "claimed":
+        raise ResearchError("task_not_claimable", "Task does not use claimed dispatch")
+    if domain.get("assignee") != principal.role_id:
+        raise ResearchError("task_not_claimable", "Task is assigned to another role")
+    type_def = task_state.task_type(state.config, domain.get("kind"))
+    if type_def is None:
+        raise ResearchError("task_not_claimable", "Task type is not configured")
+    key = task_state.task_key_for_record(material, record)
+    if key is None:
+        raise ResearchError("task_not_claimable", "Task stage binding is invalid")
+    if key in control.get("claims", {}):
+        raise ResearchError("task_claimed", "Task already has a live claimant")
+    local_before = state.store.get_local("instances", principal.instance_id)
+    if not isinstance(local_before, dict):
+        raise ResearchError(
+            "claim_requires_resident_instance",
+            "The claiming instance is not registered on this node",
+        )
+    if _bound_to_task(local_before):
+        raise ResearchError(
+            "task_already_bound",
+            "This instance already has a bound task",
+        )
+    task_ref = {"material": material, "id": record_id}
+    local = copy.deepcopy(local_before)
+    local.update(
+        task_key=key,
+        task_ref=copy.deepcopy(task_ref),
+        trigger=None,
+        current_task=copy.deepcopy(task_ref),
+        binding_kind="task",
+    )
+    local.pop("claim_candidate", None)
+    local.pop("next_run_at", None)
+    try:
+        state.store.put_local("instances", principal.instance_id, local)
+    except Exception as exc:
+        raise ResearchError(
+            "local_binding_failed",
+            "The local task binding could not be saved before claiming",
+            {"type": type(exc).__name__},
+        ) from exc
+    return {
+        "status": "committed",
+        "operation_id": operation_id,
+        "task_id": task_id,
+        "result": {
+            "material": material,
+            "record_id": record_id,
+            "task_key": key,
+            "task_ref": copy.deepcopy(task_ref),
+            "kind": "task",
+        },
+        "next_round": True,
+    }
 
 
 async def claim_passive_task(state, principal, arguments, *, operation_id):
@@ -489,9 +782,23 @@ async def claim_passive_task(state, principal, arguments, *, operation_id):
             "task_already_bound",
             "This instance already has a bound task",
         )
-    if not state.config.raw.get("triggers"):
+    has_triggers = bool(state.config.raw.get("triggers"))
+    has_tasks = task_state.spec(state.config) is not None
+    if not has_triggers and not has_tasks:
         raise ResearchError("task_not_claimable", "No trigger rules are configured")
     group_id, resolved = _claim_group(state, principal, instance)
+    if has_tasks and task_state.is_task_material(state.config, material):
+        return _claim_new_task(
+            state,
+            principal,
+            instance,
+            material,
+            record_id,
+            task_id,
+            operation_id,
+        )
+    if not has_triggers:
+        raise ResearchError("task_not_claimable", "No trigger rules are configured")
     record = state.store.get_record(material, record_id)
     if not isinstance(record, dict):
         raise ResearchError("task_not_claimable", "Task record is absent")

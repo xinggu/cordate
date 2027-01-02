@@ -46,10 +46,12 @@
       writer: ['编剧', 'Screenwriter'],
     },
     'paper-simplification': {
+      coordinator: ['论文流程协调员', 'Paper Workflow Coordinator'],
       reviewer: ['独立审核员', 'Independent Reviewer'],
       simplifier: ['简化员', 'Proof Simplifier'],
     },
     'paper-handoffs': {
+      coordinator: ['论文流程协调员', 'Paper Workflow Coordinator'],
       reviewer: ['独立审核员', 'Independent Reviewer'],
       simplifier: ['简化员', 'Proof Simplifier'],
     },

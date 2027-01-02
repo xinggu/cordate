@@ -396,6 +396,28 @@
 .studio-yaml-leave {background:var(--soft);border:1px solid var(--line);border-radius:7px;padding:8px 10px}
 .studio-yaml-leave p {font-size:13px;margin:0 0 6px}
 .studio-yaml-leave>div {display:flex;flex-wrap:wrap;gap:6px}
+
+/* Graphical workflow preview in Task Handoffs */
+.studio-wf-preview-item {display:block!important;padding:12px 0!important}
+.studio-wf-preview {display:flex;flex-direction:column;gap:12px}
+.studio-wf-lane {display:flex;flex-direction:column;gap:7px}
+.studio-wf-lane-label {font-size:11px;font-weight:620;color:var(--muted);letter-spacing:.04em}
+.studio-wf-row {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.studio-wf-watcher {display:flex;flex-direction:column;gap:2px;padding:8px 11px;border:1px dashed var(--line-strong);border-radius:10px;background:var(--canvas);font-size:12px}
+.studio-wf-watcher small {font-size:11px;color:var(--muted)}
+.studio-wf-card {display:flex;flex-direction:column;gap:6px;padding:10px 13px;border:1px solid var(--line);border-radius:11px;background:var(--surface);min-width:170px;max-width:280px}
+.studio-wf-card-head {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.studio-wf-card-head strong {font-size:13px;color:var(--ink)}
+.studio-wf-pill {padding:1px 7px;border-radius:999px;font-size:10px;font-weight:600;background:var(--soft);color:var(--teal);border:1px solid var(--line)}
+.studio-wf-card-meta {display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11px;color:var(--muted)}
+.studio-wf-outcomes {display:flex;flex-wrap:wrap;gap:4px}
+.studio-wf-outcome {padding:2px 6px;border-radius:5px;font-size:10px;font-family:var(--mono);background:var(--soft);color:var(--muted)}
+.studio-wf-outcome.is-finish {background:var(--selected);color:var(--accent-hover)}
+.studio-wf-outcome.is-wait {background:var(--warning-soft);color:var(--warning)}
+.studio-wf-conn {display:inline-flex;flex-direction:column;align-items:center;gap:1px}
+.studio-wf-conn small {font-family:var(--mono);font-size:10px;color:var(--muted)}
+.studio-wf-arrow {padding:2px 6px;border-radius:999px;background:var(--soft);color:var(--muted);font:600 12px/1 var(--mono)}
+.studio-wf-finish {padding:5px 10px;border-radius:999px;background:var(--selected);color:var(--accent-hover);border:1px solid color-mix(in srgb,var(--accent) 28%,var(--line));font-size:12px;font-weight:600}
 @media (max-width:540px) {
   .home-header {padding:12px 18px}
   .home-header>div>span {display:none}

@@ -1,16 +1,109 @@
 name: 数学论文简化 · 逐节改写与独立审核
 project:
   completion:
-    material: manuscript
-    where: {status: accepted, domain.stage: review}
-    writer_roles: [reviewer]
+    material: tasks
+    where:
+      domain.kind: paper_simplification
+      domain.outcome: accepted
+      status: completed
+      record_state: active
+    writer_roles:
+    - reviewer
 executors:
-  codex: {kind: codex, options: {protocol: app_server}}
+  codex:
+    kind: codex
+    options:
+      protocol: app_server
 deployment:
   instance_groups:
-    editing: {character: simplifier, max_concurrent: 1}
-    reviewing: {character: reviewer, max_concurrent: 1}
-triggers:
-  edit_section: {material: manuscript, where: {status: pending, domain.stage: null}, roles: {simplifier: 1}}
-  revise_paper: {material: manuscript, where: {status: revise}, roles: {simplifier: 1}}
-  review_paper: {material: manuscript, where: {status: pending, domain.stage: review}, roles: {reviewer: 1}}
+    coordination:
+      character: coordinator
+      count: 1
+    editing:
+      character: simplifier
+      max_concurrent: 1
+    reviewing:
+      character: reviewer
+      max_concurrent: 1
+tasks:
+  material: tasks
+  types:
+    paper_simplification:
+      title: 论文逐节简化与独立审核
+      description: 简化员按节改写整稿，独立审核员通读清稿；同一任务内按提交、退修与作者补充在阶段间交接。
+      assignee: simplifier
+      dispatch: dedicated
+      preemptible: false
+      initial_priority: P2
+      create_roles:
+      - coordinator
+      input:
+        manuscript:
+          type: record_ref
+          required: true
+          reference_where:
+            material: manuscript
+            record_state: active
+          description: 本次要处理的论文稿件记录；协调者创建任务时引用当前有效稿件。
+        review_focus:
+          type: string
+          required: false
+          description: 可选的初始返修重点；后续审核意见保存在任务的阶段结果中。
+      stages:
+        simplify:
+          title: 逐节改写与整稿清理
+          description: 简化员在一份当前稿件上运行三步 Flow，按 remaining 逐节处理；全部完成并核对后生成清稿并送审。
+          guide: 优先做影响结论的实质简化；保留假设、量词、结论强度、必要例外、引文准确性和完整的参考文献表。只有第三步可以修改稿件；工作轮次原地保存，整稿送审时用 state.replace 留下独立清稿版本。
+          assignee: simplifier
+          dispatch: dedicated
+          preemptible: false
+          result:
+            manuscript:
+              type: record_ref
+              required: true
+              reference_where:
+                material: manuscript
+                record_state: active
+              description: 本次阶段交付对应的当前有效稿件；送审时为新生成的清稿，阻塞时为保存的完整工作稿。
+            completion_note:
+              type: string
+              required: true
+              description: 已改完范围、已核对的关键步骤与引文、需要审核员重点核对之处；blocked 时写明待决事项。
+          outcomes:
+            submitted:
+              next: review
+              require_reason: true
+              require_evidence: true
+            blocked:
+              complete: blocked
+              require_reason: true
+        review:
+          title: 独立审核清稿
+          description: 独立审核员只读取本轮清稿正文和独立取得的文献，判断数学论证与引文是否足以支持结论。
+          guide: 逐条核查定义、命题、证明依赖、边界和引文；作者要求与简化员内部改稿记录不可读取。接受必须有充分理由，退修须逐项写明位置和修复标准，需作者决定时写明最小待决问题。
+          assignee: reviewer
+          dispatch: dedicated
+          preemptible: false
+          result:
+            manuscript:
+              type: record_ref
+              required: true
+              reference_where:
+                material: manuscript
+                record_state: active
+              description: 本次实际审核的清稿记录；必须是上一简化阶段交付且仍为 active 的清稿。
+            finding:
+              type: string
+              required: true
+              description: 审核发现；accepted 概括已核范围与结论，revise 逐项列出问题与修复标准，author_input 写明最小待决问题。
+          outcomes:
+            accepted:
+              complete: accepted
+              require_reason: true
+              require_evidence: true
+            revise:
+              next: simplify
+              require_reason: true
+            author_input:
+              complete: author_input
+              require_reason: true

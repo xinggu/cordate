@@ -3,6 +3,7 @@ import json
 
 from cordate.errors import ResearchError
 from cordate.state.store import INSTANCE_PRIORITY
+from cordate.task_center import encode_task_id
 from .read_tasks import cancellable_sql
 
 CREATED = "coalesce(json_extract(value,'$.created_at'),'')"
@@ -118,7 +119,88 @@ def _run_config(node, item, eid, flow_id, groups):
     return groups[key]
 
 
-def _item(row, node, groups, operator):
+def _task_preview(node, task_ref, *, operator, cache):
+    if not isinstance(task_ref, dict):
+        return None
+    mat = task_ref.get("material")
+    rid = task_ref.get("id")
+    if not isinstance(mat, str) or not mat or not isinstance(rid, str) or not rid:
+        return None
+    key = (mat, rid)
+    if key in cache:
+        return cache[key]
+    schema = node.config.states.get(mat)
+    if not isinstance(schema, dict) or schema.get("scope", "shared") != "shared":
+        cache[key] = None
+        return None
+    if not operator and schema.get("show_in_web", True) is False:
+        cache[key] = None
+        return None
+    record = node.store.get_record(mat, rid)
+    if not isinstance(record, dict):
+        cache[key] = None
+        return None
+    domain = record.get("domain") if isinstance(record.get("domain"), dict) else {}
+    wf_kind = domain.get("kind") if isinstance(domain.get("kind"), str) and domain.get("kind") else None
+    raw = getattr(node.config, "raw", None)
+    task_spec = raw.get("tasks") if isinstance(raw, dict) else None
+    contract_type = None
+    if isinstance(task_spec, dict) and task_spec.get("material") == mat:
+        types = task_spec.get("types")
+        if isinstance(types, dict):
+            value = types.get(wf_kind)
+            contract_type = value if isinstance(value, dict) else None
+    title = None
+    for field in ("title", "goal", "task", "question", "statement", "body", "name", "summary", "description"):
+        val = domain.get(field)
+        if isinstance(val, str) and val.strip():
+            title = " ".join(val.split())[:120]
+            break
+    if not title and contract_type is not None:
+        type_title = contract_type.get("title")
+        label = (
+            type_title.strip()
+            if isinstance(type_title, str) and type_title.strip()
+            else (wf_kind or schema.get("name") or mat)
+        )
+        target = domain.get("target")
+        suffix = (
+            " ".join(target.split())
+            if isinstance(target, str) and target.strip()
+            else rid
+        )
+        title = f"{label} · {suffix}"[:120]
+    if not title and wf_kind:
+        sub = domain.get("subject") if isinstance(domain.get("subject"), dict) else None
+        sub_title = None
+        if sub and isinstance(sub.get("material"), str) and isinstance(sub.get("id"), str):
+            sub_schema = node.config.states.get(sub["material"])
+            if isinstance(sub_schema, dict) and sub_schema.get("scope", "shared") == "shared" and (
+                operator or sub_schema.get("show_in_web", True) is not False
+            ):
+                sub_rec = node.store.get_record(sub["material"], sub["id"])
+                sub_dom = (sub_rec or {}).get("domain") if isinstance(sub_rec, dict) else None
+                if isinstance(sub_dom, dict):
+                    for field in ("title", "name", "body", "summary"):
+                        v = sub_dom.get(field)
+                        if isinstance(v, str) and v.strip():
+                            sub_title = " ".join(v.split())[:80]
+                            break
+        title = f"{wf_kind} · {sub_title}" if sub_title else wf_kind
+    if not title:
+        title = f"{schema.get('name') or mat} · {rid}"
+    info = {
+        "task_id": encode_task_id(mat, rid),
+        "task_material": mat,
+        "task_record_id": rid,
+        "task_title": title,
+        "task_kind": wf_kind,
+    }
+    cache[key] = info
+    return info
+
+
+def _item(row, node, groups, operator, task_cache=None):
     value = dict(row)
     value["task_ref"] = json.loads(value["task_ref"])
     if value.get("driver_block") is not None and value["display_status"] == "blocked":
@@ -126,6 +208,9 @@ def _item(row, node, groups, operator):
     value.pop("driver_block", None)
     if operator:
         value["runtime_config"] = _run_config(node,value,value.pop("run_id"),value.pop("flow_id"),groups)
+    preview = _task_preview(node, value.get("task_ref"), operator=operator, cache=task_cache if task_cache is not None else {})
+    if preview:
+        value["task_preview"] = preview
     return value
 
 
@@ -197,13 +282,14 @@ def instance_page(node, scope, q, before, before_id, selected, *, operator, befo
             if len(rows)>LIMIT:
                 break
         groups = {}
-        items = [_item(row,node,groups,operator) for _,row in rows[:LIMIT]]
+        task_cache = {}
+        items = [_item(row,node,groups,operator,task_cache) for _,row in rows[:LIMIT]]
         pinned = None
         if selected and all(r["instance_id"] != selected for r in items):
             allowed = "namespace='instances'" if operator else f"namespace='instances' AND {condition}"
             row = db.execute(f"{select} WHERE {allowed} AND key=?", (selected,)).fetchone()
             if row:
-                pinned = _item(row,node,groups,operator)
+                pinned = _item(row,node,groups,operator,task_cache)
         total = None
         if scope == "standing":
             total = db.execute(f"SELECT COUNT(*) FROM local INDEXED BY local_slot_pages WHERE namespace='instances' AND {STANDING}").fetchone()[0]
@@ -359,7 +445,8 @@ def instance_overview(node, *, operator=False):
         json_extract(value,'$.cycles') AS cycles,
         json_extract(value,'$.step_index') AS step_index,
         json_extract(value,'$.step_id') AS step_id,
-        json_extract(value,'$.slot') AS slot
+        json_extract(value,'$.slot') AS slot,
+        json_quote(json_extract(value,'$.task_ref')) AS task_ref
         FROM local
         WHERE namespace='instances' AND {CLOSED}=0
         ORDER BY {INSTANCE_PRIORITY} ASC, {CREATED} DESC, key DESC"""
@@ -368,6 +455,7 @@ def instance_overview(node, *, operator=False):
     with node.store.transaction(immediate=False), cancellable_sql(db):
         rows = db.execute(sql).fetchall()
         group_cache = {}
+        task_cache = {}
         for row in rows:
             item = dict(row)
             role_id = item.get("role_id") or item.get("group_id") or "unknown"
@@ -443,6 +531,10 @@ def instance_overview(node, *, operator=False):
                     "cycles": item.get("cycles") or 0,
                     "step_id": cfg.get("step_id"),
                 }
+                task_ref = json.loads(item["task_ref"]) if item.get("task_ref") else None
+                preview = _task_preview(node, task_ref, operator=operator, cache=task_cache)
+                if preview:
+                    inst["task_preview"] = preview
                 if operator and display_status == "blocked" and item.get("driver_block"):
                     inst["blocked_reason"] = item["driver_block"]
                 bucket["instances"].append(inst)

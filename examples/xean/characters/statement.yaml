@@ -7,29 +7,23 @@ tools:
 - state.query
 - state.append
 - state.set_status
+- task.reply
 permissions:
+  tasks:
+    read: true
+    write: true
   checks:
     read: true
     write: true
+  notes:
+    read: true
   facts:
+    read: true
+  proposals:
     read: true
   filings:
     read: true
-  notes:
-    read: true
-  proof_tasks:
-    read: true
-    write: true
-  proposals:
-    read: true
-  review_tasks:
-    read: true
-    write: true
 permission_limits: characters/permission-limits.json
 placement: master_only
 project_concurrency_limit: 1
 model_policy: reviewer_models
-task_completion:
-  status_in:
-  - done
-  - cancelled

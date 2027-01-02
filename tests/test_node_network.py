@@ -86,11 +86,8 @@ class NodeNetworkTests(unittest.IsolatedAsyncioTestCase):
         fixture=TemplateHandoffs()
         lead=await fixture.actor(a,"lead")
         answer=await fixture.commit(a,lead,"append",{"material":"answers","entry":{"domain":{"answer":"受控样本：预约可在生效前取消。"}}})
-        self.assertEqual("committed",(await fixture.phase(a,lead,"交付验收"))["status"])
         delivery=await fixture.commit(a,lead,"append",{"material":"delivery","entry":{"domain":{"summary":"直接答复已归档","review":answer}}})
         self.assertFalse(a.state.project_complete())
-        invalid=await fixture.phase(a,lead,"complete",evidence_refs=[delivery])
-        self.assertEqual("rejected",invalid["status"])
         action=await a.state.call("set_status",{**delivery,"status":"accepted","evidence_refs":[answer]},lead,operation_id="confirmed-final-handoff")
         self.assertEqual("committed",action["status"],action)
         async with asyncio.timeout(15):
@@ -98,11 +95,8 @@ class NodeNetworkTests(unittest.IsolatedAsyncioTestCase):
                 await asyncio.sleep(.05)
         for n in (a,b):
             archived=n.store.get_record("delivery",delivery["id"])
-            goal=n.store.get_record("goal","project_goal")
             self.assertEqual("accepted",archived["status"])
-            self.assertEqual([delivery],goal["status_note"]["evidence_refs"])
-            self.assertEqual(archived["_status_writer"]["operation_id"],goal["_status_writer"]["operation_id"])
-            self.assertEqual("confirmed-final-handoff",goal["_status_writer"]["operation_id"])
+            self.assertEqual("confirmed-final-handoff",archived["_status_writer"]["operation_id"])
 
     async def test_board_closure_moderation_and_versions_replicate(self):
         a,b = await self.shared_pair("public_opinion","forum-network")
@@ -354,9 +348,12 @@ class NodeNetworkTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(400, (await http.post(preview, json={"roles": invalid})).status_code)
             result = (await http.post(preview, json={"roles": roles})).json()
             grants = result["policy"]["materials"]
-            self.assertEqual({"read": True, "write": False, "propose": True}, grants["facts"])
-            self.assertTrue(grants["helper_tasks"]["write"])
-            self.assertTrue(grants["local_memory"]["write"])
+            self.assertEqual({"read": True, "write": False}, grants["facts"])
+            self.assertEqual({"read": True, "write": True}, grants["tasks"])
+            self.assertTrue(grants["global_memory"]["write"])
+            self.assertNotIn("helper_tasks", grants)
+            self.assertNotIn("local_memory", grants)
+            self.assertNotIn("conjecture_tasks", grants)
             self.assertNotIn("user_messages", grants)
             self.assertEqual([], (await http.get("/api/network/tokens")).json()["items"])
             stale = await http.post(issue, json={"policy": {"roles": roles}, "expected_config_version": "old"})
@@ -375,7 +372,10 @@ class NodeNetworkTests(unittest.IsolatedAsyncioTestCase):
             changed = (await http.post(edit, json=payload)).json()["policy"]
             self.assertNotIn("propose", changed["materials"]["facts"])
             self.assertNotIn("local_memory", changed["materials"])
-            self.assertTrue(changed["materials"]["helper_tasks"]["write"])
+            self.assertNotIn("helper_tasks", changed["materials"])
+            self.assertNotIn("recheck_tasks", changed["materials"])
+            self.assertTrue(changed["materials"]["tasks"]["read"])
+            self.assertTrue(changed["materials"]["tasks"]["write"])
 
     async def test_publisher_can_recover_saved_codes_after_restart(self):
         import httpx

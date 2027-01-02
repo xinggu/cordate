@@ -1025,6 +1025,7 @@ class SQLiteStore:
                     'slot',json_extract(i.value,'$.slot'),
                     'trigger',json_extract(i.value,'$.trigger'),
                     'claim_candidate',json_extract(i.value,'$.claim_candidate'),
+                    'binding_kind',json_extract(i.value,'$.binding_kind'),
                     'next_run_at',json_extract(i.value,'$.next_run_at'),
                     'current_execution',json_extract(i.value,'$.current_execution'){scope})
                 FROM local AS i INDEXED BY local_scheduling_instances
@@ -1033,6 +1034,7 @@ class SQLiteStore:
                   AND NULLIF(json_extract(i.value,'$.close_mode'),'') IS NULL
                   AND (json_extract(i.value,'$.slot') IS NOT NULL
                        OR json_extract(i.value,'$.trigger') IS NOT NULL
+                       OR json_extract(i.value,'$.binding_kind')='task'
                        OR json_extract(i.value,'$.claim_candidate')=1)
                   AND (NULLIF(json_extract(i.value,'$.current_execution'),'') IS NOT NULL
                        OR json_extract(i.value,'$.next_run_at') IS NULL

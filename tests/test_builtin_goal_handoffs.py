@@ -13,17 +13,6 @@ from cordate.scaffold import initialize_project
 # Fixed expected roles and terminal stages are independent of the template under test.
 PLANS = {
     "research": ("coordinator", "reviewer", "全项目验收"),
-    "danus": ("main", "main", "全项目验收"),
-    "pharos": ("main", "main", "全项目验收"),
-    "pharos-simple": ("main", "main", "全项目验收"),
-    "xean": ("coordinator", "coordinator", "结果归档"),
-    "virtual_lab": ("coordinator", "coordinator", "会议验收"),
-    "storm": ("coordinator", "coordinator", "文章验收"),
-    "sciagents": ("coordinator", "coordinator", "报告归档"),
-    "aletheia": ("coordinator", "coordinator", "结果归档"),
-    "software_team": ("lead", "lead", "交付验收"),
-    "film_crew": ("lead", "lead", "交付验收"),
-    "public_opinion": ("lead", "lead", "报告验收"),
 }
 
 
@@ -72,6 +61,217 @@ class TemplateHandoffs(unittest.IsolatedAsyncioTestCase):
         r = await n.state.call(tool, args, p)
         self.assertEqual("committed", r["status"], r)
         return {"material": args["material"], "id": r["result"]["record_ids"][0]}
+
+    async def finish_actor(self, n, p):
+        return await n.runtime.report_execution(
+            p.execution_id,
+            {
+                "kind": "finished",
+                "report_seq": 2,
+                "reason": "completed",
+                "ended_confirmed": True,
+                "usage": {"tokens": 0, "execution_seconds": 0},
+                "session_id": "fixture-" + p.execution_id,
+            },
+        )
+
+    async def create_task(self, n, p, kind, input):
+        receipt = await n.state.call(
+            "state.task_create",
+            {"material": "tasks", "kind": kind, "input": input},
+            p,
+        )
+        self.assertEqual("committed", receipt["status"], receipt)
+        return {
+            "material": "tasks",
+            "id": receipt["result"]["record_ids"][0],
+        }
+
+    async def accepted_fact(self, n, creator, statement):
+        task = await self.create_task(
+            n,
+            creator,
+            "review_fact",
+            {
+                "statement": statement,
+                "proof": "A complete written argument for this controlled test.",
+                "predecessors": [],
+            },
+        )
+        await n.runtime.reconcile()
+        verifier = await self.actor(n, "verifier")
+        written = await self.commit(
+            n,
+            verifier,
+            "state.append",
+            {
+                "material": "facts",
+                "entry": {
+                    "record_type": "node",
+                    "domain": {
+                        "statement": statement,
+                        "proof": "A complete written argument for this controlled test.",
+                        "predecessors": [],
+                    },
+                },
+            },
+        )
+        reply = await n.state.call(
+            "state.task_reply",
+            {
+                **task,
+                "result": "accepted",
+                "reason": "Controlled complete review",
+                "output": {
+                    "summary": "Controlled complete review",
+                    "critical_errors": [],
+                    "gaps": [],
+                    "undefined_symbols": [],
+                    "repair_hints": "",
+                },
+                "evidence_refs": [written],
+            },
+            verifier,
+        )
+        self.assertEqual("committed", reply["status"], reply)
+        await self.finish_actor(n, verifier)
+        await n.runtime.reconcile()
+        return task, written
+
+    async def test_task_profiles_complete_directly_through_project_status_without_goal_stage(
+        self,
+    ):
+        for name in ("danus", "pharos", "pharos-simple"):
+            with self.subTest(template=name):
+                await self.complete_without_goal(name)
+
+    async def complete_without_goal(self, name):
+        n = await self.start(name)
+        try:
+            self.assertNotIn("goal", n.config.states)
+            self.assertIsNone(n.state.goal_material)
+            self.assertIsNone(n.state.goal_phase())
+            self.assertEqual({}, n.config.triggers)
+            completion = n.config.project["completion"]
+            self.assertNotIn("goal", completion)
+            self.assertEqual("project_status", completion["material"])
+            self.assertEqual(["main"], completion["writer_roles"])
+            for role_id, character in n.config.characters.items():
+                write = character.get("permissions", {}).get("write", {})
+                if role_id == "main":
+                    self.assertEqual(["append"], write["project_status"]["actions"])
+                else:
+                    self.assertNotIn("project_status", write)
+
+            main = await self.actor(n, "main")
+            worker = await self.actor(n, "worker")
+            creator = main if name == "danus" else worker
+            fact_task, fact = await self.accepted_fact(
+                n, creator, "Verified premise covering the stated target"
+            )
+            second_task, needs_review_fact = await self.accepted_fact(
+                n, creator, "A second fact that later loses verified status"
+            )
+            recheck = await self.create_task(
+                n,
+                main,
+                "recheck",
+                {
+                    "reason": "The second fact no longer satisfies review",
+                    "source_ref": needs_review_fact,
+                    "action": "set_status",
+                    "requested_status": "needs_review",
+                    "affected_refs": [needs_review_fact],
+                },
+            )
+            await n.runtime.reconcile()
+            verifier = await self.actor(n, "verifier")
+            await self.commit(
+                n,
+                verifier,
+                "state.set_status",
+                {
+                    **needs_review_fact,
+                    "status": "needs_review",
+                    "reason": "The second fact no longer satisfies review",
+                    "evidence_refs": [needs_review_fact],
+                },
+            )
+            reply = await n.state.call(
+                "state.task_reply",
+                {
+                    **recheck,
+                    "result": "done",
+                    "reason": "Marked the second fact for review",
+                    "output": {
+                        "outcome": "marked_for_review",
+                        "report": "The second fact is no longer verified.",
+                        "affected_refs": [needs_review_fact],
+                        "result_refs": [needs_review_fact],
+                    },
+                    "evidence_refs": [needs_review_fact],
+                },
+                verifier,
+            )
+            self.assertEqual("committed", reply["status"], reply)
+            await self.finish_actor(n, verifier)
+            await n.runtime.reconcile()
+
+            completion_args = {
+                "material": "project_status",
+                "entry": {
+                    "domain": {
+                        "kind": "completion",
+                        "summary": "The verified fact covers the project target.",
+                        "fact_refs": [],
+                    }
+                },
+            }
+            denied = await n.state.call("state.append", completion_args, worker)
+            self.assertEqual("rejected", denied["status"], denied)
+            self.assertEqual("permission_denied", denied["error"]["code"])
+
+            for refs, code in (
+                ([], "invalid_record"),
+                ([{"material": "tasks", "id": fact_task["id"]}], "invalid_reference"),
+                ([needs_review_fact], "invalid_reference"),
+            ):
+                completion_args["entry"]["domain"]["fact_refs"] = refs
+                denied = await n.state.call("state.append", completion_args, main)
+                self.assertEqual("rejected", denied["status"], denied)
+                self.assertEqual(code, denied["error"]["code"])
+            completion_args["entry"]["domain"]["fact_refs"] = [fact]
+            accepted = await n.state.call("state.append", completion_args, main)
+            self.assertEqual("committed", accepted["status"], accepted)
+
+            self.assertTrue(n.state.project_complete())
+            self.assertTrue((await n.runtime.status())["project_completed"])
+            status = n.store.list_records("project_status")
+            self.assertEqual(1, len(status))
+            self.assertEqual(
+                {
+                    "kind": "completion",
+                    "summary": "The verified fact covers the project target.",
+                    "fact_refs": [fact],
+                },
+                status[0]["domain"],
+            )
+            self.assertEqual("main", status[0]["author"]["role_id"])
+            self.assertIsNone(n.state.goal_phase())
+            self.assertNotIn("goal", n.config.states)
+            self.assertEqual({}, n.config.triggers)
+
+            await self.finish_actor(n, main)
+            await self.finish_actor(n, worker)
+            await n.runtime.reconcile()
+            self.assertTrue(
+                all(
+                    instance["status"] == "closed"
+                    for instance in n.runtime.list_instances()
+                )
+            )
+        finally:
+            await n.close()
 
     async def test_all_managers_advance_return_and_reject_unearned_completion(
         self,
@@ -136,8 +336,6 @@ class TemplateHandoffs(unittest.IsolatedAsyncioTestCase):
     async def test_failed_acceptance_preserves_both_records_and_retry_is_idempotent(
         self,
     ):
-        from dataclasses import replace
-
         n = await self.start("software_team")
         try:
             lead = await self.actor(n, "lead")
@@ -157,24 +355,17 @@ class TemplateHandoffs(unittest.IsolatedAsyncioTestCase):
                 },
             )
             args = {**delivery, "status": "accepted", "evidence_refs": [answer]}
-            early = await n.state.call("set_status", args, lead)
-            self.assertEqual("invalid_transition", early["error"]["code"])
+            missing_evidence = await n.state.call(
+                "set_status", {**delivery, "status": "accepted"}, lead
+            )
+            self.assertEqual("rejected", missing_evidence["status"], missing_evidence)
+            self.assertEqual("invalid_status", missing_evidence["error"]["code"])
             self.assertEqual(
                 "pending", n.store.get_record("delivery", delivery["id"])["status"]
             )
-            await self.phase(n, lead, "交付验收")
-            restricted = replace(
-                lead,
-                permission_layers=(
-                    *lead.permission_layers,
-                    {
-                        "read": {"delivery": {}, "answers": {}, "goal": {}},
-                        "write": {"delivery": {"actions": ["set_status"]}},
-                    },
-                ),
+            self.assertEqual(
+                "active", n.store.get_record("answers", answer["id"])["record_state"]
             )
-            denied = await n.state.call("set_status", args, restricted)
-            self.assertEqual("permission_denied", denied["error"]["code"])
             self.assertEqual(
                 "pending", n.store.get_record("delivery", delivery["id"])["status"]
             )
@@ -187,7 +378,16 @@ class TemplateHandoffs(unittest.IsolatedAsyncioTestCase):
                 "set_status", args, lead, operation_id="one-final-acceptance"
             )
             self.assertEqual(accepted, again)
-            phase_driver.verify_archived_goal(n)
+            self.assertTrue(n.state.project_complete())
+            self.assertEqual(
+                "accepted", n.store.get_record("delivery", delivery["id"])["status"]
+            )
+            self.assertEqual(
+                "active", n.store.get_record("answers", answer["id"])["record_state"]
+            )
+            self.assertEqual(
+                "lead", n.store.get_record("delivery", delivery["id"])["author"]["role_id"]
+            )
         finally:
             await n.close()
 

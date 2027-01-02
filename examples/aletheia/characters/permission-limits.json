@@ -1,28 +1,24 @@
 {
   "coordinator": {
     "read": {
+      "tasks": {},
       "problems": {},
-      "work": {},
       "candidates": {},
       "reviews": {},
       "solutions": {},
-      "unresolved": {},
-      "goal": {}
+      "unresolved": {}
     },
     "write": {
+      "tasks": {
+        "actions": [
+          "append",
+          "update"
+        ]
+      },
       "problems": {
         "actions": [
           "append",
           "set_status"
-        ]
-      },
-      "work": {
-        "actions": [
-          "append",
-          "set_status"
-        ],
-        "statuses": [
-          "cancelled"
         ]
       },
       "solutions": {
@@ -34,59 +30,23 @@
         "actions": [
           "append"
         ]
-      },
-      "goal": {
-        "actions": [
-          "set_status"
-        ],
-        "transitions": [
-          {
-            "from": [
-              "独立验证",
-              "结果归档"
-            ],
-            "to": "生成证明"
-          },
-          {
-            "from": [
-              "生成证明",
-              "修订证明",
-              "结果归档"
-            ],
-            "to": "独立验证"
-          },
-          {
-            "from": [
-              "独立验证",
-              "结果归档"
-            ],
-            "to": "修订证明"
-          },
-          {
-            "from": [
-              "独立验证"
-            ],
-            "to": "结果归档"
-          },
-          {
-            "from": [
-              "结果归档"
-            ],
-            "to": "complete"
-          }
-        ]
       }
     }
   },
   "generator": {
     "read": {
-      "work": {
+      "tasks": {
         "records": "bound_record",
         "fields": [
           "id",
-          "status",
+          "record_type",
           "record_state",
-          "domain.statement"
+          "status",
+          "domain.kind",
+          "domain.stage",
+          "domain.input.stage",
+          "domain.input.statement",
+          "domain.input.attempt"
         ]
       },
       "candidates": {
@@ -94,13 +54,10 @@
       }
     },
     "write": {
-      "work": {
+      "tasks": {
+        "records": "bound_record",
         "actions": [
           "set_status"
-        ],
-        "records": "bound_record",
-        "statuses": [
-          "done"
         ]
       },
       "candidates": {
@@ -112,15 +69,20 @@
   },
   "reviser": {
     "read": {
-      "work": {
+      "tasks": {
         "records": "bound_record",
         "fields": [
           "id",
-          "status",
+          "record_type",
           "record_state",
-          "domain.statement",
-          "domain.previous_text",
-          "domain.feedback"
+          "status",
+          "domain.kind",
+          "domain.stage",
+          "domain.input.stage",
+          "domain.input.statement",
+          "domain.input.attempt",
+          "domain.input.previous_text",
+          "domain.input.feedback"
         ]
       },
       "candidates": {
@@ -128,13 +90,10 @@
       }
     },
     "write": {
-      "work": {
+      "tasks": {
+        "records": "bound_record",
         "actions": [
           "set_status"
-        ],
-        "records": "bound_record",
-        "statuses": [
-          "done"
         ]
       },
       "candidates": {
@@ -146,14 +105,28 @@
   },
   "verifier": {
     "read": {
-      "candidates": {
+      "tasks": {
         "records": "bound_record",
         "fields": [
           "id",
-          "status",
+          "record_type",
           "record_state",
-          "domain.statement",
-          "domain.solution"
+          "status",
+          "domain.kind",
+          "domain.stage",
+          "domain.input.candidate_ref",
+          "domain.input.problem_ref",
+          "domain.input.statement",
+          "domain.input.solution"
+        ]
+      },
+      "candidates": {
+        "records": "all",
+        "fields": [
+          "id",
+          "record_type",
+          "record_state",
+          "status"
         ]
       },
       "reviews": {
@@ -161,11 +134,16 @@
       }
     },
     "write": {
+      "tasks": {
+        "records": "bound_record",
+        "actions": [
+          "set_status"
+        ]
+      },
       "candidates": {
         "actions": [
           "set_status"
         ],
-        "records": "bound_record",
         "statuses": [
           "correct",
           "minor_fixes",

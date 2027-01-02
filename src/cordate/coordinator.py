@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from . import task_requirements
 from .errors import ResearchError
+from .state import tasks as task_state
 from .tools import tasks as task_tools
 
 
@@ -80,6 +81,47 @@ async def dispatch_research_task(node, payload, *, operation_id) -> dict:
         raise _invalid("operation_id 必须是非空字符串")
 
     rule, delegate_args = _payload_args(payload)
+    task_spec = task_state.spec(node.config)
+    if task_spec is not None and rule in (task_spec.get("types") or {}):
+        type_def = task_spec["types"][rule]
+        tool, translated = task_tools.delegate(node.config, delegate_args)
+        receipt = await node.state.call(
+            tool, translated, node.operator(), operation_id=operation_id
+        )
+        status = receipt.get("status")
+        if status == "rejected":
+            error = receipt.get("error") or {}
+            raise ResearchError(
+                error.get("code") or "task_dispatch_rejected",
+                error.get("message") or "任务派发被拒绝",
+                error.get("details"),
+            )
+        reconcile_requested = False
+        reconcile_error = None
+        if status == "committed" and getattr(node.state, "ready", False):
+            runtime = getattr(node, "runtime", None)
+            reconcile = getattr(runtime, "reconcile", None) if runtime is not None else None
+            if callable(reconcile):
+                reconcile_requested = True
+                try:
+                    await reconcile(include_history=False)
+                except Exception as exc:
+                    reconcile_error = (
+                        exc.to_dict()
+                        if isinstance(exc, ResearchError)
+                        else {"code": "reconcile_failed", "message": str(exc)[:300]}
+                    )
+        result = {
+            "status": status,
+            "operation_id": operation_id,
+            "receipt": receipt,
+            "result": receipt.get("result"),
+            "dispatch": {"mode": type_def.get("dispatch")},
+            "reconcile_requested": reconcile_requested,
+        }
+        if reconcile_error is not None:
+            result["reconcile_error"] = reconcile_error
+        return result
     rule_spec = node.config.triggers.get(rule)
     if rule_spec is None:
         raise ResearchError("task_rule", "此规则不能直接提交新任务", {"rule": rule})

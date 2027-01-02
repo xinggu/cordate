@@ -9,6 +9,10 @@ tools:
 - shared.read
 - shared.write
 - custom.read_asset
+- task.delegate
+- task.set_priority
+- task.resume
+- task.cancel
 required_assets:
 - project.yaml
 instruction_assets:
@@ -16,7 +20,6 @@ instruction_assets:
 placement: master_only
 permissions:
   read:
-    goal: {}
     answers: {}
     tasks: {}
     shared_files: {}
@@ -26,35 +29,9 @@ permissions:
     delivery: {}
     user_messages: {}
   write:
-    goal:
-      actions:
-      - set_status
-      transitions:
-      - from:
-        - 架构设计
-        - 模块开发
-        - 交付验收
-        to: 需求与分流
-      - from:
-        - 需求与分流
-        - 模块开发
-        - 交付验收
-        to: 架构设计
-      - from:
-        - 需求与分流
-        - 架构设计
-        - 交付验收
-        to: 模块开发
-      - from:
-        - 需求与分流
-        - 架构设计
-        - 模块开发
-        to: 交付验收
-      - from:
-        - 交付验收
-        to: complete
     answers:
-      actions: [append]
+      actions:
+      - append
     discussion:
       actions:
       - start_topic
@@ -68,6 +45,7 @@ permissions:
     tasks:
       actions:
       - append
+      - update
     delivery:
       actions:
       - append

@@ -1,0 +1,27 @@
+name: 论文流程协调员
+prompt: prompts/coordinator.md
+project_concurrency_limit: 1
+tools:
+- state.describe
+- state.get
+- state.query
+- task.delegate
+- task.set_priority
+- task.cancel
+permissions:
+  read:
+    tasks:
+      records: all
+    manuscript:
+      records: all
+      fields:
+      - id
+      - record_state
+      - status
+      - created_at
+      - updated_at
+  write:
+    tasks:
+      actions:
+      - append
+      - update

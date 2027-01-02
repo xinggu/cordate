@@ -89,47 +89,97 @@ class AletheiaTests(unittest.IsolatedAsyncioTestCase):
         }, deny=deny)
 
     async def work(self, attempt=1, stage="generate", **details):
-        return await self.append(self.coordinator, "work", {
-            "problem_ref": self.problem, "statement": self.statement,
-            "attempt": attempt, "stage": stage, **details,
-        })
+        rule = "revise" if stage == "revise" else "generate"
+        result = await self.tool(
+            self.coordinator,
+            "task.delegate",
+            {
+                "rule": rule,
+                "fields": {
+                    "input": {
+                        "stage": rule,
+                        "problem_ref": self.problem,
+                        "statement": self.statement,
+                        "attempt": attempt,
+                        **details,
+                    }
+                },
+            },
+        )
+        self.assertEqual("committed", result["status"], result)
+        return {"material": "tasks", "id": result["result"]["record_ids"][0]}
 
     async def propose(self, worker, work, solution):
         candidate = await self.append(worker, "candidates", {
             "work_ref": work, "statement": self.statement, "solution": solution,
         })
-        await self.status(worker, work, "done", [candidate])
+        await self.tool(worker, "task.reply", {
+            "result": "done",
+            "reason": "Candidate submitted for independent verification",
+            "output": {"candidate_ref": candidate},
+            "evidence_refs": [candidate],
+        })
         await self.end(worker)
         return candidate
 
     async def check(self, candidate, verdict):
-        verifier = await self.begin("verifier", candidate)
+        candidate_record = (await self.tool(self.coordinator, "state.get", candidate))["record"]
+        result = await self.tool(
+            self.coordinator,
+            "task.delegate",
+            {
+                "rule": "verify",
+                "fields": {
+                    "input": {
+                        "candidate_ref": candidate,
+                        "problem_ref": self.problem,
+                        "statement": self.statement,
+                        "solution": candidate_record["domain"]["solution"],
+                    }
+                },
+            },
+        )
+        self.assertEqual("committed", result["status"], result)
+        verify_task = {"material": "tasks", "id": result["result"]["record_ids"][0]}
+        verifier = await self.begin("verifier", verify_task)
         self.assertNotIn("PREVIOUS_REVIEW_MARKER", verifier["prompt"])
-        self.assertNotIn("work_ref", (await self.tool(verifier, "state.get", candidate))["record"]["domain"])
-        await self.tool(verifier, "state.query", {"material": "work"}, deny=True)
+        candidate_read = (await self.tool(verifier, "state.get", candidate))["record"]
+        self.assertNotIn("work_ref", candidate_read.get("domain", {}))
+        self.assertNotIn("solution", candidate_read.get("domain", {}))
+        bound_tasks = (await self.tool(verifier, "state.query", {"material": "tasks"}))["items"]
+        self.assertEqual([verify_task["id"]], [row["id"] for row in bound_tasks])
         await self.status(verifier, candidate, verdict, [], deny=True)
         await self.append(verifier, "reviews", {"candidate_ref": candidate, "verdict": verdict}, deny=True)
         report = await self.append(verifier, "reviews", {
             "candidate_ref": candidate, "verdict": verdict, "findings": "PREVIOUS_REVIEW_MARKER",
         })
         await self.status(verifier, candidate, verdict, [report])
+        await self.tool(verifier, "task.reply", {
+            "result": verdict,
+            "reason": "Independent verification completed",
+            "output": {"review_ref": report},
+            "evidence_refs": [report],
+        })
         await self.end(verifier)
+        await self.node.runtime.reconcile()
+        completed = self.node.store.get_record("tasks", verify_task["id"])
+        self.assertEqual("completed", completed["status"])
+        self.assertEqual(verdict, completed["domain"]["outcome"])
         return report
 
     async def close_problem(self, result):
-        await phase_driver.final_review(self.node)
         await self.status(self.coordinator, self.problem, "finished", [], deny=True)
         await self.status(self.coordinator, self.problem, "finished", [result],
                           reason="solved" if result["material"]=="solutions" else "exhausted")
         await self.end(self.coordinator)
         await self.node.runtime.reconcile()
         self.assertTrue((await self.node.runtime.status())["project_completed"])
-        phase_driver.verify_archived_goal(self.node)
 
     async def test_minor_revision_critical_restart_then_accept(self):
         work = await self.work()
         producer = await self.begin("generator", work)
-        await self.status(producer, work, "done", [], deny=True)
+        denied = await self.tool(producer, "task.reply", {"result": "done"}, deny=True)
+        self.assertIn(denied["code"], {"invalid_arguments", "invalid_record"})
         first = await self.propose(producer, work, "FIRST_CANDIDATE")
         minor = await self.check(first, "minor_fixes")
         await self.append(self.coordinator, "solutions", {
@@ -139,7 +189,7 @@ class AletheiaTests(unittest.IsolatedAsyncioTestCase):
                                    previous_text="FIRST_CANDIDATE", feedback="PREVIOUS_REVIEW_MARKER")
         reviser = await self.begin("reviser", revision)
         self.assertIn("PREVIOUS_REVIEW_MARKER", reviser["prompt"])
-        await self.tool(reviser, "state.get", work, deny=True)
+        await self.tool(reviser, "state.get", first, deny=True)
         second = await self.propose(reviser, revision, "SECOND_CANDIDATE")
         critical = await self.check(second, "critically_flawed")
         restart = await self.work(3, previous_ref=second, review_ref=critical)
@@ -218,3 +268,7 @@ class AletheiaTests(unittest.IsolatedAsyncioTestCase):
         for group in self.node.config.groups:
             effective = self.node.config.resolve(group)
             self.assertFalse(any("/upstream/" in a for a in effective["required_assets"] + effective["reference_assets"]))
+        self.assertNotIn("goal", self.node.config.states)
+        self.assertNotIn("work", self.node.config.states)
+        self.assertIn("tasks", self.node.config.states)
+        self.assertEqual({}, self.node.config.triggers)

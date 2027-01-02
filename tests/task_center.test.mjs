@@ -565,6 +565,280 @@ test('actions honor backend decisions and task data never uses HTML string rende
   assert.match(source, /globalThis\.TaskCenterPure\s*=/);
 });
 
+test('workflow task contracts render routes, mappings, schemas, and pinned references', () => {
+  const zh = appContext();
+  const en = appContext({url: 'http://127.0.0.1:8765/project/?lang=en#tasks', lang: 'en'});
+  const p = zh.pure;
+  const pe = en.pure;
+
+  const contract = {
+    routes: [
+      {outcome: 'submitted', target: 'review', map: {draft: 'output.summary', source: 'input.source'}},
+      {outcome: 'blocked', target: 'wait', map: {}},
+      {outcome: 'accepted', target: 'finish', map: {}},
+    ],
+    on_result: {submitted: 'review', blocked: 'wait'},
+    input_schema: [{name: 'source', type: 'record_ref', required: true, description: '参考记录', enum: null, pin: true}],
+    output_schema: [{name: 'summary', type: 'string', required: true, description: '摘要', enum: null, pin: false}],
+    input: {source: {material: 'manuscript', id: 'm1'}},
+    output: {summary: 'done'},
+    input_pins: [{
+      field: 'source', material: 'manuscript', record_id: 'm1',
+      pinned_revision: 2, current_revision: 3, stale: true,
+      record_state: 'active', readable: true,
+    }],
+  };
+
+  assert.deepEqual(
+    plain(p.workflowRoutes(contract)),
+    [
+      {outcome: 'submitted', target: 'review', map: {draft: 'output.summary', source: 'input.source'}},
+      {outcome: 'blocked', target: 'wait', map: {}},
+      {outcome: 'accepted', target: 'finish', map: {}},
+    ],
+    'routes take precedence and keep their order and mapping',
+  );
+  assert.deepEqual(
+    plain(p.workflowRoutes({on_result: {submitted: 'review', blocked: 'wait'}})),
+    [
+      {outcome: 'submitted', target: 'review', map: {}},
+      {outcome: 'blocked', target: 'wait', map: {}},
+    ],
+    'legacy flat on_result still renders as routes',
+  );
+  assert.deepEqual(
+    plain(p.workflowRoutes({on_result: {submitted: {task: 'review', map: {draft: 'output.summary'}}}})),
+    [{outcome: 'submitted', target: 'review', map: {draft: 'output.summary'}}],
+    'object route targets remain readable if a caller supplies the raw contract',
+  );
+  assert.equal(
+    p.workflowMappingText({draft: 'output.summary', source: 'input.source'}),
+    'draft ← output.summary · source ← input.source',
+  );
+  assert.equal(p.workflowMappingText(null), '');
+  assert.equal(p.workflowRouteTarget({task: 'review'}), 'review');
+  assert.equal(p.workflowRouteTarget('wait'), 'wait');
+  assert.equal(p.workflowRouteTarget(''), '');
+
+  assert.equal(p.workflowRouteTargetLabel('finish'), '结项');
+  assert.equal(p.workflowRouteTargetLabel({task: 'finish'}), '结项');
+  assert.equal(p.workflowRouteTargetLabel('wait'), '等待人工处理');
+  assert.equal(p.workflowRouteTargetLabel({task: 'review'}), 'review');
+  assert.equal(pe.workflowRouteTargetLabel('finish'), 'Finish');
+  assert.equal(pe.workflowRouteTargetLabel({task: 'wait'}), 'Waiting for human action');
+
+  for (const [key, expected] of [
+    ['任务契约', 'Task contract'],
+    ['任务输入', 'Task input'],
+    ['任务输出', 'Task output'],
+    ['输入契约', 'Input contract'],
+    ['输出契约', 'Output contract'],
+    ['必填', 'Required'],
+    ['未设置输入。', 'No task input set.'],
+    ['未设置输出。', 'No task output set.'],
+    ['字段映射', 'Field mapping'],
+    ['钉住引用', 'Pinned references'],
+    ['引用不可读', 'Reference is not readable'],
+    ['引用已更新至 v{rev}，需重新送交', 'Reference updated to v{rev}; resend required'],
+    ['引用已作废', 'Reference is void'],
+  ]) {
+    assert.equal(en.i18n.t(key), expected, `missing English contract copy for ${key}`);
+  }
+  assert.equal(
+    en.i18n.t('引用已更新至 v{rev}，需重新送交', {rev: 3}),
+    'Reference updated to v3; resend required',
+  );
+
+  const source = read('tasks.js');
+  for (const snippet of [
+    'wf.input_schema',
+    'wf.output_schema',
+    'wf.input_pins',
+    'workflowRoutes(wf)',
+    'workflowContractBlock',
+    'workflowPinRow',
+    '字段映射',
+    '引用已更新至 v{rev}，需重新送交',
+    '引用已作废',
+    'aria-label',
+  ]) {
+    assert.ok(source.includes(snippet), `expected tasks.js to render ${snippet}`);
+  }
+});
+
+test('flat task contracts expose lifecycle, priority, stages, routes, evidence, and new filters', () => {
+  const zh = appContext();
+  const en = appContext({url: 'http://127.0.0.1:8765/project/?lang=en#tasks', lang: 'en'});
+  const p = zh.pure;
+  const pe = en.pure;
+
+  const task = {
+    task_id: 'task_contract_1',
+    projection: 'task_contract',
+    type_id: 'research',
+    type_title: '研究任务',
+    lifecycle_status: 'suspended',
+    lifecycle_status_raw: 'suspended',
+    normalized_status: 'waiting',
+    priority: 'P1',
+    priority_label: 'P1',
+    priority_rank: 1,
+    stage: {
+      id: 'review',
+      title: '审核',
+      description: '审核初稿',
+      index: 2,
+      total: 2,
+      attempt: 3,
+      known: true,
+      result_schema: [
+        {name: 'verdict', type: 'string', required: true, description: '结论', enum: ['accept', 'revise']},
+      ],
+      routes: [
+        {on: 'accept', action: 'finish', to_outcome: 'accepted', require_reason: true},
+        {on: 'revise', action: 'return', to_stage: 'draft'},
+        {on: 'pause', action: 'wait', label: '等待回复'},
+        {on: 'handoff', action: 'transfer', to_assignee: 'researcher', to_stage: 'draft'},
+      ],
+    },
+    stage_results: [
+      {stage: 'draft', attempt: 1, outcome: 'submit', result: {summary: 'v1'}, reason: '完成', evidence_refs: [], at: '2026-01-01T01:00:00Z', actor: {role_id: 'researcher'}, transition: {action: 'next_stage', to: 'review'}},
+    ],
+    priority_history: [
+      {from: 'P2', to: 'P1', reason: '紧急', at: '2026-01-01T02:00:00Z'},
+    ],
+    evidence_refs: [
+      {material: 'secrets', record_id: 'r1', readable: false},
+      {material: 'notes', record_id: 'r2', readable: true, title: '证据', pinned_revision: 1, current_revision: 2, stale: true, show_in_web: true},
+    ],
+    input: {question: 'Q'},
+    assignee: {role_id: 'reviewer', role_label: '审核员', instance_id: 'inst-1'},
+    outcome: 'accepted',
+    outcome_label: null,
+    dispatch: {mode: 'claimed', claim_state: 'claimable'},
+    task_type: {
+      id: 'research',
+      title: '研究任务',
+      stages: [{id: 'draft', title: '起草', index: 1}, {id: 'review', title: '审核', index: 2}],
+      outcomes: ['submit', 'accept'],
+      input_schema: [{name: 'question', type: 'string', required: true, description: '问题'}],
+    },
+  };
+
+  assert.equal(p.isContractTask(task), true);
+  assert.equal(p.isContractTask({task_id: 'legacy'}), false);
+  const lifecycle = p.lifecycleInfo(task);
+  assert.equal(lifecycle.code, 'suspended');
+  assert.equal(lifecycle.label, '已暂停');
+  assert.equal(lifecycle.tone, 'waiting');
+  assert.equal(pe.lifecycleInfo(task).label, 'Paused');
+  assert.equal(p.lifecycleInfo({lifecycle_status: 'failed', normalized_status: 'needs_attention'}).tone, 'needs_attention');
+  assert.equal(pe.lifecycleInfo({lifecycle_status: 'failed', normalized_status: 'needs_attention'}).label, 'Failed');
+
+  const priority = p.priorityInfo(task);
+  assert.equal(priority.code, 'P1');
+  assert.equal(priority.rank, 1);
+  assert.match(priority.label, /P1/);
+  assert.equal(pe.priorityInfo('P0').label, 'P0 · Critical');
+  for (const map of [pe.LIFECYCLE_LABELS, pe.PRIORITY_LABELS, pe.ROUTE_ACTION_LABELS]) {
+    for (const value of Object.values(map)) {
+      assert.notEqual(en.i18n.t(value), value, `missing English translation for ${value}`);
+    }
+  }
+  assert.equal(p.priorityInfo('P9').known, false);
+  assert.equal(p.priorityInfo('P9').rank, null);
+  assert.equal(p.priorityInfo(null).label, '未设置优先级');
+  assert.equal(pe.priorityInfo(null).label, 'No priority set');
+
+  const stage = p.stageInfo(task);
+  assert.equal(stage.id, 'review');
+  assert.equal(stage.title, '审核');
+  assert.equal(stage.index, 2);
+  assert.equal(stage.total, 2);
+  assert.equal(stage.attempt, 3);
+  assert.equal(stage.resultSchema.length, 1);
+  const routes = p.stageRoutes(task);
+  assert.deepEqual(plain(routes.map(route => route.action)), [
+    'finish', 'return', 'wait', 'transfer',
+  ]);
+  assert.equal(routes[0].actionLabel, '完成');
+  assert.equal(pe.stageRoutes(task)[0].actionLabel, 'Complete');
+  assert.equal(p.stageResults(task).length, 1);
+  assert.equal(p.priorityHistoryOf(task).length, 1);
+  assert.equal(p.evidenceRefsOf(task).length, 2);
+  assert.equal(p.taskTypeInfo(task).title, '研究任务');
+  assert.equal(p.stageTitleFor(task, 'draft'), '起草');
+  assert.equal(p.transitionDisplay(task, {next: 'review'}, 'draft'), '下一阶段 · 审核');
+  assert.equal(p.transitionDisplay(task, {next: 'draft'}, 'review'), '打回 · 起草');
+  assert.equal(p.transitionDisplay(task, {complete: 'accepted'}, 'review'), '完成 · accepted');
+  assert.equal(p.transitionDisplay(task, {wait: true}, 'review'), '等待');
+  assert.equal(
+    p.transitionDisplay(task, {transfer: {role: 'researcher', stage: 'draft', dispatch: 'assigned'}}, 'review'),
+    '转交 · 起草 · researcher · 指定承接',
+  );
+  assert.equal(p.assigneeText(task.assignee, task), '审核员 · inst-1');
+  assert.equal(p.outcomeText(task), 'accepted');
+
+  const path = p.buildTasksApiPath({
+    task_type: 'research',
+    stage: 'review',
+    priority: 'P1',
+    status: 'waiting',
+  }, '', 30);
+  assert.equal(
+    path,
+    '/api/workbench/tasks?status=waiting&task_type=research&stage=review&priority=P1&limit=30',
+  );
+  const initial = p.createListState({});
+  assert.equal(initial.taskContract, null);
+  const request = p.startListRequest(initial, {});
+  const applied = p.applyListResponse(request, request.requestSeq, {
+    items: [{task_id: 'task_contract_1'}],
+    summary: {total: 1, by_status: {waiting: 1}},
+    facets: {task_types: [{id: 'research', label: '研究任务'}]},
+    task_contract: {material: 'tasks', types: [{id: 'research', title: '研究任务'}]},
+  });
+  assert.equal(applied.taskContract.material, 'tasks');
+  assert.equal(applied.facets.task_types[0].id, 'research');
+  assert.equal(pe.priorityInfo({priority: 'P2', priority_label: 'P2'}).label, 'P2 · Normal');
+
+  const html = read('index.html');
+  for (const id of ['task-type-wrap', 'task-type', 'task-stage-wrap', 'task-stage', 'task-priority-wrap', 'task-priority']) {
+    assert.match(html, new RegExp(`id="${id}"`), `missing #${id}`);
+  }
+  assert.match(html, /id="task-type"[^>]*aria-label="按任务类型筛选"/);
+  assert.match(html, /id="task-stage"[^>]*aria-label="按阶段筛选"/);
+  assert.match(html, /id="task-priority"[^>]*aria-label="按优先级筛选"/);
+  const css = read('task-center.css');
+  for (const selector of [
+    '.task-priority-tag',
+    '.task-stage-tag',
+    '.task-stage-timeline',
+    '.task-stage-route',
+    '.task-priority-history',
+    '.task-evidence-list',
+    '.task-transfer-link',
+  ]) {
+    assert.ok(css.includes(selector), `missing ${selector}`);
+  }
+  const source = read('tasks.js');
+  for (const snippet of [
+    'isContractTask',
+    'lifecycleInfo',
+    'priorityInfo',
+    'stageRoutes(task)',
+    'renderStageContractSection',
+    'renderStageResultsSection',
+    'renderStageRoutesSection',
+    'renderPrioritySection',
+    'renderEvidenceList',
+    'renderAssignmentSection',
+    'task_contract',
+  ]) {
+    assert.ok(source.includes(snippet), `expected tasks.js to include ${snippet}`);
+  }
+});
+
 test('app.js and home.js integrate the tasks route and refresh hook', () => {
   const app = read('app.js');
   assert.match(app, /tasks:cordateText\("任务中心"\)/);

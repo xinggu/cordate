@@ -32,6 +32,8 @@ status_requirements:
       - material: campaign
         record_state: active
         domain.outcome: accepted
-      - material: exploration_tasks
+      - material: tasks
         record_state: active
-        status: done
+        status: completed
+        domain.kind: exploration
+        domain.outcome: done

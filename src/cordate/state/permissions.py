@@ -181,6 +181,20 @@ class Permissions:
         return (self.own(record) and author.get("node_id") == self.principal.node_id
                 and (self.principal.kind != "instance" or author.get("role_id") == self.principal.role_id))
 
+    def _bound_record_allowed(self, material, record, execution):
+        """Whether this execution's trusted task_ref is the given record."""
+        return bool(
+            self.principal.kind == "instance"
+            and isinstance(execution, dict)
+            and not execution.get("finished")
+            and all(
+                execution.get(key) == getattr(self.principal, key)
+                for key in ("node_id", "role_id", "instance_id")
+            )
+            and execution.get("task_ref")
+            == {"material": material, "id": record.get("id")}
+        )
+
     def record_allowed(self, material, record, specs, *, writing=False):
         schema = self.definition(material)
         if record.get("record_type")=="board_internal":
@@ -226,16 +240,14 @@ class Permissions:
             elif scope == "bound_record":
                 # The task comes from the trusted, shared execution admission,
                 # never from a tool argument, model output or local role name.
-                if (
-                    self.principal.kind != "instance"
-                    or not execution
-                    or execution.get("finished")
-                    or any(
-                        execution.get(key) != getattr(self.principal, key)
-                        for key in ("node_id", "role_id", "instance_id")
-                    )
-                    or execution.get("task_ref")
-                    != {"material": material, "id": record.get("id")}
+                if not self._bound_record_allowed(material, record, execution):
+                    return False
+            elif scope == "own_or_bound":
+                # Creators can read their own authored tasks (and any task bound
+                # to the current execution); assignees reach only a bound task.
+                if not (
+                    self.own(record)
+                    or self._bound_record_allowed(material, record, execution)
                 ):
                     return False
             elif scope == "subject":

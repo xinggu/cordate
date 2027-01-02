@@ -15,8 +15,14 @@ tools:
 - state.set_status
 - state.invalidate
 - state.replace
+- task.delegate
+- task.set_priority
+- task.resume
+- task.cancel
 permissions:
-  goal: {read: true, write: true}
+  tasks:
+    read: true
+    write: true
   campaign:
     read: true
     write: true
@@ -31,9 +37,6 @@ permissions:
   notes:
     read: true
     write: true
-  proof_tasks:
-    read: true
-    write: true
   proofs:
     read: true
   proposals:
@@ -42,15 +45,9 @@ permissions:
   review_feedback:
     read: true
     write: true
-  review_tasks:
-    read: true
-    write: true
   user_messages:
     read: true
   search_runs:
-    read: true
-    write: true
-  exploration_tasks:
     read: true
     write: true
 permission_limits: characters/permission-limits.json

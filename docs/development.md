@@ -79,7 +79,9 @@ Runtime 在准备执行时校验有效模式、工具、会话能力及模型准
 
 ## 通用触发
 
-共同 `triggers` 只声明 `material`、可选 `where` 与 `roles`。同一已确认记录进入匹配条件时产生一次发生项，数量固定为该次角色快照；匹配持续、重复同步和重启不产生重复名额。发生项与来源变更使用同一确定性状态事务，恢复补齐与名额承接也使用共同控制通道，不依赖一个内存事件回调或额外队列。
+本节说明未迁移核心模板仍使用的材料触发路径。已迁移模板使用 `agents.yaml` 顶层 `tasks:` 与共享 `tasks` 材料：任务类型、输入/结果/outcomes 合同、阶段、派发方式与优先级随共同配置发布，任务由 `task.delegate` 或受权任务命令创建，运行器按 `dedicated`/`assigned`/`claimed` 调度，并由 `task.reply` 校验阶段结果与证据；不使用 `triggers`、`task_completion` 或系统 `goal`。详见 [任务中心](task-center.md)。
+
+未迁移模板的共同 `triggers` 只声明 `material`、可选 `where` 与 `roles`。同一已确认记录进入匹配条件时产生一次发生项，数量固定为该次角色快照；匹配持续、重复同步和重启不产生重复名额。发生项与来源变更使用同一确定性状态事务，恢复补齐与名额承接也使用共同控制通道，不依赖一个内存事件回调或额外队列。
 
 实例组的 `count` 与 `max_concurrent` 二选一，分别表示本机常驻数量和触发承接容量。同角色可有多组部署，不在共同触发规则中引用本机组 ID。角色 `activation` 已删除；任务完成使用现有 `task_completion`，其中 material 与 writer_roles 可省略，status_in 必须明确。
 

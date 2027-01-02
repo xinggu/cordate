@@ -72,6 +72,7 @@ import json
 
 from .errors import ResearchError
 from .state.triggers import slot_key, slot_label
+from .state.workflow import spec as workflow_spec, task_definition as workflow_task_definition
 from .task_requirements import (
     DISPATCH_MODES,
     claimable_group,
@@ -98,10 +99,50 @@ _CURSOR_SORT = "updated_desc_task_id_desc"
 _MAX_FIELDS = 40
 _MAX_LIMIT = 100
 _DEFAULT_LIMIT = 30
+_TASK_CONTRACT_PROJECTION = "task_contract"
+_TASK_CONTRACT_DEFAULT_MATERIAL = "tasks"
+_TASK_PRIORITY_ORDER = ("P0", "P1", "P2", "P3")
+_TASK_LIFECYCLE_NORMALIZED = {
+    "pending": "pending",
+    "claimed": "active",
+    "active": "active",
+    "waiting": "waiting",
+    "suspended": "waiting",
+    "completed": "completed",
+    "failed": "needs_attention",
+    "cancelled": "cancelled",
+}
+_TASK_TERMINAL_LIFECYCLES = frozenset({"completed", "failed", "cancelled"})
+_TASK_ROUTE_ACTION_ALIASES = {
+    "next": "next_stage",
+    "next_stage": "next_stage",
+    "advance": "next_stage",
+    "continue": "next_stage",
+    "return": "return",
+    "back": "return",
+    "rework": "return",
+    "send_back": "return",
+    "finish": "finish",
+    "complete": "finish",
+    "done": "finish",
+    "close": "finish",
+    "wait": "wait",
+    "pause": "wait",
+    "hold": "wait",
+    "transfer": "transfer",
+    "handoff": "transfer",
+    "delegate": "transfer",
+}
 
 _KIND_LABELS = {"review": "审核任务", "task": "研究任务"}
 _KIND_ORDER = ("review", "task")
-_DISPATCH_LABELS = {"active_trigger": "主动触发", "passive_claim": "被动申领"}
+_DISPATCH_LABELS = {
+    "active_trigger": "主动触发",
+    "passive_claim": "被动申领",
+    "dedicated": "专属派发",
+    "assigned": "指定承接",
+    "claimed": "认领承接",
+}
 
 _ACTIVE_LOCAL_STATES = frozenset({
     "admitting",
@@ -132,6 +173,12 @@ _REVISION_OUTCOMES = {
 }
 _FAILED_STATUSES = frozenset({"blocked", "failed"})
 _CANCELLED_STATUSES = frozenset({"cancelled", "withdrawn", "abandoned"})
+_OPEN_TICKET_STATUSES = frozenset({
+    "pending",
+    "active",
+    "waiting",
+    "needs_attention",
+})
 
 _STATUS_RANK = {
     "active": 0,
@@ -255,6 +302,668 @@ def _map_outcome(value):
     if key in _CANCELLED_STATUSES:
         return ("cancelled", "cancelled")
     return None
+
+
+def route_target(value):
+    """Return the target kind for a string or ``{task, map}`` route value."""
+    if isinstance(value, str):
+        return value
+    if isinstance(value, dict):
+        target = value.get("task")
+        if isinstance(target, str):
+            return target
+    return None
+
+
+def route_map(value):
+    """Return the target-input mapping attached to a workflow route value."""
+    if not isinstance(value, dict):
+        return {}
+    mapping = value.get("map")
+    if not isinstance(mapping, dict):
+        return {}
+    result = {}
+    for field, source in mapping.items():
+        if not isinstance(field, str) or not field:
+            continue
+        if not isinstance(source, str) or not source:
+            continue
+        result[field] = source
+    return result
+
+
+def _workflow_field_schema(fields):
+    """Serialize configured input/output fields into a stable list."""
+    if not isinstance(fields, dict):
+        return []
+    schema = []
+    for name, definition in fields.items():
+        if not isinstance(name, str) or not name or name.startswith("_"):
+            continue
+        spec = definition if isinstance(definition, dict) else {}
+        raw_type = spec.get("type")
+        raw_description = spec.get("description")
+        raw_enum = spec.get("enum")
+        schema.append({
+            "name": name,
+            "type": raw_type if isinstance(raw_type, str) else None,
+            "required": bool(spec.get("required")),
+            "description": (
+                raw_description if isinstance(raw_description, str) else None
+            ),
+            "enum": copy.deepcopy(raw_enum) if isinstance(raw_enum, list) else None,
+            "pin": bool(spec.get("pin")),
+        })
+    return schema
+
+
+def _workflow_routes_and_flat(definition):
+    """Return ordered route entries plus the legacy flat outcome -> target map."""
+    on_result = definition.get("on_result") if isinstance(definition, dict) else None
+    routes = []
+    flat = {}
+    if not isinstance(on_result, dict):
+        return routes, flat
+    for outcome, value in on_result.items():
+        if not isinstance(outcome, str) or not outcome:
+            continue
+        target = route_target(value)
+        routes.append({
+            "outcome": outcome,
+            "target": target,
+            "map": route_map(value),
+        })
+        if isinstance(target, str) and target:
+            flat[outcome] = target
+    return routes, flat
+
+
+def _workflow_title(definition, ticket_kind):
+    title = definition.get("title") if isinstance(definition, dict) else None
+    if isinstance(title, str) and title.strip():
+        return title
+    return ticket_kind
+
+
+def _workflow_description(definition):
+    description = definition.get("description") if isinstance(definition, dict) else None
+    return description if isinstance(description, str) else None
+
+
+def _workflow_outcome_info(raw_status, workflow_task):
+    """Map a declared workflow outcome using its ``on_result`` routing."""
+    if not isinstance(workflow_task, dict) or not isinstance(raw_status, str):
+        return None
+    status = raw_status.strip()
+    outcomes = workflow_task.get("outcomes") or ()
+    if not status or status not in outcomes:
+        return None
+    on_result = workflow_task.get("on_result")
+    on_result = on_result if isinstance(on_result, dict) else {}
+    target = route_target(on_result.get(status))
+    if target == "finish":
+        return {
+            "normalized": "completed",
+            "outcome": status,
+            "reason_code": "workflow_finished",
+            "route": "finish",
+            "next_kind": None,
+        }
+    if isinstance(target, str) and target and target not in {"wait", "finish"}:
+        return {
+            "normalized": "completed",
+            "outcome": status,
+            "reason_code": "workflow_handed_off",
+            "route": "handoff",
+            "next_kind": target,
+        }
+    lowered = status.lower()
+    if (
+        lowered in _FAILED_STATUSES
+        or lowered in _REVISION_OUTCOMES
+        or lowered == "rejected"
+        or lowered.startswith("rejected_")
+    ):
+        return {
+            "normalized": "needs_attention",
+            "outcome": status,
+            "reason_code": "workflow_wait",
+            "route": "wait",
+            "next_kind": None,
+        }
+    if target != "wait" and lowered in _COMPLETED_OUTCOMES:
+        return {
+            "normalized": "completed",
+            "outcome": _COMPLETED_OUTCOMES[lowered],
+            "reason_code": "result_accepted" if _COMPLETED_OUTCOMES[lowered] == "accepted" else "result_done",
+            "route": "done",
+            "next_kind": None,
+        }
+    return {
+        "normalized": "waiting",
+        "outcome": status,
+        "reason_code": "workflow_wait",
+        "route": "wait",
+        "next_kind": None,
+    }
+
+
+def _task_contract_spec(config):
+    """Return the normalized new-style tasks contract, or ``None``."""
+    raw = getattr(config, "raw", None)
+    value = raw.get("tasks") if isinstance(raw, dict) else None
+    if not isinstance(value, dict) or not value:
+        return None
+    return value
+
+
+def _task_contract_material(config):
+    spec = _task_contract_spec(config)
+    if spec is None:
+        return None
+    material = spec.get("material")
+    if isinstance(material, str) and material.strip():
+        return material.strip()
+    if isinstance(spec.get("types"), dict) or any(
+        key in spec for key in ("task_types", "tasks", "stages")
+    ):
+        return _TASK_CONTRACT_DEFAULT_MATERIAL
+    return None
+
+
+def _is_task_contract_material(config, material):
+    return bool(
+        isinstance(material, str)
+        and material
+        and _task_contract_material(config) == material
+    )
+
+
+def _contract_text(value):
+    if not isinstance(value, str):
+        return None
+    value = value.strip()
+    return value or None
+
+
+def _contract_int(value):
+    if isinstance(value, int) and not isinstance(value, bool):
+        return value
+    return None
+
+
+def _contract_bool(value):
+    return value if isinstance(value, bool) else None
+
+
+def _contract_types(spec):
+    if not isinstance(spec, dict):
+        return {}
+    raw = spec.get("types")
+    if raw is None:
+        raw = spec.get("task_types")
+    if isinstance(raw, dict):
+        return raw
+    if isinstance(raw, list):
+        result = {}
+        for item in raw:
+            if not isinstance(item, dict):
+                continue
+            type_id = item.get("id") or item.get("name") or item.get("type")
+            if isinstance(type_id, str) and type_id:
+                result[type_id] = item
+        return result
+    return {}
+
+
+def _contract_type_definition(spec, type_id):
+    if not isinstance(type_id, str) or not type_id:
+        return None
+    value = _contract_types(spec).get(type_id)
+    return value if isinstance(value, dict) else None
+
+
+def _contract_type_title(definition, type_id):
+    if isinstance(definition, dict):
+        title = _contract_text(definition.get("title"))
+        if title:
+            return title
+    return _contract_text(type_id) or type_id
+
+
+def _contract_type_description(definition):
+    if not isinstance(definition, dict):
+        return None
+    return _contract_text(definition.get("description"))
+
+
+def _contract_initial_stage(definition, stage_entries):
+    if isinstance(definition, dict):
+        initial = _contract_text(
+            definition.get("initial_stage") or definition.get("initial")
+        )
+        if initial:
+            return initial
+    return stage_entries[0]["id"] if stage_entries else None
+
+
+def _contract_field_schema(fields):
+    """Serialize a per-stage result or input contract without dropping constraints."""
+    schema = []
+    if isinstance(fields, dict):
+        for name, definition in fields.items():
+            if not isinstance(name, str) or not name or name.startswith("_"):
+                continue
+            item = {}
+            if isinstance(definition, dict):
+                for key, value in definition.items():
+                    if isinstance(key, str) and not key.startswith("_"):
+                        item[key] = copy.deepcopy(value)
+            elif isinstance(definition, str):
+                item["type"] = definition
+            item["name"] = name
+            schema.append(item)
+    elif isinstance(fields, list):
+        for definition in fields:
+            if isinstance(definition, str):
+                name = definition.strip()
+                if name:
+                    schema.append({"name": name})
+                continue
+            if not isinstance(definition, dict):
+                continue
+            name = (
+                definition.get("name")
+                or definition.get("field")
+                or definition.get("id")
+                or definition.get("key")
+            )
+            if not isinstance(name, str) or not name:
+                continue
+            item = {
+                key: copy.deepcopy(value)
+                for key, value in definition.items()
+                if isinstance(key, str) and not key.startswith("_")
+            }
+            item["name"] = name
+            schema.append(item)
+    return schema
+
+
+def _contract_stage_result_schema(stage_data):
+    if not isinstance(stage_data, dict):
+        return []
+    for key in ("result", "result_schema", "output_schema", "schema"):
+        value = stage_data.get(key)
+        if isinstance(value, (dict, list)):
+            return _contract_field_schema(value)
+    return []
+
+
+def _contract_norm_action(value):
+    if not isinstance(value, str):
+        return None
+    key = value.strip().lower().replace("-", "_").replace(" ", "_")
+    if not key:
+        return None
+    return _TASK_ROUTE_ACTION_ALIASES.get(key, value.strip())
+
+
+def _contract_stage_routes(stage_data, stage_id, stage_entries):
+    if not isinstance(stage_data, dict):
+        return []
+    declared = stage_data.get("outcomes")
+    if not isinstance(declared, dict):
+        declared = stage_data.get("routes")
+    if not isinstance(declared, dict):
+        return []
+    by_id = {entry["id"]: entry for entry in stage_entries}
+    current = by_id.get(stage_id)
+    current_index = current["index"] if current else None
+    routes = []
+    for outcome, raw in declared.items():
+        if not isinstance(outcome, str) or not outcome:
+            continue
+        if isinstance(raw, str):
+            raw = {"next": raw}
+        if not isinstance(raw, dict):
+            raw = {}
+
+        action = None
+        to_stage = None
+        to_outcome = None
+        to_type = None
+        to_assignee = None
+        to_dispatch = None
+        label = None
+
+        if isinstance(raw.get("next"), str) and raw["next"].strip():
+            target = raw["next"].strip()
+            to_stage = target
+            target_entry = by_id.get(target)
+            if (
+                current_index is not None
+                and target_entry is not None
+                and target_entry["index"] < current_index
+            ):
+                action = "return"
+            else:
+                action = "next_stage"
+        elif isinstance(raw.get("return"), str) and raw["return"].strip():
+            action = "return"
+            to_stage = raw["return"].strip()
+        elif "complete" in raw and raw.get("complete") not in (None, False, ""):
+            action = "finish"
+            to_outcome = (
+                raw["complete"] if isinstance(raw["complete"], str) else str(raw["complete"])
+            )
+        elif "wait" in raw and raw.get("wait") not in (None, False, ""):
+            action = "wait"
+            if isinstance(raw.get("wait"), str) and raw["wait"].strip():
+                label = raw["wait"].strip()
+        elif "transfer" in raw and raw.get("transfer") not in (None, False, ""):
+            action = "transfer"
+            transfer = raw.get("transfer")
+            if isinstance(transfer, str):
+                transfer = {"task_type": transfer}
+            if not isinstance(transfer, dict):
+                transfer = {}
+            to_stage = _contract_text(transfer.get("stage"))
+            target_entry = by_id.get(to_stage) if to_stage else None
+            if to_stage and not target_entry:
+                # A transfer may point at a stage in another task type; keep it raw.
+                pass
+            to_type = _contract_text(
+                transfer.get("task_type") or transfer.get("type")
+            )
+            to_assignee = _contract_text(
+                transfer.get("role") or transfer.get("assignee")
+            )
+            to_dispatch = _contract_text(transfer.get("dispatch"))
+        elif raw.get("action") is not None:
+            action = _contract_norm_action(raw.get("action"))
+            to_stage = _contract_text(
+                raw.get("to_stage") or raw.get("stage") or raw.get("stage_id")
+            )
+            to_outcome = _contract_text(
+                raw.get("to_outcome") or raw.get("outcome")
+            )
+            to_type = _contract_text(raw.get("to_type") or raw.get("task_type"))
+            to_assignee = _contract_text(
+                raw.get("to_assignee") or raw.get("assignee")
+            )
+
+        label = label or _contract_text(raw.get("label")) or _contract_text(
+            raw.get("title")
+        )
+        route = {"on": outcome, "action": action}
+        if to_stage is not None:
+            route["to_stage"] = to_stage
+        if to_outcome is not None:
+            route["to_outcome"] = to_outcome
+        if to_type is not None:
+            route["to_type"] = to_type
+        if to_assignee is not None:
+            route["to_assignee"] = to_assignee
+        if to_dispatch is not None:
+            route["to_dispatch"] = to_dispatch
+        if label is not None:
+            route["label"] = label
+        for key in (
+            "priority",
+            "require_evidence",
+            "evidence_must_be_written",
+            "require_reason",
+        ):
+            if key in raw:
+                value = raw.get(key)
+                if key == "priority":
+                    value = _contract_text(value)
+                elif isinstance(value, bool):
+                    pass
+                else:
+                    continue
+                if value is not None:
+                    route[key] = value
+        routes.append(route)
+    return routes
+
+
+def _contract_stage_entries(type_definition):
+    if not isinstance(type_definition, dict):
+        return []
+    raw = type_definition.get("stages")
+    if isinstance(raw, dict):
+        pairs = list(raw.items())
+    elif isinstance(raw, list):
+        pairs = [(None, item) for item in raw]
+    else:
+        return []
+    entries = []
+    for position, (key, value) in enumerate(pairs, start=1):
+        if isinstance(value, str):
+            stage_id = value.strip()
+            data = {}
+        elif isinstance(value, dict):
+            data = value
+            stage_id = data.get("id") or data.get("stage") or data.get("key")
+            if not isinstance(stage_id, str) or not stage_id:
+                stage_id = key if isinstance(key, str) else None
+        else:
+            continue
+        if not isinstance(stage_id, str) or not stage_id:
+            continue
+        title = (
+            _contract_text(data.get("title"))
+            or _contract_text(data.get("name"))
+            or stage_id
+        )
+        entries.append({
+            "id": stage_id,
+            "title": title,
+            "description": _contract_text(data.get("description")),
+            "guide": _contract_text(data.get("guide")),
+            "index": position,
+            "assignee": _contract_text(data.get("assignee")),
+            "dispatch": _contract_text(data.get("dispatch")),
+            "preemptible": _contract_bool(data.get("preemptible")),
+            "priority": _contract_text(data.get("priority")),
+            "result_schema": _contract_stage_result_schema(data),
+            "routes": [],
+        })
+    for entry in entries:
+        raw_stage = None
+        if isinstance(raw, dict):
+            raw_stage = raw.get(entry["id"])
+        elif isinstance(raw, list):
+            for item in raw:
+                if isinstance(item, dict) and (
+                    item.get("id") == entry["id"]
+                    or item.get("stage") == entry["id"]
+                    or item.get("key") == entry["id"]
+                ):
+                    raw_stage = item
+                    break
+        entry["routes"] = _contract_stage_routes(
+            raw_stage if isinstance(raw_stage, dict) else {}, entry["id"], entries
+        )
+    return entries
+
+
+def _contract_outcome_defs(type_definition, stage_entries=None):
+    stage_entries = stage_entries if stage_entries is not None else _contract_stage_entries(type_definition)
+    outcomes = []
+    labels = {}
+    if isinstance(type_definition, dict):
+        raw_labels = type_definition.get("outcome_labels")
+        if isinstance(raw_labels, dict):
+            for key, value in raw_labels.items():
+                text = _contract_text(value)
+                if isinstance(key, str) and key and text:
+                    labels[key] = text
+        raw = type_definition.get("outcomes")
+        if isinstance(raw, list):
+            for item in raw:
+                if isinstance(item, str) and item and item not in outcomes:
+                    outcomes.append(item)
+                elif isinstance(item, dict):
+                    value = _contract_text(item.get("id") or item.get("name"))
+                    if value and value not in outcomes:
+                        outcomes.append(value)
+                    text = _contract_text(item.get("label") or item.get("title"))
+                    if value and text:
+                        labels[value] = text
+        elif isinstance(raw, dict):
+            for key, value in raw.items():
+                if not isinstance(key, str) or not key:
+                    continue
+                if key not in outcomes:
+                    outcomes.append(key)
+                if isinstance(value, dict):
+                    text = _contract_text(value.get("label") or value.get("title"))
+                else:
+                    text = _contract_text(value)
+                if text:
+                    labels[key] = text
+    for stage in stage_entries:
+        for route in stage.get("routes") or ():
+            outcome = route.get("on")
+            if isinstance(outcome, str) and outcome and outcome not in outcomes:
+                outcomes.append(outcome)
+    return outcomes, labels
+
+
+def _contract_priorities(spec, type_definition=None):
+    raw = None
+    if isinstance(type_definition, dict) and type_definition.get("priorities") is not None:
+        raw = type_definition.get("priorities")
+    elif isinstance(spec, dict) and spec.get("priorities") is not None:
+        raw = spec.get("priorities")
+    entries = []
+    if isinstance(raw, dict):
+        for code, value in raw.items():
+            if not isinstance(code, str) or not code.strip():
+                continue
+            label = None
+            rank = None
+            if isinstance(value, dict):
+                label = _contract_text(value.get("label") or value.get("title"))
+                rank = _contract_int(value.get("rank"))
+                if rank is None:
+                    rank = _contract_int(value.get("order"))
+            else:
+                label = _contract_text(value)
+            entries.append({"id": code.strip(), "label": label, "rank": rank})
+    elif isinstance(raw, list):
+        for item in raw:
+            if isinstance(item, str):
+                code = item.strip()
+                label = None
+                rank = None
+            elif isinstance(item, dict):
+                code = _contract_text(item.get("id") or item.get("code") or item.get("name"))
+                label = _contract_text(item.get("label") or item.get("title"))
+                rank = _contract_int(item.get("rank"))
+                if rank is None:
+                    rank = _contract_int(item.get("order"))
+            else:
+                continue
+            if not code:
+                continue
+            entries.append({"id": code, "label": label, "rank": rank})
+    if not entries:
+        entries = [
+            {"id": code, "label": None, "rank": index}
+            for index, code in enumerate(_TASK_PRIORITY_ORDER)
+        ]
+    for position, entry in enumerate(entries):
+        if entry["rank"] is None:
+            code = entry["id"].upper()
+            entry["rank"] = (
+                _TASK_PRIORITY_ORDER.index(code)
+                if code in _TASK_PRIORITY_ORDER
+                else position
+            )
+    return entries
+
+
+def _contract_priority_info(spec, type_definition, stage_data, raw_priority):
+    raw = raw_priority
+    if raw is None:
+        return {"priority": None, "priority_label": None, "priority_rank": None}
+    if not isinstance(raw, str) or not raw.strip():
+        return {"priority": None, "priority_label": None, "priority_rank": None}
+    code = raw.strip()
+    upper = code.upper()
+    definitions = _contract_priorities(spec, type_definition)
+    by_id = {item["id"].upper(): item for item in definitions}
+    definition = by_id.get(upper)
+    if definition is not None:
+        return {
+            "priority": definition["id"],
+            "priority_label": definition.get("label") or definition["id"],
+            "priority_rank": definition.get("rank"),
+        }
+    return {"priority": code, "priority_label": None, "priority_rank": None}
+
+
+def _contract_priority_history(visible_domain):
+    raw = visible_domain.get("priority_history")
+    if not isinstance(raw, list):
+        return []
+    history = []
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        entry = {
+            "from": _contract_text(item.get("from") or item.get("old")),
+            "to": _contract_text(item.get("to") or item.get("new")),
+            "reason": _contract_text(item.get("reason")),
+            "at": item.get("at") if isinstance(item.get("at"), str) else None,
+        }
+        if all(value is None for value in entry.values()):
+            continue
+        history.append(entry)
+        if len(history) >= 200:
+            break
+    return history
+
+
+def _contract_lifecycle_bucket(spec, raw_status):
+    if not isinstance(raw_status, str):
+        return None
+    key = raw_status.strip().lower()
+    if key in _TASK_LIFECYCLE_NORMALIZED:
+        return _TASK_LIFECYCLE_NORMALIZED[key]
+    if isinstance(spec, dict):
+        mapping = spec.get("lifecycle_map")
+        if isinstance(mapping, dict):
+            mapped = mapping.get(key)
+            if isinstance(mapped, str) and mapped in NORMALIZED_STATES:
+                return mapped
+    return None
+
+
+def _contract_task_kind(type_id, type_definition, outcome=None):
+    if isinstance(type_definition, dict):
+        explicit = _contract_text(type_definition.get("kind"))
+        if explicit in {"task", "review"}:
+            return explicit
+    name = (type_id or "").lower()
+    if any(
+        word in name
+        for word in ("review", "verify", "audit", "check", "judge", "approve")
+    ):
+        return "review"
+    if isinstance(type_definition, dict):
+        outcomes = {
+            item.strip().lower()
+            for item in (type_definition.get("outcomes") or ())
+            if isinstance(item, str)
+        }
+        if outcomes & {"accepted", "rejected", "revise", "needs_revision", "approved"}:
+            return "review"
+    return "task"
 
 
 def _empty_counts():
@@ -490,6 +1199,7 @@ def _classify_seat(
     local_by_id,
     blocked_ids,
     superseded,
+    workflow_task=None,
 ):
     key = seat["task_key"]
 
@@ -574,10 +1284,20 @@ def _classify_seat(
         raw_status = result.get("status") if isinstance(result, dict) else (
             result if isinstance(result, str) else None
         )
-        mapped = _map_outcome(raw_status)
         params = {"slot": seat["label"]}
         if isinstance(raw_status, str):
             params["status"] = raw_status
+        wf_mapped = _workflow_outcome_info(raw_status, workflow_task)
+        if wf_mapped is not None:
+            if wf_mapped["next_kind"]:
+                params["next_kind"] = wf_mapped["next_kind"]
+            return _candidate(
+                wf_mapped["normalized"],
+                wf_mapped["outcome"],
+                wf_mapped["reason_code"],
+                params,
+            )
+        mapped = _map_outcome(raw_status)
         if mapped is not None:
             normalized, outcome = mapped
             if normalized == "completed":
@@ -622,6 +1342,7 @@ def normalize_status(
     local_executions=None,
     driver_blocks=None,
     source=None,
+    workflow_task=None,
 ):
     """Return the deterministic normalized status for one task projection.
 
@@ -825,6 +1546,7 @@ def normalize_status(
                 local_by_id=local_by_id,
                 blocked_ids=blocked_ids,
                 superseded=superseded,
+                workflow_task=workflow_task,
             )
             seat_results[(id(event), key)] = result
             seat_states[key] = result["status"]
@@ -952,21 +1674,34 @@ def normalize_status(
         and record.get("record_state") in {"active", "proposal"}
     ):
         raw_status = record.get("status")
-        mapped = _map_outcome(raw_status)
-        if mapped is not None:
-            normalized, outcome = mapped
+        wf_mapped = _workflow_outcome_info(raw_status, workflow_task)
+        if wf_mapped is not None:
+            normalized = wf_mapped["normalized"]
             if not any(candidate["status"] == normalized for candidate in candidates):
-                if normalized == "completed":
-                    code = "record_status_completed"
-                elif normalized == "cancelled":
-                    code = "record_status_cancelled"
-                else:
-                    code = "record_status_needs_attention"
+                params = {"status": raw_status}
+                if wf_mapped["next_kind"]:
+                    params["next_kind"] = wf_mapped["next_kind"]
                 candidate = _candidate(
-                    normalized, outcome, code, {"status": raw_status}
+                    normalized, wf_mapped["outcome"], wf_mapped["reason_code"], params
                 )
                 candidate["scope"] = "record"
                 candidates.append(candidate)
+        else:
+            mapped = _map_outcome(raw_status)
+            if mapped is not None:
+                normalized, outcome = mapped
+                if not any(candidate["status"] == normalized for candidate in candidates):
+                    if normalized == "completed":
+                        code = "record_status_completed"
+                    elif normalized == "cancelled":
+                        code = "record_status_cancelled"
+                    else:
+                        code = "record_status_needs_attention"
+                    candidate = _candidate(
+                        normalized, outcome, code, {"status": raw_status}
+                    )
+                    candidate["scope"] = "record"
+                    candidates.append(candidate)
 
     if not candidates:
         if not event_list:
@@ -1503,6 +2238,1316 @@ def _extract_title_summary(material, record_id, record):
     return f"{material} · {record_id}", None, "fallback"
 
 
+def _workflow_ticket_def(config, material, visible_record):
+    wf = workflow_spec(config)
+    if not wf or wf.get("material") != material:
+        return None, None
+    domain = visible_record.get("domain") if isinstance(visible_record.get("domain"), dict) else {}
+    ticket_kind = domain.get("kind")
+    if not isinstance(ticket_kind, str) or not ticket_kind:
+        return None, None
+    return ticket_kind, workflow_task_definition(config, ticket_kind)
+
+
+def _workflow_is_review(ticket_kind, definition):
+    name = (ticket_kind or "").lower()
+    if any(word in name for word in ("review", "verify", "audit", "check", "judge", "approve")):
+        return True
+    outcomes = {
+        item.strip().lower()
+        for item in (definition.get("outcomes") or ())
+        if isinstance(item, str)
+    }
+    return bool(
+        outcomes & {"accepted", "rejected", "revise", "needs_revision", "approved"}
+    )
+
+
+def _material_label(config, material):
+    states = getattr(config, "states", None)
+    spec = states.get(material) if isinstance(states, dict) else None
+    if isinstance(spec, dict) and isinstance(spec.get("name"), str) and spec["name"].strip():
+        return spec["name"].strip()
+    return material
+
+
+def _contract_lifecycle_analysis(
+    visible_record,
+    visible_domain,
+    claims,
+    executions,
+    instances,
+    local_executions,
+    spec,
+):
+    record_state = visible_record.get("record_state")
+    raw = visible_record.get("status")
+    if raw is None and isinstance(visible_domain, dict):
+        raw = visible_domain.get("lifecycle_status")
+    raw_key = raw.strip().lower() if isinstance(raw, str) and raw.strip() else None
+    active_executions = _active_executions_count(
+        executions, instances, local_executions
+    )
+    has_claim = _claims_present(claims)
+    counts = _empty_counts()
+    reason_params = {}
+
+    if record_state == "void":
+        lifecycle_status = "cancelled"
+        normalized = "cancelled"
+        reason_code = "record_void"
+    elif raw_key in _TASK_TERMINAL_LIFECYCLES:
+        lifecycle_status = raw_key
+        normalized = _TASK_LIFECYCLE_NORMALIZED[raw_key]
+        reason_code = f"lifecycle_{raw_key}"
+    elif active_executions > 0:
+        lifecycle_status = "active"
+        normalized = "active"
+        reason_code = "execution_active"
+        reason_params = {"count": active_executions}
+    elif has_claim:
+        lifecycle_status = "claimed"
+        normalized = "active"
+        reason_code = "claim_active"
+    elif raw_key in _TASK_LIFECYCLE_NORMALIZED:
+        lifecycle_status = raw_key
+        normalized = _TASK_LIFECYCLE_NORMALIZED[raw_key]
+        reason_code = f"lifecycle_{raw_key}"
+    elif raw_key:
+        mapped = _contract_lifecycle_bucket(spec, raw_key)
+        lifecycle_status = raw_key
+        normalized = mapped or "unknown"
+        reason_code = f"lifecycle_{raw_key}" if mapped else "lifecycle_unmapped"
+    else:
+        lifecycle_status = "unknown"
+        normalized = "unknown"
+        reason_code = "missing_lifecycle"
+
+    if normalized in counts:
+        counts[normalized] = 1
+    return {
+        "normalized": normalized,
+        "outcome": None,
+        "raw_status": raw,
+        "record_state": record_state,
+        "reason_code": reason_code,
+        "reason_params": reason_params,
+        "counts_by_status": counts,
+        "seat_states": {},
+        "lifecycle_status": lifecycle_status,
+        "lifecycle_status_raw": raw,
+        "active_executions": active_executions,
+        "has_claim": has_claim,
+    }
+
+
+def _contract_claim_count(claims):
+    count = 0
+    if isinstance(claims, Mapping):
+        values = claims.values()
+    else:
+        values = claims or ()
+    for value in values:
+        if (
+            isinstance(value, (list, tuple))
+            and len(value) == 2
+            and isinstance(value[1], dict)
+        ):
+            value = value[1]
+        if isinstance(value, dict):
+            count += 1
+    return count
+
+
+def _contract_claim_view(claims):
+    values = claims or ()
+    if isinstance(claims, Mapping):
+        values = claims.items()
+    for item in values:
+        claim = item[1] if isinstance(item, (list, tuple)) and len(item) == 2 else item
+        if not isinstance(claim, dict):
+            continue
+        view = {
+            field: claim.get(field)
+            for field in (
+                "claim_id",
+                "instance_id",
+                "node_id",
+                "role_id",
+                "claimed_at",
+                "mode",
+            )
+            if claim.get(field) is not None
+        }
+        return view
+    return None
+
+
+def _contract_assignee_view(
+    config, visible_domain, type_definition, stage_data, claim_view, executions
+):
+    raw = visible_domain.get("assignee") if isinstance(visible_domain, dict) else None
+    role_id = None
+    instance_id = None
+    display = None
+    if isinstance(raw, str) and raw.strip():
+        role_id = raw.strip()
+    elif isinstance(raw, dict):
+        role_id = _contract_text(
+            raw.get("role_id") or raw.get("role") or raw.get("id")
+        )
+        instance_id = _contract_text(raw.get("instance_id"))
+        display = _contract_text(raw.get("label") or raw.get("name"))
+    if role_id is None and isinstance(claim_view, dict):
+        role_id = _contract_text(claim_view.get("role_id"))
+        instance_id = instance_id or _contract_text(claim_view.get("instance_id"))
+    if role_id is None:
+        for entry in executions or ():
+            execution = (
+                entry[1]
+                if isinstance(entry, (list, tuple)) and len(entry) == 2
+                else entry
+            )
+            if not isinstance(execution, dict):
+                continue
+            role_id = _contract_text(execution.get("role_id"))
+            instance_id = instance_id or _contract_text(execution.get("instance_id"))
+            if role_id or instance_id:
+                break
+    if role_id is None and instance_id is None and display is None:
+        return None
+    role_label = _role_label(config, role_id) if role_id else display
+    if role_id and not role_label:
+        role_label = role_id
+    return {
+        "role_id": role_id,
+        "role_label": role_label,
+        "instance_id": instance_id,
+    }
+
+
+def _contract_dispatch_view(
+    visible_domain,
+    type_definition,
+    stage_data,
+    claims,
+    lifecycle_status,
+    normalized_status,
+):
+    raw = visible_domain.get("dispatch") if isinstance(visible_domain, dict) else None
+    mode = None
+    label = None
+    if isinstance(raw, str):
+        mode = _contract_text(raw)
+    elif isinstance(raw, dict):
+        mode = _contract_text(raw.get("mode") or raw.get("kind"))
+        label = _contract_text(raw.get("label") or raw.get("title"))
+    claim_state = None
+    if _claims_present(claims):
+        claim_state = "claimed"
+    elif mode == "claimed":
+        if (
+            lifecycle_status in _TASK_TERMINAL_LIFECYCLES
+            or normalized_status in {"completed", "cancelled"}
+        ):
+            claim_state = "unavailable"
+        else:
+            claim_state = "claimable"
+    dispatch = {"mode": mode, "claim_state": claim_state}
+    if label:
+        dispatch["label"] = label
+    return dispatch
+
+
+def _contract_stage_summary(stage_entry, total, raw_stage_id):
+    if isinstance(stage_entry, dict):
+        return {
+            "id": stage_entry["id"],
+            "title": stage_entry["title"],
+            "index": stage_entry["index"],
+            "total": total,
+        }
+    raw = raw_stage_id if isinstance(raw_stage_id, str) and raw_stage_id else None
+    return {"id": raw, "title": raw, "index": None, "total": total}
+
+
+def _contract_stage_detail(stage_entry, total, raw_stage_id, attempt=None):
+    if isinstance(stage_entry, dict):
+        return {
+            "id": stage_entry["id"],
+            "title": stage_entry["title"],
+            "description": stage_entry.get("description"),
+            "index": stage_entry["index"],
+            "total": total,
+            "known": True,
+            "attempt": attempt,
+            "result_schema": copy.deepcopy(stage_entry.get("result_schema") or []),
+            "routes": copy.deepcopy(stage_entry.get("routes") or []),
+        }
+    raw = raw_stage_id if isinstance(raw_stage_id, str) and raw_stage_id else None
+    return {
+        "id": raw,
+        "title": raw,
+        "description": None,
+        "index": None,
+        "total": total,
+        "known": False,
+        "attempt": attempt,
+        "result_schema": [],
+        "routes": [],
+    }
+
+
+def _contract_ref_values(raw):
+    ref = _source_tuple(raw)
+    if ref is None and isinstance(raw, Mapping):
+        material = raw.get("material")
+        record_id = raw.get("record_id") or raw.get("id")
+        if (
+            isinstance(material, str)
+            and material
+            and isinstance(record_id, str)
+            and record_id
+        ):
+            ref = (material, record_id)
+    if ref is None:
+        return None
+    material, record_id = ref
+    pinned = _pin_revision(raw) if isinstance(raw, dict) else None
+    kind = _contract_text(raw.get("kind")) if isinstance(raw, dict) else None
+    return material, record_id, pinned, kind
+
+
+def _contract_ref_projection(
+    raw,
+    *,
+    state,
+    operator,
+    acl,
+    subject_cache,
+    open_task,
+    config,
+):
+    extracted = _contract_ref_values(raw)
+    if extracted is None:
+        return None
+    material, record_id, pinned, kind = extracted
+    result = {"material": material, "record_id": record_id, "readable": False}
+    if kind:
+        result["kind"] = kind
+    if state is None:
+        return result
+    cache = subject_cache if isinstance(subject_cache, dict) else {}
+    ref = (material, record_id)
+    if ref not in cache:
+        cache[ref] = _source_context(state, operator, acl, material, record_id)
+    context = cache[ref]
+    if context is None:
+        return result
+    raw_record, visible_record = context
+    current = raw_record.get("_revision")
+    if not isinstance(current, int) or isinstance(current, bool):
+        current = None
+    record_state = visible_record.get("record_state")
+    title, _summary, _source = _extract_title_summary(
+        material, record_id, visible_record
+    )
+    stale = bool(
+        open_task
+        and (
+            record_state != "active"
+            or (
+                pinned is not None
+                and current is not None
+                and current != pinned
+            )
+        )
+    )
+    states = getattr(config, "states", None)
+    schema = states.get(material) if isinstance(states, dict) else None
+    show_in_web = bool(
+        isinstance(schema, dict) and schema.get("show_in_web", True)
+    )
+    result.update({
+        "readable": True,
+        "title": title,
+        "pinned_revision": pinned,
+        "current_revision": current,
+        "record_state": record_state,
+        "stale": stale,
+        "show_in_web": show_in_web,
+    })
+    return result
+
+
+def _contract_raw_evidence_refs(visible_domain, stage_entries):
+    raw_refs = []
+    top = visible_domain.get("evidence_refs")
+    if isinstance(top, list):
+        raw_refs.extend(top)
+    for entry in stage_entries:
+        refs = entry.get("evidence_refs")
+        if isinstance(refs, list):
+            raw_refs.extend(refs)
+    unique = []
+    seen = set()
+    for raw in raw_refs:
+        extracted = _contract_ref_values(raw)
+        if extracted is None:
+            continue
+        key = (extracted[0], extracted[1])
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append(raw)
+    return unique
+
+
+def _contract_stage_result_entries(visible_domain):
+    raw = visible_domain.get("stage_results")
+    if not isinstance(raw, list):
+        return []
+    entries = []
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        refs = item.get("evidence_refs")
+        entry = {
+            "stage": _contract_text(item.get("stage") or item.get("stage_id")),
+            "attempt": _contract_int(item.get("attempt")),
+            "outcome": (
+                item.get("outcome")
+                if isinstance(item.get("outcome"), str)
+                else None
+            ),
+            "result": (
+                _sanitize_public_value(item.get("result"))
+                if "result" in item
+                else None
+            ),
+            "reason": _contract_text(item.get("reason")),
+            "evidence_refs": list(refs) if isinstance(refs, list) else [],
+            "at": item.get("at") if isinstance(item.get("at"), str) else None,
+            "actor": (
+                _sanitize_public_value(item.get("actor"))
+                if isinstance(item.get("actor"), (dict, list, str))
+                else None
+            ),
+            "transition": (
+                _sanitize_public_value(item.get("transition"))
+                if isinstance(item.get("transition"), (dict, list, str))
+                else None
+            ),
+        }
+        entries.append(entry)
+    if entries and all(
+        isinstance(entry.get("at"), str) and entry.get("at")
+        for entry in entries
+    ):
+        entries.sort(key=lambda entry: entry["at"])
+    return entries
+
+
+def _contract_project_stage_results(
+    stage_entries,
+    *,
+    state,
+    operator,
+    acl,
+    subject_cache,
+    open_task,
+    config,
+):
+    projected = []
+    for entry in stage_entries:
+        copy_entry = {
+            key: value
+            for key, value in entry.items()
+            if key != "evidence_refs"
+        }
+        refs = []
+        for raw in entry.get("evidence_refs") or ():
+            view = _contract_ref_projection(
+                raw,
+                state=state,
+                operator=operator,
+                acl=acl,
+                subject_cache=subject_cache,
+                open_task=open_task,
+                config=config,
+            )
+            if view is not None:
+                refs.append(view)
+        copy_entry["evidence_refs"] = refs
+        projected.append(copy_entry)
+    return projected
+
+
+def _contract_evidence_projection(
+    visible_domain,
+    stage_entries,
+    *,
+    state,
+    operator,
+    acl,
+    subject_cache,
+    open_task,
+    config,
+):
+    refs = []
+    for raw in _contract_raw_evidence_refs(visible_domain, stage_entries):
+        view = _contract_ref_projection(
+            raw,
+            state=state,
+            operator=operator,
+            acl=acl,
+            subject_cache=subject_cache,
+            open_task=open_task,
+            config=config,
+        )
+        if view is not None:
+            refs.append(view)
+    return refs
+
+
+def _contract_outcome_label(type_definition, outcome):
+    if not isinstance(outcome, str) or not outcome:
+        return None
+    _outcomes, labels = _contract_outcome_defs(type_definition or {})
+    return labels.get(outcome)
+
+
+def _contract_transfer_info(
+    visible_domain,
+    stage_entries,
+    *,
+    state,
+    operator,
+    acl,
+    subject_cache,
+    config,
+):
+    candidate = None
+    at = None
+    reason = None
+    if isinstance(visible_domain, dict):
+        explicit = (
+            visible_domain.get("transfer")
+            or visible_domain.get("transfer_link")
+            or visible_domain.get("transferred_to")
+        )
+        if isinstance(explicit, (dict, str)):
+            candidate = explicit
+    if candidate is None:
+        for entry in reversed(stage_entries):
+            transition = entry.get("transition")
+            if isinstance(transition, dict):
+                nested_transfer = transition.get("transfer")
+                if isinstance(nested_transfer, dict):
+                    candidate = {**nested_transfer, "action": "transfer"}
+                    at = entry.get("at")
+                    reason = entry.get("reason")
+                    break
+                action = str(
+                    transition.get("action")
+                    or transition.get("kind")
+                    or transition.get("type")
+                    or ""
+                ).strip().lower()
+                if action in {"transfer", "handoff", "delegate"} or any(
+                    key in transition
+                    for key in (
+                        "task_ref",
+                        "target_task_id",
+                        "to_task",
+                        "transfer_to",
+                        "task_id",
+                    )
+                ):
+                    candidate = transition
+                    at = entry.get("at")
+                    reason = entry.get("reason")
+                    break
+            elif isinstance(transition, str) and transition.strip().lower() in {
+                "transfer",
+                "handoff",
+            }:
+                candidate = {"action": "transfer"}
+                at = entry.get("at")
+                reason = entry.get("reason")
+                break
+    if candidate is None:
+        return None
+    raw = candidate if isinstance(candidate, dict) else {"target": candidate}
+    target = (
+        raw.get("target_task")
+        or raw.get("to_task")
+        or raw.get("task_ref")
+        or raw.get("target")
+        or raw.get("to")
+        or raw.get("transfer_to")
+    )
+    target_task_id = _contract_text(
+        raw.get("target_task_id") or raw.get("to_task_id")
+    )
+    if (
+        target_task_id is None
+        and isinstance(raw.get("task_id"), str)
+        and raw["task_id"].startswith(TASK_ID_PREFIX)
+    ):
+        target_task_id = raw["task_id"].strip()
+    ref = _source_tuple(target)
+    if ref is None and isinstance(target, Mapping):
+        material = target.get("material")
+        record_id = target.get("record_id") or target.get("id")
+        if (
+            isinstance(material, str)
+            and material
+            and isinstance(record_id, str)
+            and record_id
+        ):
+            ref = (material, record_id)
+    if target_task_id and ref is None:
+        try:
+            ref = decode_task_id(target_task_id)
+        except ResearchError:
+            ref = None
+    if ref is not None and target_task_id is None:
+        try:
+            target_task_id = encode_task_id(ref[0], ref[1])
+        except ResearchError:
+            target_task_id = None
+    result = {
+        "target_task_id": target_task_id,
+        "target": (
+            {"material": ref[0], "record_id": ref[1]} if ref is not None else None
+        ),
+        "readable": False,
+        "at": (
+            at
+            if isinstance(at, str)
+            else (raw.get("at") if isinstance(raw.get("at"), str) else None)
+        ),
+        "reason": _contract_text(raw.get("reason")) or reason,
+    }
+    role = _contract_text(
+        raw.get("role") or raw.get("assignee") or raw.get("to_role")
+    )
+    if role:
+        result["assignee"] = {
+            "role_id": role,
+            "role_label": _role_label(config, role),
+        }
+    stage_id = _contract_text(raw.get("stage") or raw.get("to_stage"))
+    if stage_id:
+        result["stage_id"] = stage_id
+    if ref is not None and state is not None:
+        cache = subject_cache if isinstance(subject_cache, dict) else {}
+        if ref not in cache:
+            cache[ref] = _source_context(state, operator, acl, ref[0], ref[1])
+        context = cache[ref]
+        if context is not None:
+            _raw_target, visible_target = context
+            title, _summary, _source = _extract_title_summary(
+                ref[0], ref[1], visible_target
+            )
+            result["readable"] = True
+            result["title"] = title
+    return result
+
+
+def _contract_task_type_view(config, spec, type_id, type_definition):
+    if not isinstance(type_id, str) or not type_id:
+        return None
+    entries = (
+        _contract_stage_entries(type_definition)
+        if isinstance(type_definition, dict)
+        else []
+    )
+    outcomes, labels = _contract_outcome_defs(type_definition or {}, entries)
+    stages = []
+    for entry in entries:
+        stages.append({
+            "id": entry["id"],
+            "title": entry["title"],
+            "description": entry["description"],
+            "guide": entry["guide"],
+            "index": entry["index"],
+            "assignee": entry["assignee"],
+            "assignee_label": (
+                _role_label(config, entry["assignee"])
+                if entry.get("assignee")
+                else None
+            ),
+            "dispatch": entry["dispatch"],
+            "preemptible": entry["preemptible"],
+            "priority": entry["priority"],
+            "result_schema": copy.deepcopy(entry["result_schema"]),
+            "routes": copy.deepcopy(entry["routes"]),
+        })
+    input_schema = (
+        _contract_field_schema(type_definition.get("input"))
+        if isinstance(type_definition, dict)
+        else []
+    )
+    return {
+        "id": type_id,
+        "title": _contract_type_title(type_definition, type_id),
+        "description": _contract_type_description(type_definition),
+        "guide": (
+            _contract_text(type_definition.get("guide"))
+            if isinstance(type_definition, dict)
+            else None
+        ),
+        "known": isinstance(type_definition, dict),
+        "initial_stage": _contract_initial_stage(type_definition, entries),
+        "assignee": (
+            _contract_text(type_definition.get("assignee"))
+            if isinstance(type_definition, dict)
+            else None
+        ),
+        "dispatch": (
+            _contract_text(type_definition.get("dispatch"))
+            if isinstance(type_definition, dict)
+            else None
+        ),
+        "preemptible": (
+            _contract_bool(type_definition.get("preemptible"))
+            if isinstance(type_definition, dict)
+            else None
+        ),
+        "initial_priority": (
+            _contract_text(type_definition.get("initial_priority"))
+            if isinstance(type_definition, dict)
+            else None
+        ),
+        "input_schema": input_schema,
+        "stages": stages,
+        "outcomes": outcomes,
+        "outcome_labels": labels,
+        "priorities": _contract_priorities(spec, type_definition),
+    }
+
+
+def _build_contract_task_view(
+    *,
+    config,
+    material,
+    record_id,
+    raw_record,
+    visible_record,
+    events,
+    claims,
+    executions,
+    instances,
+    local_executions,
+    driver_blocks,
+    state=None,
+    operator=False,
+    acl=None,
+    subject_cache=None,
+    include_detail=False,
+):
+    spec = _task_contract_spec(config) or {}
+    visible_domain = (
+        visible_record.get("domain")
+        if isinstance(visible_record.get("domain"), dict)
+        else {}
+    )
+    type_id = _contract_text(visible_domain.get("kind"))
+    type_definition = _contract_type_definition(spec, type_id)
+    type_title = _contract_type_title(type_definition, type_id) if type_id else None
+    type_description = (
+        _contract_type_description(type_definition) if type_id else None
+    )
+    stage_entries = _contract_stage_entries(type_definition)
+    stage_by_id = {entry["id"]: entry for entry in stage_entries}
+    raw_stage_id = _contract_text(visible_domain.get("stage"))
+    stage_entry = stage_by_id.get(raw_stage_id) if raw_stage_id else None
+    stage_attempt = _contract_int(visible_domain.get("stage_attempt"))
+
+    claims_for_lifecycle = claims if isinstance(claims, (list, tuple, Mapping)) else ()
+    executions_for_lifecycle = executions if isinstance(executions, (list, tuple)) else ()
+    lifecycle = _contract_lifecycle_analysis(
+        visible_record,
+        visible_domain,
+        claims_for_lifecycle,
+        executions_for_lifecycle,
+        instances,
+        local_executions,
+        spec,
+    )
+    claim_view = _contract_claim_view(claims)
+    assignee = _contract_assignee_view(
+        config,
+        visible_domain,
+        type_definition,
+        stage_entry,
+        claim_view,
+        executions,
+    )
+    dispatch = _contract_dispatch_view(
+        visible_domain,
+        type_definition,
+        stage_entry,
+        claims,
+        lifecycle["lifecycle_status"],
+        lifecycle["normalized"],
+    )
+    outcome = (
+        visible_domain.get("outcome")
+        if isinstance(visible_domain.get("outcome"), str)
+        else None
+    )
+    outcome_label = _contract_outcome_label(type_definition, outcome)
+    priority = _contract_priority_info(
+        spec,
+        type_definition,
+        stage_entry,
+        visible_domain.get("priority"),
+    )
+
+    title, summary, title_source = _extract_title_summary(
+        material, record_id, visible_record
+    )
+    if title_source == "fallback" and type_title:
+        title = f"{type_title} · {record_id}"[:240]
+        title_source = "task_type"
+
+    kind = _contract_task_kind(type_id, type_definition, outcome)
+    kind_label = _KIND_LABELS.get(kind, kind)
+
+    role_ids = set()
+    for event in events or ():
+        if not isinstance(event, dict):
+            continue
+        event_roles = event.get("roles")
+        if isinstance(event_roles, dict):
+            role_ids.update(
+                role for role in event_roles if isinstance(role, str) and role
+            )
+    if assignee and assignee.get("role_id"):
+        role_ids.add(assignee["role_id"])
+    if isinstance(claim_view, dict) and claim_view.get("role_id"):
+        role_ids.add(claim_view["role_id"])
+    if isinstance(stage_entry, dict) and stage_entry.get("assignee"):
+        role_ids.add(stage_entry["assignee"])
+    if isinstance(type_definition, dict) and type_definition.get("assignee"):
+        role_ids.add(type_definition["assignee"])
+    for entry in executions or ():
+        execution = (
+            entry[1]
+            if isinstance(entry, (list, tuple)) and len(entry) == 2
+            else entry
+        )
+        if isinstance(execution, dict) and isinstance(execution.get("role_id"), str):
+            role_ids.add(execution["role_id"])
+    roles = [
+        {"id": role_id, "label": _role_label(config, role_id)}
+        for role_id in sorted(role_ids)
+    ]
+
+    stage_result_entries = _contract_stage_result_entries(visible_domain)
+    evidence_raw_count = len(
+        _contract_raw_evidence_refs(visible_domain, stage_result_entries)
+    )
+    claim_count = _contract_claim_count(claims)
+    assignments_count = claim_count
+    if not assignments_count and assignee and assignee.get("role_id"):
+        assignments_count = 1
+    elif not assignments_count and (executions or claim_view):
+        assignments_count = 1
+
+    rule_ids = sorted({
+        event.get("trigger_id")
+        for event in events or ()
+        if isinstance(event, dict)
+        and isinstance(event.get("trigger_id"), str)
+        and event.get("trigger_id")
+    })
+    view = {
+        "task_id": encode_task_id(material, record_id),
+        "projection": _TASK_CONTRACT_PROJECTION,
+        "title": title,
+        "title_source": title_source,
+        "summary": summary,
+        "kind": kind,
+        "kind_label": kind_label,
+        "type_id": type_id,
+        "type_title": type_title,
+        "type_description": type_description,
+        "source": {
+            "material": material,
+            "record_id": record_id,
+            "rule_ids": rule_ids,
+        },
+        "lifecycle_status": lifecycle["lifecycle_status"],
+        "lifecycle_status_raw": lifecycle["lifecycle_status_raw"],
+        "normalized_status": lifecycle["normalized"],
+        "outcome": outcome,
+        "outcome_label": outcome_label,
+        "status_reason_code": lifecycle["reason_code"],
+        "status_reason_params": copy.deepcopy(lifecycle["reason_params"]),
+        "raw_status": visible_record.get("status"),
+        "record_state": visible_record.get("record_state"),
+        "created_at": visible_record.get("created_at"),
+        "updated_at": visible_record.get("updated_at"),
+        "revision": raw_record.get("_revision") if isinstance(raw_record, dict) else None,
+        "priority": priority["priority"],
+        "priority_label": priority["priority_label"],
+        "priority_rank": priority["priority_rank"],
+        "stage": _contract_stage_summary(stage_entry, len(stage_entries), raw_stage_id),
+        "dispatch": dispatch,
+        "assignee": assignee,
+        "roles": roles,
+        "active_executions": lifecycle["active_executions"],
+        "assignments_count": assignments_count,
+        "stage_results_count": len(stage_result_entries),
+        "evidence_refs_count": evidence_raw_count,
+        "occurrences_count": len(events or ()),
+        "actions": [],
+    }
+
+    if include_detail:
+        cache = subject_cache if isinstance(subject_cache, dict) else {}
+        open_task = (
+            lifecycle["lifecycle_status"] not in _TASK_TERMINAL_LIFECYCLES
+            and lifecycle["normalized"] not in {"completed", "cancelled"}
+        )
+        detail_stage = _contract_stage_detail(
+            stage_entry, len(stage_entries), raw_stage_id, attempt=stage_attempt
+        )
+        if isinstance(stage_entry, dict):
+            detail_stage["assignee"] = stage_entry.get("assignee")
+            detail_stage["assignee_label"] = (
+                _role_label(config, stage_entry["assignee"])
+                if stage_entry.get("assignee")
+                else None
+            )
+            detail_stage["dispatch"] = stage_entry.get("dispatch")
+        projected_results = _contract_project_stage_results(
+            stage_result_entries,
+            state=state,
+            operator=operator,
+            acl=acl,
+            subject_cache=cache,
+            open_task=open_task,
+            config=config,
+        )
+        evidence_refs = _contract_evidence_projection(
+            visible_domain,
+            stage_result_entries,
+            state=state,
+            operator=operator,
+            acl=acl,
+            subject_cache=cache,
+            open_task=open_task,
+            config=config,
+        )
+        waiting_raw = visible_domain.get("waiting_reason")
+        waiting_reason = (
+            _sanitize_public_value(waiting_raw)
+            if isinstance(waiting_raw, (str, dict, list))
+            else None
+        )
+        view.update({
+            "stage": detail_stage,
+            "task_type": _contract_task_type_view(
+                config, spec, type_id, type_definition
+            ),
+            "stage_results": projected_results,
+            "priority_history": _contract_priority_history(visible_domain),
+            "waiting_reason": waiting_reason,
+            "input": _visible_domain_block(visible_domain, "input"),
+            "evidence_refs": evidence_refs,
+            "claim": claim_view,
+            "transfer": _contract_transfer_info(
+                visible_domain,
+                stage_result_entries,
+                state=state,
+                operator=operator,
+                acl=acl,
+                subject_cache=cache,
+                config=config,
+            ),
+        })
+    return view, lifecycle
+
+
+def _build_task_contract_summary(config, views):
+    spec = _task_contract_spec(config)
+    if spec is None:
+        return None
+    material = _task_contract_material(config)
+    types_out = []
+    for type_id, definition in _contract_types(spec).items():
+        if not isinstance(type_id, str) or not type_id:
+            continue
+        type_definition = definition if isinstance(definition, dict) else {}
+        entries = _contract_stage_entries(type_definition)
+        outcomes, labels = _contract_outcome_defs(type_definition, entries)
+        types_out.append({
+            "id": type_id,
+            "title": _contract_type_title(type_definition, type_id),
+            "description": _contract_type_description(type_definition),
+            "initial_stage": _contract_initial_stage(type_definition, entries),
+            "stages": [
+                {
+                    "id": entry["id"],
+                    "title": entry["title"],
+                    "description": entry["description"],
+                    "index": entry["index"],
+                }
+                for entry in entries
+            ],
+            "outcomes": outcomes,
+            "outcome_labels": labels,
+        })
+    return {
+        "material": material,
+        "material_label": _material_label(config, material),
+        "types": types_out,
+        "priorities": _contract_priorities(spec),
+    }
+
+
+def _subject_info(
+    state,
+    operator,
+    acl,
+    config,
+    visible_record,
+    raw_status,
+    normalized_status,
+    subject_cache,
+):
+    domain = visible_record.get("domain") if isinstance(visible_record.get("domain"), dict) else {}
+    ref = _source_tuple(domain.get("subject"))
+    if ref is None:
+        return None
+    sub_mat, sub_id = ref
+    pinned = domain.get("subject_revision")
+    if not isinstance(pinned, int) or isinstance(pinned, bool):
+        pinned = None
+    mat_label = _material_label(config, sub_mat)
+    if ref not in subject_cache:
+        subject_cache[ref] = _source_context(state, operator, acl, sub_mat, sub_id)
+    context = subject_cache[ref]
+    states = getattr(config, "states", None)
+    schema = states.get(sub_mat) if isinstance(states, dict) else None
+    show_in_web = bool(isinstance(schema, dict) and schema.get("show_in_web", True))
+    if context is None:
+        return {
+            "material": sub_mat,
+            "material_label": mat_label,
+            "record_id": sub_id,
+            "title": None,
+            "readable": False,
+            "show_in_web": False,
+            "pinned_revision": pinned,
+            "current_revision": None,
+            "record_state": None,
+            "stale": False,
+        }
+    raw_sub, vis_sub = context
+    sub_title, _sub_summary, _sub_src = _extract_title_summary(sub_mat, sub_id, vis_sub)
+    current_rev = raw_sub.get("_revision")
+    if not isinstance(current_rev, int) or isinstance(current_rev, bool):
+        current_rev = None
+    sub_state = vis_sub.get("record_state")
+    still_open = raw_status == "pending" and normalized_status in {
+        "pending",
+        "active",
+        "waiting",
+        "needs_attention",
+    }
+    stale = bool(
+        still_open
+        and (
+            sub_state != "active"
+            or (
+                pinned is not None
+                and current_rev is not None
+                and current_rev != pinned
+            )
+        )
+    )
+    return {
+        "material": sub_mat,
+        "material_label": mat_label,
+        "record_id": sub_id,
+        "title": sub_title,
+        "readable": True,
+        "show_in_web": show_in_web,
+        "pinned_revision": pinned,
+        "current_revision": current_rev,
+        "record_state": sub_state,
+        "stale": stale,
+    }
+
+
+def _parent_info(visible_record):
+    domain = visible_record.get("domain") if isinstance(visible_record.get("domain"), dict) else {}
+    ref = _source_tuple(domain.get("parent"))
+    if ref is None:
+        return None
+    parent_mat, parent_id = ref
+    return {
+        "material": parent_mat,
+        "record_id": parent_id,
+        "task_id": encode_task_id(parent_mat, parent_id),
+    }
+
+
+def _pin_ref(pin):
+    ref = _source_tuple(pin)
+    if ref is not None:
+        return ref
+    if isinstance(pin, dict):
+        material, record_id = pin.get("material"), pin.get("record_id")
+        if (
+            isinstance(material, str)
+            and material
+            and isinstance(record_id, str)
+            and record_id
+        ):
+            return material, record_id
+    return None
+
+
+def _pin_revision(pin):
+    if not isinstance(pin, dict):
+        return None
+    for key in ("revision", "pinned_revision"):
+        value = pin.get(key)
+        if isinstance(value, int) and not isinstance(value, bool):
+            return value
+    return None
+
+
+def _visible_domain_block(domain, key):
+    """Copy one optional domain block from the ACL-projected record."""
+    if not isinstance(domain, dict) or key not in domain:
+        return {}
+    value = domain.get(key)
+    if value is None:
+        return {}
+    return _sanitize_public_value(value)
+
+
+def _input_pins_info(
+    visible_record,
+    *,
+    ticket_status,
+    state=None,
+    operator=False,
+    acl=None,
+    subject_cache=None,
+):
+    """Resolve pinned references without leaking unreadable record content."""
+    domain = (
+        visible_record.get("domain")
+        if isinstance(visible_record, dict)
+        else None
+    )
+    domain = domain if isinstance(domain, dict) else {}
+    pins = domain.get("pins")
+    if not isinstance(pins, dict):
+        return []
+    ticket_open = ticket_status in _OPEN_TICKET_STATUSES
+    cache = subject_cache if subject_cache is not None else {}
+    result = []
+    for field_name, pin in pins.items():
+        if not isinstance(field_name, str) or not field_name or field_name.startswith("_"):
+            continue
+        ref = _pin_ref(pin)
+        if ref is None:
+            continue
+        material, record_id = ref
+        pinned = _pin_revision(pin)
+        context = None
+        if state is not None:
+            if ref not in cache:
+                cache[ref] = _source_context(state, operator, acl, material, record_id)
+            context = cache[ref]
+        if context is None:
+            result.append({
+                "field": field_name,
+                "material": material,
+                "record_id": record_id,
+                "pinned_revision": pinned,
+                "current_revision": None,
+                "record_state": None,
+                "stale": False,
+                "readable": False,
+            })
+            continue
+        raw_pin, visible_pin = context
+        current = raw_pin.get("_revision")
+        if not isinstance(current, int) or isinstance(current, bool):
+            current = None
+        record_state = (
+            visible_pin.get("record_state")
+            if isinstance(visible_pin, dict)
+            else None
+        )
+        voided = isinstance(record_state, str) and record_state != "active"
+        stale = bool(
+            ticket_open
+            and (
+                voided
+                or (
+                    pinned is not None
+                    and current is not None
+                    and current != pinned
+                )
+            )
+        )
+        result.append({
+            "field": field_name,
+            "material": material,
+            "record_id": record_id,
+            "pinned_revision": pinned,
+            "current_revision": current,
+            "record_state": record_state,
+            "stale": stale,
+            "readable": True,
+        })
+    return result
+
+
+def _build_workflow_chain_index(wf_material, visible_records):
+    """Compute chain step, latest flag, and chain size across visible workflow tickets."""
+    if not wf_material:
+        return {}, {}, {}
+    parent_of = {}
+    children_of = {}
+    wf_refs = set()
+    for ref, visible_record in visible_records.items():
+        if ref[0] != wf_material:
+            continue
+        wf_refs.add(ref)
+        parent = _parent_info(visible_record)
+        if parent is not None:
+            p_ref = (parent["material"], parent["record_id"])
+            if p_ref in visible_records and p_ref != ref:
+                parent_of[ref] = p_ref
+                children_of.setdefault(p_ref, []).append(ref)
+
+    meta = {}
+    size_cache = {}
+    for ref in wf_refs:
+        step = 1
+        cursor = ref
+        seen = {ref}
+        while cursor in parent_of and parent_of[cursor] not in seen:
+            cursor = parent_of[cursor]
+            seen.add(cursor)
+            step += 1
+        root = cursor
+        if root not in size_cache:
+            visited = {root}
+            stack = [root]
+            while stack:
+                node = stack.pop()
+                for child in children_of.get(node, ()):
+                    if child not in visited:
+                        visited.add(child)
+                        stack.append(child)
+            size_cache[root] = len(visited)
+        meta[ref] = {
+            "chain_step": step,
+            "is_latest_in_chain": len(children_of.get(ref, ())) == 0,
+            "chain_size": size_cache[root],
+            "root_ref": root,
+        }
+    return meta, parent_of, children_of
+
+
+def _build_workflow_summary(config, views):
+    wf = workflow_spec(config)
+    if not wf:
+        return None
+    material = wf["material"]
+    counts = {
+        task_kind: {
+            "total": 0,
+            "open_count": 0,
+            "active_count": 0,
+            "pending_count": 0,
+            "waiting_count": 0,
+            "needs_attention_count": 0,
+            "completed_count": 0,
+        }
+        for task_kind in wf["tasks"]
+    }
+    for view in views:
+        wf_view = view.get("workflow")
+        if not isinstance(wf_view, dict):
+            continue
+        tk = wf_view.get("ticket_kind")
+        if tk not in counts:
+            continue
+        bucket = counts[tk]
+        bucket["total"] += 1
+        st = view.get("normalized_status")
+        if st == "active":
+            bucket["active_count"] += 1
+            bucket["open_count"] += 1
+        elif st == "pending":
+            bucket["pending_count"] += 1
+            bucket["open_count"] += 1
+        elif st == "waiting":
+            bucket["waiting_count"] += 1
+            bucket["open_count"] += 1
+        elif st == "needs_attention":
+            bucket["needs_attention_count"] += 1
+            bucket["open_count"] += 1
+        elif st == "completed":
+            bucket["completed_count"] += 1
+
+    tasks_out = []
+    for task_kind, definition in wf["tasks"].items():
+        sub = definition.get("subject")
+        routes, flat_on_result = _workflow_routes_and_flat(definition)
+        tasks_out.append({
+            "kind": task_kind,
+            "title": _workflow_title(definition, task_kind),
+            "description": _workflow_description(definition),
+            "guide": definition.get("guide") if isinstance(definition.get("guide"), str) else None,
+            "input_schema": _workflow_field_schema(definition.get("input")),
+            "output_schema": _workflow_field_schema(definition.get("output")),
+            "routes": routes,
+            "assignee": definition["assignee"],
+            "assignee_label": _role_label(config, definition["assignee"]),
+            "subject": sub,
+            "subject_label": _material_label(config, sub) if isinstance(sub, str) and sub else None,
+            "outcomes": list(definition.get("outcomes") or ()),
+            "on_result": flat_on_result,
+            "claim": definition.get("claim", "active"),
+            "max_claims": definition.get("max_claims"),
+            **counts[task_kind],
+        })
+
+    watchers_out = []
+    for wid, rule in (wf.get("watchers") or {}).items():
+        mat = rule["material"]
+        watchers_out.append({
+            "id": wid,
+            "material": mat,
+            "material_label": _material_label(config, mat),
+            "where": dict(rule.get("where") or {}),
+            "open": rule["open"],
+        })
+
+    return {
+        "material": material,
+        "material_label": _material_label(config, material),
+        "tasks": tasks_out,
+        "watchers": watchers_out,
+    }
+
+
 def _event_rule(config, event):
     raw = getattr(config, "raw", None)
     triggers = raw.get("triggers") if isinstance(raw, dict) else None
@@ -1580,6 +3625,11 @@ def _build_task_view(
     driver_blocks,
     evaluator,
     include_candidates,
+    state=None,
+    operator=False,
+    acl=None,
+    subject_cache=None,
+    chain_meta=None,
 ):
     try:
         requirements = requirements_from_record(visible_record)
@@ -1592,17 +3642,22 @@ def _build_task_view(
             "details": exc.details,
         }
 
+    wf_ticket_kind, wf_definition = _workflow_ticket_def(config, material, visible_record)
+
     title, summary, title_source = _extract_title_summary(
         material, record_id, visible_record
     )
 
     current_events = [event for event in events if not event.get("superseded")]
     relevant_events = current_events or events
-    is_review = any(
-        (rule := _event_rule(config, event)) is not None and "result" in rule
-        for event in relevant_events
-    )
-    kind = "review" if is_review else "task"
+    if wf_definition is not None:
+        kind = "review" if _workflow_is_review(wf_ticket_kind, wf_definition) else "task"
+    else:
+        is_review = any(
+            (rule := _event_rule(config, event)) is not None and "result" in rule
+            for event in relevant_events
+        )
+        kind = "review" if is_review else "task"
 
     rule_ids = sorted({
         event.get("trigger_id")
@@ -1619,7 +3674,86 @@ def _build_task_view(
         local_executions=local_executions,
         driver_blocks=driver_blocks,
         source={"material": material, "id": record_id},
+        workflow_task=wf_definition,
     )
+
+    workflow_view = None
+    if wf_definition is not None:
+        wf_title = _workflow_title(wf_definition, wf_ticket_kind)
+        wf_description = _workflow_description(wf_definition)
+        wf_routes, wf_flat_on_result = _workflow_routes_and_flat(wf_definition)
+        visible_domain = (
+            visible_record.get("domain")
+            if isinstance(visible_record.get("domain"), dict)
+            else {}
+        )
+        wf_subject = (
+            _subject_info(
+                state,
+                operator,
+                acl,
+                config,
+                visible_record,
+                visible_record.get("status"),
+                status_analysis["normalized"],
+                subject_cache if subject_cache is not None else {},
+            )
+            if state is not None
+            else None
+        )
+        wf_parent = _parent_info(visible_record)
+        wf_outcome = _workflow_outcome_info(visible_record.get("status"), wf_definition)
+        if wf_outcome is None and isinstance(status_analysis.get("outcome"), str):
+            wf_outcome = _workflow_outcome_info(status_analysis["outcome"], wf_definition)
+        if title_source == "fallback":
+            if wf_subject and wf_subject.get("readable") and wf_subject.get("title"):
+                rev_tag = (
+                    f" (v{wf_subject['pinned_revision']})"
+                    if wf_subject.get("pinned_revision") is not None
+                    else ""
+                )
+                title = f"{wf_ticket_kind} · {wf_subject['title']}{rev_tag}"[:240]
+                title_source = "workflow_subject"
+            else:
+                title = f"{wf_title or wf_ticket_kind} · {record_id}"[:240]
+                title_source = "workflow_kind"
+        cmeta = chain_meta or {}
+        workflow_view = {
+            "material": material,
+            "ticket_kind": wf_ticket_kind,
+            "title": wf_title,
+            "description": wf_description,
+            "guide": (
+                wf_definition.get("guide")
+                if isinstance(wf_definition.get("guide"), str)
+                else None
+            ),
+            "input_schema": _workflow_field_schema(wf_definition.get("input")),
+            "output_schema": _workflow_field_schema(wf_definition.get("output")),
+            "input": _visible_domain_block(visible_domain, "input"),
+            "output": _visible_domain_block(visible_domain, "output"),
+            "routes": wf_routes,
+            "input_pins": _input_pins_info(
+                visible_record,
+                ticket_status=status_analysis["normalized"],
+                state=state,
+                operator=operator,
+                acl=acl,
+                subject_cache=subject_cache,
+            ),
+            "assignee": wf_definition["assignee"],
+            "assignee_label": _role_label(config, wf_definition["assignee"]),
+            "claim": wf_definition.get("claim", "active"),
+            "outcomes": list(wf_definition.get("outcomes") or ()),
+            "on_result": wf_flat_on_result,
+            "outcome_route": wf_outcome["route"] if wf_outcome else None,
+            "next_kind": wf_outcome["next_kind"] if wf_outcome else None,
+            "subject": wf_subject,
+            "parent": wf_parent,
+            "chain_step": cmeta.get("chain_step", 1),
+            "is_latest_in_chain": cmeta.get("is_latest_in_chain", True),
+            "chain_size": cmeta.get("chain_size", 1),
+        }
 
     if requirements is None:
         eligibility = _invalid_eligibility(invalid_requirements)
@@ -1685,6 +3819,7 @@ def _build_task_view(
         "active_executions": _active_executions_count(
             executions, instances, local_executions
         ),
+        **({"workflow": workflow_view} if workflow_view is not None else {}),
         "actions": [],
     }
     return view, status_analysis
@@ -2202,8 +4337,20 @@ def _clean_filter(value, *, lower=False):
     return value.lower() if lower else value
 
 
-def _normalize_filters(status, kind, role, dispatch_mode, eligibility, q):
-    return {
+def _normalize_filters(
+    status,
+    kind,
+    role,
+    dispatch_mode,
+    eligibility,
+    q,
+    workflow_kind=None,
+    latest_only=False,
+    task_type=None,
+    stage=None,
+    priority=None,
+):
+    result = {
         "status": _clean_filter(status, lower=True),
         "kind": _clean_filter(kind, lower=True),
         "role": _clean_filter(role),
@@ -2211,10 +4358,55 @@ def _normalize_filters(status, kind, role, dispatch_mode, eligibility, q):
         "eligibility": _clean_filter(eligibility, lower=True),
         "q": _clean_filter(q, lower=True) or "",
     }
+    wf_kind = _clean_filter(workflow_kind)
+    if wf_kind is not None:
+        result["workflow_kind"] = wf_kind
+    if latest_only:
+        result["latest_only"] = True
+    task_type_value = _clean_filter(task_type)
+    if task_type_value is not None:
+        result["task_type"] = task_type_value
+    stage_value = _clean_filter(stage)
+    if stage_value is not None:
+        result["stage"] = stage_value
+    priority_value = _clean_filter(priority)
+    if priority_value is not None:
+        result["priority"] = priority_value.upper()
+    return result
 
 
 def _task_haystack(view):
     parts = [view.get("title") or "", view.get("summary") or ""]
+    for key in (
+        "type_id",
+        "type_title",
+        "type_description",
+        "outcome",
+        "outcome_label",
+        "priority",
+        "priority_label",
+        "waiting_reason",
+    ):
+        value = view.get(key)
+        if isinstance(value, str) and value:
+            parts.append(value)
+    stage = view.get("stage") if isinstance(view.get("stage"), dict) else {}
+    for key in ("id", "title", "description"):
+        value = stage.get(key)
+        if isinstance(value, str) and value:
+            parts.append(value)
+    assignee = view.get("assignee") if isinstance(view.get("assignee"), dict) else {}
+    for key in ("role_id", "role_label", "instance_id"):
+        value = assignee.get(key)
+        if isinstance(value, str) and value:
+            parts.append(value)
+    wf = view.get("workflow")
+    if isinstance(wf, dict):
+        if isinstance(wf.get("ticket_kind"), str):
+            parts.append(wf["ticket_kind"])
+        sub = wf.get("subject")
+        if isinstance(sub, dict) and isinstance(sub.get("title"), str):
+            parts.append(sub["title"])
     for role in view.get("roles") or ():
         if isinstance(role, dict) and isinstance(role.get("label"), str):
             parts.append(role["label"])
@@ -2232,6 +4424,14 @@ def _matches_filters(view, filters, *, include_status=True):
             return False
     if filters["kind"] is not None and view.get("kind") != filters["kind"]:
         return False
+    if filters.get("workflow_kind") is not None:
+        wf = view.get("workflow") if isinstance(view.get("workflow"), dict) else {}
+        if wf.get("ticket_kind") != filters["workflow_kind"]:
+            return False
+    if filters.get("latest_only"):
+        wf = view.get("workflow")
+        if isinstance(wf, dict) and wf.get("is_latest_in_chain") is False:
+            return False
     if filters["role"] is not None:
         if not any(
             isinstance(role, dict) and role.get("id") == filters["role"]
@@ -2245,6 +4445,21 @@ def _matches_filters(view, filters, *, include_status=True):
     if filters["eligibility"] is not None:
         eligibility = view.get("eligibility") if isinstance(view.get("eligibility"), dict) else {}
         if eligibility.get("status") != filters["eligibility"]:
+            return False
+    task_type_filter = filters.get("task_type")
+    if task_type_filter is not None:
+        value = view.get("type_id")
+        if not isinstance(value, str) or value.casefold() != task_type_filter.casefold():
+            return False
+    stage_filter = filters.get("stage")
+    if stage_filter is not None:
+        stage = view.get("stage") if isinstance(view.get("stage"), dict) else {}
+        if stage.get("id") != stage_filter:
+            return False
+    priority_filter = filters.get("priority")
+    if priority_filter is not None:
+        value = view.get("priority")
+        if not isinstance(value, str) or value.upper() != priority_filter:
             return False
     term = filters["q"]
     if term and term not in _task_haystack(view):
@@ -2359,11 +4574,104 @@ def _build_facets(config, views):
         for mode in DISPATCH_MODES
         if mode in present_modes
     ]
-    return {
+    seen_modes = {item["id"] for item in dispatch_modes}
+    extra_modes = []
+    for view in views:
+        dispatch = view.get("dispatch") if isinstance(view.get("dispatch"), dict) else {}
+        mode = dispatch.get("mode")
+        if (
+            isinstance(mode, str)
+            and mode
+            and mode not in seen_modes
+        ):
+            seen_modes.add(mode)
+            label = dispatch.get("label")
+            if not isinstance(label, str) or not label:
+                label = _DISPATCH_LABELS.get(mode, mode)
+            extra_modes.append({"id": mode, "label": label})
+    if extra_modes:
+        dispatch_modes.extend(sorted(extra_modes, key=lambda item: item["id"]))
+    wf = workflow_spec(config)
+    workflow_kinds = (
+        [
+            {
+                "id": task_kind,
+                "label": task_kind,
+                "assignee": definition["assignee"],
+                "assignee_label": _role_label(config, definition["assignee"]),
+            }
+            for task_kind, definition in wf["tasks"].items()
+        ]
+        if wf
+        else []
+    )
+    facets = {
         "kinds": kinds,
         "roles": roles,
         "dispatch_modes": dispatch_modes,
     }
+    if workflow_kinds:
+        facets["workflow_kinds"] = workflow_kinds
+    contract_views = [
+        view
+        for view in views
+        if view.get("projection") == _TASK_CONTRACT_PROJECTION
+    ]
+    if contract_views or _task_contract_spec(config) is not None:
+        type_labels = {}
+        stage_labels = {}
+        priority_labels = {}
+        for view in contract_views:
+            type_id = view.get("type_id")
+            if isinstance(type_id, str) and type_id and type_id not in type_labels:
+                type_labels[type_id] = view.get("type_title") or type_id
+            stage = view.get("stage") if isinstance(view.get("stage"), dict) else {}
+            stage_id = stage.get("id")
+            if isinstance(stage_id, str) and stage_id and stage_id not in stage_labels:
+                stage_labels[stage_id] = stage.get("title") or stage_id
+            priority = view.get("priority")
+            if isinstance(priority, str) and priority and priority not in priority_labels:
+                priority_labels[priority] = view.get("priority_label") or priority
+        contract_spec = _task_contract_spec(config) or {}
+        contract_type_order = [
+            type_id for type_id in _contract_types(contract_spec)
+            if isinstance(type_id, str) and type_id in type_labels
+        ]
+        contract_type_order.extend(
+            sorted(set(type_labels) - set(contract_type_order))
+        )
+        stage_order = []
+        for type_def in _contract_types(contract_spec).values():
+            if not isinstance(type_def, dict):
+                continue
+            for entry in _contract_stage_entries(type_def):
+                stage_id = entry.get("id")
+                if (
+                    isinstance(stage_id, str)
+                    and stage_id in stage_labels
+                    and stage_id not in stage_order
+                ):
+                    stage_order.append(stage_id)
+        stage_order.extend(sorted(set(stage_labels) - set(stage_order)))
+        priority_keys = [
+            code for code in _TASK_PRIORITY_ORDER if code in priority_labels
+        ]
+        priority_keys.extend(
+            sorted(set(priority_labels) - set(priority_keys))
+        )
+        facets["task_types"] = [
+            {"id": type_id, "label": type_labels[type_id]}
+            for type_id in contract_type_order
+        ]
+        facets["stages"] = [
+            {"id": stage_id, "label": stage_labels[stage_id]}
+            for stage_id in stage_order
+        ]
+        facets["priorities"] = [
+            {"id": priority, "label": priority_labels[priority]}
+            for priority in priority_keys
+        ]
+    return facets
 
 
 # ---------------------------------------------------------------------------
@@ -2380,14 +4688,31 @@ def task_center_page(
     role=None,
     dispatch_mode=None,
     eligibility=None,
+    workflow_kind=None,
+    latest_only=False,
     q="",
     cursor=None,
     limit=30,
+    task_type=None,
+    stage=None,
+    priority=None,
 ):
     """Return one permission-filtered page of task center views."""
     config = state.config
     operator = _is_operator(principal)
-    filters = _normalize_filters(status, kind, role, dispatch_mode, eligibility, q)
+    filters = _normalize_filters(
+        status,
+        kind,
+        role,
+        dispatch_mode,
+        eligibility,
+        q,
+        workflow_kind=workflow_kind,
+        latest_only=bool(latest_only),
+        task_type=task_type,
+        stage=stage,
+        priority=priority,
+    )
     cursor_key = _decode_cursor(cursor, filters) if cursor is not None else None
 
     with _read_view(state):
@@ -2398,8 +4723,67 @@ def task_center_page(
         for event_id, ref, event in _iter_events(control):
             grouped.setdefault(ref, []).append(event)
 
+        contract_material = _task_contract_material(config)
+        contract_records = {}
+        if contract_material:
+            states = getattr(config, "states", None)
+            schema = states.get(contract_material) if isinstance(states, dict) else None
+            if isinstance(schema, dict) and schema.get("scope", "shared") == "shared":
+                store = getattr(state, "store", None)
+                if store is not None and hasattr(store, "iter_records"):
+                    include_local = bool(schema.get("offline_append", False))
+                    for raw_record in store.iter_records(
+                        contract_material,
+                        "shared",
+                        include_local=include_local,
+                    ):
+                        if not isinstance(raw_record, dict):
+                            continue
+                        if (
+                            raw_record.get("record_type") == "board_internal"
+                            or raw_record.get("board_removed")
+                            or raw_record.get("board_anchor")
+                        ):
+                            continue
+                        record_id = raw_record.get("id")
+                        if not isinstance(record_id, str) or not record_id:
+                            continue
+                        if operator:
+                            visible_record = raw_record
+                        else:
+                            try:
+                                visible_record = acl.read(
+                                    contract_material, raw_record
+                                )
+                            except ResearchError as exc:
+                                if exc.code in {
+                                    "permission_denied",
+                                    "not_found_or_not_visible",
+                                }:
+                                    continue
+                                raise
+                            if not isinstance(visible_record, dict) or not visible_record:
+                                continue
+                        contract_records[(contract_material, record_id)] = (
+                            raw_record,
+                            visible_record,
+                        )
+
         visible_sources = []
-        for material, record_id in sorted(grouped):
+        for material, record_id in sorted(set(grouped) | set(contract_records)):
+            ref = (material, record_id)
+            if ref in contract_records:
+                raw_record, visible_record = contract_records[ref]
+                visible_sources.append((
+                    material,
+                    record_id,
+                    raw_record,
+                    visible_record,
+                    grouped.get(ref, []),
+                ))
+                continue
+            if ref not in grouped:
+                continue
             context = _source_context(state, operator, acl, material, record_id)
             if context is None:
                 continue
@@ -2501,26 +4885,64 @@ def task_center_page(
                 executions_by_task[target].append((execution_id, execution))
 
         evaluator = _GroupEvaluator(config, instances, runtime_error=runtime_error)
+        wf = workflow_spec(config)
+        wf_material = wf["material"] if wf else None
+        if wf_material and contract_material and wf_material == contract_material:
+            wf_material = None
+        visible_records_map = {
+            (m, r): vis for m, r, _raw, vis, _ev in visible_sources
+        }
+        chain_index, _parent_of, _children_of = _build_workflow_chain_index(
+            wf_material, visible_records_map
+        )
+        subject_cache = {}
         views = []
         for material, record_id, raw_record, visible_record, events in visible_sources:
             ref = (material, record_id)
-            view, _analysis = _build_task_view(
-                config=config,
-                material=material,
-                record_id=record_id,
-                raw_record=raw_record,
-                visible_record=visible_record,
-                events=events,
-                claims=claims_by_task.get(ref, []),
-                executions=executions_by_task.get(ref, []),
-                instances=task_instances.get(ref, []),
-                local_executions=None,
-                driver_blocks=blocked_ids,
-                evaluator=evaluator,
-                include_candidates=False,
-            )
+            if _is_task_contract_material(config, material):
+                view, _analysis = _build_contract_task_view(
+                    config=config,
+                    material=material,
+                    record_id=record_id,
+                    raw_record=raw_record,
+                    visible_record=visible_record,
+                    events=events,
+                    claims=claims_by_task.get(ref, []),
+                    executions=executions_by_task.get(ref, []),
+                    instances=task_instances.get(ref, []),
+                    local_executions=None,
+                    driver_blocks=blocked_ids,
+                    state=state,
+                    operator=operator,
+                    acl=acl,
+                    subject_cache=subject_cache,
+                    include_detail=False,
+                )
+            else:
+                view, _analysis = _build_task_view(
+                    config=config,
+                    material=material,
+                    record_id=record_id,
+                    raw_record=raw_record,
+                    visible_record=visible_record,
+                    events=events,
+                    claims=claims_by_task.get(ref, []),
+                    executions=executions_by_task.get(ref, []),
+                    instances=task_instances.get(ref, []),
+                    local_executions=None,
+                    driver_blocks=blocked_ids,
+                    evaluator=evaluator,
+                    include_candidates=False,
+                    state=state,
+                    operator=operator,
+                    acl=acl,
+                    subject_cache=subject_cache,
+                    chain_meta=chain_index.get(ref),
+                )
             views.append(view)
 
+    workflow_summary = _build_workflow_summary(config, views)
+    contract_summary = _build_task_contract_summary(config, views)
     base = [view for view in views if _matches_filters(view, filters, include_status=False)]
     by_status = {state_name: 0 for state_name in NORMALIZED_STATES}
     for view in base:
@@ -2543,13 +4965,18 @@ def task_center_page(
         if len(ordered) > page_limit and items
         else None
     )
-    return {
+    response = {
         "items": items,
         "next_cursor": next_cursor,
         "summary": summary,
         "facets": _build_facets(config, views),
         "generated_at": utc_now(),
     }
+    if workflow_summary is not None:
+        response["workflow"] = workflow_summary
+    if contract_summary is not None:
+        response["task_contract"] = contract_summary
+    return response
 
 
 def _events_for_source(control, material, record_id):
@@ -2601,6 +5028,7 @@ def task_center_detail(state, runtime, *, principal, task_id):
     material, record_id = decode_task_id(task_id)
     config = state.config
     operator = _is_operator(principal)
+    is_contract = _is_task_contract_material(config, material)
 
     with _read_view(state):
         states = getattr(config, "states", None)
@@ -2609,7 +5037,7 @@ def task_center_detail(state, runtime, *, principal, task_id):
             raise ResearchError("not_found_or_not_visible", "Task is absent or not visible")
         control = state._control()
         events = _events_for_source(control, material, record_id)
-        if not events:
+        if not events and not is_contract:
             raise ResearchError("not_found_or_not_visible", "Task is absent or not visible")
         acl = None if operator else state._guard(principal)
         context = _source_context(state, operator, acl, material, record_id)
@@ -2649,21 +5077,132 @@ def task_center_detail(state, runtime, *, principal, task_id):
         )
 
         evaluator = _GroupEvaluator(config, instances, runtime_error=runtime_error)
-        view, status_analysis = _build_task_view(
-            config=config,
-            material=material,
-            record_id=record_id,
-            raw_record=raw_record,
-            visible_record=visible_record,
-            events=events,
-            claims=task_claims,
-            executions=task_executions,
-            instances=task_instances,
-            local_executions=local_by_eid,
-            driver_blocks=blocked_ids,
-            evaluator=evaluator,
-            include_candidates=True,
-        )
+        wf = workflow_spec(config)
+        wf_material = wf["material"] if wf else None
+        if wf_material and is_contract and wf_material == material:
+            wf_material = None
+        chain_index = {}
+        workflow_chain = []
+        if wf_material == material:
+            grouped_wf = {}
+            for _eid, ref, ev in _iter_events(control):
+                if ref[0] == wf_material:
+                    grouped_wf.setdefault(ref, []).append(ev)
+            wf_visible = {}
+            for ref in grouped_wf:
+                if ref == target:
+                    wf_visible[ref] = visible_record
+                else:
+                    ctx = _source_context(state, operator, acl, ref[0], ref[1])
+                    if ctx is not None:
+                        wf_visible[ref] = ctx[1]
+            chain_index, _parent_of, children_of = _build_workflow_chain_index(
+                wf_material, wf_visible
+            )
+            current_meta = chain_index.get(target)
+            if current_meta:
+                root = current_meta["root_ref"]
+                component = []
+                visited = {root}
+                queue = [root]
+                while queue:
+                    node = queue.pop(0)
+                    component.append(node)
+                    for child in sorted(children_of.get(node, ()), key=lambda r: (
+                        (wf_visible[r].get("created_at") or ""),
+                        r[1],
+                    )):
+                        if child not in visited:
+                            visited.add(child)
+                            queue.append(child)
+                component.sort(key=lambda r: (
+                    chain_index[r]["chain_step"],
+                    wf_visible[r].get("created_at") or "",
+                    r[1],
+                ))
+                for ref in component:
+                    rec = wf_visible[ref]
+                    dom = rec.get("domain") if isinstance(rec.get("domain"), dict) else {}
+                    tk, tdef = _workflow_ticket_def(config, ref[0], rec)
+                    if not tdef:
+                        continue
+                    c_events = grouped_wf.get(ref, [])
+                    c_claims, c_execs = _task_control_entries(control, ref[0], ref[1], c_events)
+                    c_norm = normalize_status(
+                        rec,
+                        c_events,
+                        claims={k: v for k, v in c_claims if isinstance(k, str)},
+                        executions={k: v for k, v in c_execs},
+                        source={"material": ref[0], "id": ref[1]},
+                        workflow_task=tdef,
+                    )
+                    wf_out = _workflow_outcome_info(rec.get("status"), tdef)
+                    if wf_out is None and isinstance(c_norm.get("outcome"), str):
+                        wf_out = _workflow_outcome_info(c_norm["outcome"], tdef)
+                    note_reason = (rec.get("status_note") or {}).get("reason")
+                    workflow_chain.append({
+                        "task_id": encode_task_id(ref[0], ref[1]),
+                        "record_id": ref[1],
+                        "chain_step": chain_index[ref]["chain_step"],
+                        "ticket_kind": tk,
+                        "assignee": tdef["assignee"],
+                        "assignee_label": _role_label(config, tdef["assignee"]),
+                        "normalized_status": c_norm["normalized"],
+                        "raw_status": rec.get("status"),
+                        "outcome": c_norm["outcome"],
+                        "outcome_route": wf_out["route"] if wf_out else None,
+                        "next_kind": wf_out["next_kind"] if wf_out else None,
+                        "summary": dom.get("summary") if isinstance(dom.get("summary"), str) else None,
+                        "reason": note_reason if isinstance(note_reason, str) and note_reason.strip() else None,
+                        "subject_revision": dom.get("subject_revision")
+                        if isinstance(dom.get("subject_revision"), int)
+                        and not isinstance(dom.get("subject_revision"), bool)
+                        else None,
+                        "created_at": rec.get("created_at"),
+                        "updated_at": rec.get("updated_at"),
+                        "is_current": ref == target,
+                    })
+
+        if is_contract:
+            view, status_analysis = _build_contract_task_view(
+                config=config,
+                material=material,
+                record_id=record_id,
+                raw_record=raw_record,
+                visible_record=visible_record,
+                events=events,
+                claims=task_claims,
+                executions=task_executions,
+                instances=task_instances,
+                local_executions=local_by_eid,
+                driver_blocks=blocked_ids,
+                state=state,
+                operator=operator,
+                acl=acl,
+                subject_cache={},
+                include_detail=True,
+            )
+        else:
+            view, status_analysis = _build_task_view(
+                config=config,
+                material=material,
+                record_id=record_id,
+                raw_record=raw_record,
+                visible_record=visible_record,
+                events=events,
+                claims=task_claims,
+                executions=task_executions,
+                instances=task_instances,
+                local_executions=local_by_eid,
+                driver_blocks=blocked_ids,
+                evaluator=evaluator,
+                include_candidates=True,
+                state=state,
+                operator=operator,
+                acl=acl,
+                subject_cache={},
+                chain_meta=chain_index.get(target),
+            )
 
         status_basis = {
             "normalized": view["normalized_status"],
@@ -2674,14 +5213,19 @@ def task_center_detail(state, runtime, *, principal, task_id):
             "as_of": utc_now(),
             "counts_by_status": copy.deepcopy(status_analysis["counts_by_status"]),
         }
-        occurrences = _build_occurrences(
-            config,
-            events,
-            task_claims,
-            task_executions,
-            local_by_eid,
-            status_analysis["seat_states"],
-        )
+        if is_contract:
+            status_basis["lifecycle_status"] = view.get("lifecycle_status")
+            status_basis["lifecycle_status_raw"] = view.get("lifecycle_status_raw")
+            occurrences = []
+        else:
+            occurrences = _build_occurrences(
+                config,
+                events,
+                task_claims,
+                task_executions,
+                local_by_eid,
+                status_analysis["seat_states"],
+            )
         executions = _build_execution_summaries(task_executions, local_by_eid)
         actions = _detail_actions(
             runtime=runtime,
@@ -2695,14 +5239,20 @@ def task_center_detail(state, runtime, *, principal, task_id):
             event_ids=event_ids,
         )
 
+        detail_fields = _detail_fields(config, material, visible_record)
+        if is_contract and isinstance(view.get("stage_results"), list):
+            for field in detail_fields:
+                if field.get("key") == "stage_results":
+                    field["value"] = copy.deepcopy(view["stage_results"])
         result = dict(view)
         result.update({
-            "fields": _detail_fields(config, material, visible_record),
+            "fields": detail_fields,
             "status_basis": status_basis,
             "counts_by_status": copy.deepcopy(status_analysis["counts_by_status"]),
             "occurrences": occurrences,
             "executions": executions,
             "actions": actions,
+            **({"workflow_chain": workflow_chain} if workflow_chain else {}),
         })
         return result
 

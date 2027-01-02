@@ -23,13 +23,15 @@ class BoardPermissions(unittest.IsolatedAsyncioTestCase):
         self.bob = await self.worker(self.second)
 
     async def worker(self, ref, extra=None):
-        await self.team.append(
+        task = await self.team.delegate(
             self.n,
             self.lead,
-            "tasks",
-            {"goal": "实现模块", "stage": "developer", "topic": ref, "inputs": extra or []},
+            "developer",
+            goal="实现模块",
+            topic=ref,
+            inputs=extra or [],
         )
-        return await self.team.begin(self.n, "developer")
+        return await self.team.begin(self.n, "developer", task)
 
     async def call(self, eid, tool, args):
         return await self.team.call(self.n, eid, tool, args)
@@ -75,23 +77,19 @@ class BoardPermissions(unittest.IsolatedAsyncioTestCase):
         )
 
     async def test_unassigned_new_task_grants_no_rights_via_evidence(self):
-        task = await self.team.append(
+        task = await self.team.delegate(
             self.n,
             self.lead,
-            "tasks",
-            {"goal": "阅读引用", "stage": "architect", "inputs": [self.first]},
+            "architect",
+            goal="阅读引用",
+            inputs=[self.first],
         )
-        worker = await self.team.begin(self.n, "architect")
+        worker = await self.team.begin(self.n, "architect", task)
         caps = (await self.call(worker, "state.describe", {"material": "discussion"}))[
             "board_permissions"
         ]
         self.assertIsNone(caps["assigned_topic"])
         self.rejected(await self.post(worker, thread_ref=self.first), "permission_denied")
-        # A persisted assignment from before explicit topic bindings used one unambiguous opening post.
-        old = self.n.store.get_record("tasks", task["id"])
-        self.assertTrue(old.pop("_board_assignment"))
-        self.n.store.put_record("tasks", "shared", old)
-        self.assertEqual("committed", (await self.post(worker, thread_ref=self.first))["status"])
 
     async def test_stable_author_versions_and_moderation(self):
         msg = await self.append(self.alice, "旧正文", thread_ref=self.first)
@@ -199,8 +197,8 @@ class BoardPermissions(unittest.IsolatedAsyncioTestCase):
             )
 
     async def test_external_subject_policy_belongs_to_board(self):
-        target = await self.team.append(
-            self.n, self.lead, "tasks", {"goal": "外部主题", "stage": "architect"}
+        target = await self.team.delegate(
+            self.n, self.lead, "architect", goal="外部主题"
         )
         post = await self.append(self.lead, "关联任务的讨论", thread_ref=target)
         self.assertEqual(
@@ -250,8 +248,8 @@ class BoardPermissions(unittest.IsolatedAsyncioTestCase):
             no_ids,
         )
         self.rejected(response, "invalid_reference")
-        target = await self.team.append(
-            self.n, self.lead, "tasks", {"goal": "资料", "stage": "architect"}
+        target = await self.team.delegate(
+            self.n, self.lead, "architect", goal="资料"
         )
         self.rejected(await post(thread_ref=target), "permission_denied")
         await self.append(self.lead, "开始讨论这份资料", thread_ref=target)

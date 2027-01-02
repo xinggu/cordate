@@ -2,7 +2,7 @@
 
 本项目用简单文件和角色配置表达科研流程。状态管理、工作交接、选材和成果展示优先由原生框架完成；只有现有能力确实不能执行的必要科研操作，才引入工具脚本。制作新案例必须先阅读 [科研案例适配规范](profile-adaptation.md) 和根目录 AGENTS.md。
 
-事实、笔记、图谱、来源、引文、会议、任务、反馈和报告直接使用 `state.*`。普通提示词组装、发言顺序、重复隔离、图导入和阶段依赖，都不能仅因上游用了 Python 就继续保留控制器。研究者使用本项目网页查看材料，无需复制上游展示或数据适配层。
+事实、笔记、图谱、来源、引文、会议、反馈和报告直接使用 `state.*`；任务模板的协作任务通过 `tasks` 合同与 `task.*` 命令交接，旧模板的任务派发由材料触发完成。普通提示词组装、发言顺序、重复隔离、图导入和阶段依赖，都不能仅因上游用了 Python 就继续保留控制器。研究者使用本项目网页查看材料，无需复制上游展示或数据适配层。
 
 普通工具只负责明确的计算或外部操作。说明、实现、依赖随配置文件夹分发；框架 tools 模块负责统一加载、调用、权限、参数/结果校验和调用去重。
 
@@ -52,7 +52,7 @@ def square(arguments, context):
 
 ## 2. 状态权限与科研语义
 
-材料可选用独立的 propose 权限。作者提交或在原 ID 上修订，审核者通过材料状态转换接纳或退回。既有的独立候选列表仍按原配置运行。见[材料内提案](material-proposals.md)。
+材料可选用独立的 propose 权限。作者提交或在原 ID 上修订，审核者通过材料状态转换接纳或退回。这是未迁移的核心模板仍保留的能力；已迁移到顶层 `tasks:` 的模板把候选与结果放在任务输入/阶段结果中，不调用 `state.propose`。既有的独立候选列表仍按原配置运行。见[材料内提案](material-proposals.md)。
 
 实际计算或检索工具确实需要读取／保存状态时，再使用 `context.state.call(name, arguments)`；异步工具使用 `await context.state.call(...)`。调用继承实际执行实例的身份、角色／实例／步骤权限和选材限制。写入使用框架分配的稳定操作 ID；只有 `committed` 才形成正式结果，未知回执不能当作失败再造一个新操作。 原生工具写入遇到已登记的附件等待时，文件恢复后应重送原调用 ID。仅在原始操作仍在、回执指明同一操作尚待附件且当前授权一致时，框架才续办这次写入。
 
@@ -60,7 +60,7 @@ def square(arguments, context):
 
 实例必须先通过模型、执行来源和能力准入，获得当前轮次的执行授权，随后才开始科研及工具调用。工具不能用参数自报型号或角色获取资格；详见 [执行准入](execution-admission.md)。
 
-任务/事件触发由共同 `triggers` 配置和运行器完成。项目脚本不再扫描任务表、拼装整表上下文或自行启动指定数量的 worker；来源记录通过普通状态操作提交即可。被触发实例调用的工具继续继承同一绑定来源限制，不能借脚本读取其它来源记录。最小配置见 [任务与事件触发](triggers.md)。
+已迁移任务模板通过顶层 `tasks:` 编译任务合同，任务由 `task.delegate` 或受权任务命令创建，运行器按 `dedicated`/`assigned`/`claimed` 调度，不使用材料触发器或 watcher。未迁移的核心模板仍由共同 `triggers` 配置和运行器完成触发派发。项目脚本不再扫描任务表、拼装整表上下文或自行启动指定数量的 worker；来源记录通过普通状态操作提交即可。被绑定任务或触发实例调用的工具继续继承同一记录与字段限制，不能借脚本读取其它来源记录或未授权字段。最小配置见 [任务与事件触发](triggers.md) 与 [任务中心](task-center.md)。
 
 ## 3. 参考案例保留什么工具
 
@@ -68,13 +68,18 @@ def square(arguments, context):
 
 | 配置 | 原生状态和配置承担 | 保留普通工具及原因 |
 | --- | --- | --- |
-| Danus | 事实图、记忆、提案、审核、反馈、完成 | 可选外部定理检索：需要真实 HTTP |
-| Pharos | 事实图、路线、研究指导、辅助任务与报告 | 可选外部定理检索：需要真实 HTTP |
-| Xean | 笔记、四类检查、盲证、采纳与完成 | 无 |
-| Virtual Lab | 会议顺序、当前会议上下文、独立重复、批评和合并总结 | 可选 PMC 检索：需要访问外部文献数据库 |
-| STORM | 视角、访谈、材料选择、提纲、章节、引文关联与审核 | 可选 SearXNG 检索：需要访问外部搜索服务 |
-| SciAgents | 图导入、选路、假说、扩展、批评和十二科学阶段交接 | 无 |
-| Aletheia | 题面、生成、核查分流、修订与终止 | SearXNG 搜索和按版本读取 arXiv HTML 正文 |
+| Danus | 任务协作（research/helper/review_fact/review_definition/recheck）、已验证事实图、accepted 词表、共享记忆、任务结果中的报告、project_status 完成 | 可选外部定理检索：需要真实 HTTP |
+| Pharos | 任务协作（research/helper/review_* /recheck）、已验证事实图、路线板、研究指导、逐轮报告与九节检查点 | 可选外部定理检索（需要真实 HTTP）；worker 有界精确多项式计算（`polynomial_probe.py`） |
+| Xean | 任务协作（exploration、review_source、review_correctness、review_requirements、blind_review 三阶段）、笔记、事实、普通 proposals/review_feedback、checks、proofs、search_runs 完成 | 无 |
+| Virtual Lab | 任务协作（4 类发言任务）、会议、发言、来源、检索、总结与 `lab_status` 完成 | 可选 PMC 检索：需要访问外部文献数据库 |
+| STORM | 任务协作（11 类研究任务）、来源、结果、检索、文章、反馈与 `campaign` 完成 | 可选 SearXNG 检索：需要访问外部搜索服务 |
+| SciAgents | 任务协作（6 类阶段任务）、图谱、路径、来源、假说、报告与 `campaign` 完成 | 无 |
+| Aletheia | 任务协作（generate/revise/verify）、题面、候选、审查、解答与未解决归档 | SearXNG 搜索和按版本读取 arXiv HTML 正文 |
+| 大型程序开发 | 任务协作（product/analyst/architect/developer/integrator）、讨论板、共享文件、检查、问答、交付物与 `delivery` 完成 | 本机 Git 版本与合并（`git_version`）、容器内真实构建测试（`build_test`）、部分岗位可选的 `searxng_search` |
+| 短片制作 | 任务协作（writer/artist/editor）、讨论板、共享文件、分镜资产、剪辑版本、文字计划与 `delivery` 完成 | Pillow 分镜绘制（`draw_frame`）、FFmpeg 合成（`render_movie`）、可选 OpenRouter 图像/视频生成（`generate_frame`/`select_frame`/`request_shot`/`collect_shot`） |
+| 舆情分析 | 任务协作（news/media/insight/reporter）、讨论板、来源、引擎报告、最终报告、共享文件与 `delivery` 完成 | `searxng_search`/`news_search`/`media_search` 外部检索、`search_corpus` 本地语料、`classify_sentiment` 情绪模型、`export_report` HTML/PDF 排版 |
+| `paper-simplification` | 任务协作（`paper_simplification` 的 `simplify ↔ review` 两阶段）、稿件版本与 `tasks` 完成 | `searxng_search` 外部文献检索与 `read_arxiv` 按版本读取 arXiv HTML |
+| `paper-handoffs` | 任务协作（`simplify_manuscript`/`review_manuscript` 两级交接与稿件版本钉住）、`tasks` 完成 | `searxng_search` 外部文献检索与 `read_arxiv` 按版本读取 arXiv HTML |
 
 外部检索工具返回结构化结果；角色负责将所需证据写入原生来源材料。没有独立的文献缓存、来源数据库、图管理器、消息构造服务或科学调度器。普通状态引用保证目标存在和授权，引用内容是否支持论断仍需科研角色审查。
 

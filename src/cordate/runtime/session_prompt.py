@@ -772,6 +772,161 @@ def execution_input(data, instance_id, **context):
     )
 
 
+def _contract_field_type(field):
+    kind = field.get("type")
+    kind = kind if isinstance(kind, str) and kind else "object"
+    if kind == "array" and isinstance(field.get("items"), str):
+        return "array<" + field["items"] + ">"
+    return kind
+
+
+def _contract_text(contract):
+    """Render sanitized task-contract guidance for the bound assignee."""
+    if not isinstance(contract, dict):
+        return ""
+    title = contract.get("title") if isinstance(contract.get("title"), str) else ""
+    description = (
+        contract.get("description")
+        if isinstance(contract.get("description"), str)
+        else ""
+    )
+    output = contract.get("output") if isinstance(contract.get("output"), list) else []
+    guide = contract.get("guide") if isinstance(contract.get("guide"), str) else ""
+    if not (title or description or output or guide.strip()):
+        return ""
+    lines = ["### 任务契约"]
+    if title:
+        lines.append("任务类型：" + title)
+    if description:
+        lines.append(description)
+    if output:
+        lines.extend(["", "#### 输出契约"])
+        lines.append("用 task.reply 提交 result 时，在 output 对象中填写以下字段：")
+        for field in output:
+            if not isinstance(field, dict):
+                continue
+            name = field.get("name")
+            if not isinstance(name, str) or not name:
+                continue
+            kind = _contract_field_type(field)
+            required = "必填" if field.get("required") else "可选"
+            line = f"- {name}（{kind}，{required}"
+            enum = field.get("enum")
+            if isinstance(enum, list) and enum:
+                line += "；可选值：" + "、".join(_data_value(item) for item in enum)
+            line += "）"
+            field_description = field.get("description")
+            if isinstance(field_description, str) and field_description.strip():
+                line += "：" + field_description
+            lines.append(line)
+    if guide.strip():
+        lines.extend(["", "#### 用户 Guide", guide.strip()])
+    return "\n".join(lines)
+
+
+def _task_result_fields(fields):
+    """Render the bounded shape of a task stage's declared result fields."""
+    rows = []
+    if isinstance(fields, dict):
+        items = fields.items()
+    elif isinstance(fields, list):
+        items = (
+            (field.get("name"), field)
+            for field in fields
+            if isinstance(field, dict)
+        )
+    else:
+        items = ()
+    for name, field in items:
+        if not isinstance(name, str) or not name:
+            continue
+        if not isinstance(field, dict):
+            rows.append("- " + _identifier(name))
+            continue
+        kind = _contract_field_type(field)
+        required = "必填" if field.get("required") else "可选"
+        line = f"- {name}（{kind}，{required}"
+        enum = field.get("enum")
+        if isinstance(enum, list) and enum:
+            line += "；可选值：" + "、".join(_data_value(item) for item in enum)
+        line += "）"
+        description = field.get("description")
+        if isinstance(description, str) and description.strip():
+            line += "：" + description.strip()
+        rows.append(line)
+    return "\n".join(rows)
+
+
+def task_input_text(info, *, record=None, instance_id=None):
+    """Render one bound task's framework input on the user channel.
+
+    The task record itself is a shared material protected by the execution's
+    ACL. ``record`` is only passed when it was read or projected under that
+    principal; task control metadata is limited to fields safe to show the
+    assignee.
+    """
+    if not isinstance(info, dict):
+        return ""
+    material, record_id = info.get("material"), info.get("record_id")
+    if not isinstance(material, str) or not isinstance(record_id, str):
+        return ""
+    lines = ["## 本轮任务"]
+    lines.append(
+        "本轮请处理" + _reference({"material": material, "id": record_id}) + "。"
+    )
+    details = []
+    if title := info.get("title"):
+        if isinstance(title, str) and title.strip():
+            details.append("任务标题：" + _quoted(title.strip()))
+    if kind := info.get("kind"):
+        if isinstance(kind, str) and kind.strip():
+            details.append("任务类型：" + _quoted(kind.strip()))
+    if stage := info.get("stage"):
+        if isinstance(stage, str) and stage.strip():
+            details.append("当前阶段：" + _quoted(stage.strip()))
+    if attempt := info.get("stage_attempt"):
+        if isinstance(attempt, int) and not isinstance(attempt, bool):
+            details.append("阶段尝试序号：" + _identifier(attempt))
+    if priority := info.get("priority"):
+        if isinstance(priority, str) and priority.strip():
+            details.append("优先级：" + _quoted(priority.strip()))
+    if details:
+        lines.append("；".join(details) + "。")
+    outcomes = info.get("outcomes")
+    if isinstance(outcomes, list) and outcomes:
+        lines.append(
+            "本阶段完成后用 task.reply 提交结论；允许的结论为 "
+            + "、".join(_quoted(str(value)) for value in outcomes)
+            + "。"
+        )
+    else:
+        lines.append("本阶段完成后用 task.reply 提交阶段结论。")
+    result_fields = _task_result_fields(info.get("result_fields"))
+    if result_fields:
+        lines.append("本阶段声明的 result 字段：\n" + result_fields)
+    guide = info.get("guide")
+    if isinstance(guide, str) and guide.strip():
+        lines.append("工作指导：\n" + guide.strip())
+    lines.append(
+        "请先用 state.get 读取绑定任务记录，查看 domain.input、当前阶段与已有阶段结果后再开始工作。"
+        "任务记录只能通过 task 工具和任务状态动作更新，不要用普通 state 写修改它。"
+    )
+    if isinstance(record, dict):
+        domain = record.get("domain") if isinstance(record.get("domain"), dict) else {}
+        if "input" in domain:
+            input_data = domain.get("input")
+            if input_data not in (None, {}, []):
+                lines.append(
+                    "### 当前阶段输入（按本次执行权限投影）\n"
+                    + _quoted_data(input_data)
+                )
+        elif record.get("record_omitted"):
+            lines.append("本次执行权限未包含任务记录正文，只能使用任务引用。")
+    if instance_id is not None:
+        lines.append("本轮实例编号为 " + _identifier(instance_id) + "。")
+    return "\n\n".join(lines)
+
+
 def trigger_input_text(value, instance_id=None):
     """Append exactly one authorized trigger handoff, on the user channel."""
     lines = [
@@ -784,6 +939,9 @@ def trigger_input_text(value, instance_id=None):
                          + "，原提案成为正式记录。退回选 " + "、".join(map(_quoted, outcomes[1:])) + "。")
         else:
             lines.append("用 task.reply 提交本次正式结论，允许的结果为 " + "、".join(map(_quoted, outcomes)) + "。")
+    contract = _contract_text(value.get("contract"))
+    if contract:
+        lines.append(contract)
     record = value.get("record")
     if isinstance(record, dict):
         lines.extend(
@@ -820,7 +978,6 @@ def trigger_input_text(value, instance_id=None):
             )
     lines.append(
         f"触发时的版本为 {_identifier(value['trigger_revision'])}，本次读取的版本为 {_identifier(value['current_revision'])}。"
-        f"触发编号为 {_identifier(value['event_id'])}，名额序号为 {_identifier(value['index'])}。"
     )
     if instance_id is not None:
         lines.append("本轮实例编号为 " + _identifier(instance_id) + "。")

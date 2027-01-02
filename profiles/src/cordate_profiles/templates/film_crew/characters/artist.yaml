@@ -14,14 +14,11 @@ tools:
 - custom.read_asset
 - generate_frame
 - select_frame
+- task.reply
 required_assets:
 - project.yaml
 instruction_assets:
 - assets/methods/artist.md
-task_completion:
-  status_in:
-  - done
-  - blocked
 permissions:
   read:
     tasks:

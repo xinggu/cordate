@@ -9,14 +9,11 @@ tools:
 - shared.read
 - shared.write
 - custom.read_asset
+- task.reply
 required_assets:
 - project.yaml
 instruction_assets:
 - assets/methods/writer.md
-task_completion:
-  status_in:
-  - done
-  - blocked
 permissions:
   read:
     tasks:

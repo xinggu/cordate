@@ -6,19 +6,15 @@ tools:
 - state.get
 - state.query
 - state.append
-- state.set_status
+- task.reply
 permissions:
+  tasks:
+    read: true
+    write: true
   results:
     read: true
     write: true
   sources:
     read: true
-  work_items:
-    read: true
-    write: true
 permission_limits: characters/permission-limits.json
 project_concurrency_limit: 4
-task_completion:
-  status_in:
-  - done
-  - cancelled

@@ -88,8 +88,8 @@ class ProjectGoalTests(unittest.IsolatedAsyncioTestCase):
         restricted = replace(principal, permission_layers=(*principal.permission_layers, {"read": {"goal": {"fields": ["id"]}}}))
         self.assertIsNone(n.state.project_goal_snapshot(acl=n.state._guard(restricted))["phase"])
 
-        await self.f.append(n, lead, "tasks", {"stage": "product", "goal": "撰写需求"})
-        product = await self.f.begin(n, "product")
+        task = await self.f.delegate(n, lead, "product", goal="撰写需求")
+        product = await self.f.begin(n, "product", task)
         hidden = n.runtime.get_execution(product)["spec"]["system_prompt"]
         self.assertIn("当前课题状态：进行中。", hidden)
         self.assertNotIn("当前目标阶段", hidden)
@@ -115,8 +115,8 @@ class ProjectGoalTests(unittest.IsolatedAsyncioTestCase):
             ["lead", "developer"], described["project_goal"]["phase_roles"]["开发"]
         )
         self.assertEqual([], described["project_goal"]["phase_roles"]["complete"])
-        await self.f.append(n, lead, "tasks", {"stage": "product", "goal": "撰写需求"})
-        product = await self.f.begin(n, "product")
+        task = await self.f.delegate(n, lead, "product", goal="撰写需求")
+        product = await self.f.begin(n, "product", task)
         response = await self.f.call(
             n, product, "state.set_status", {**self.goal, "status": "complete"}
         )
@@ -163,9 +163,7 @@ class ProjectGoalTests(unittest.IsolatedAsyncioTestCase):
     async def test_trigger_waits_and_interrupted_owner_returns_without_duplicate(self):
         n = self.node
         lead = await self.f.begin(n, "lead")
-        task = await self.f.append(
-            n, lead, "tasks", {"stage": "developer", "goal": "实现接口"}
-        )
+        task = await self.f.delegate(n, lead, "developer", goal="实现接口")
         await n.runtime.reconcile()
         self.assertFalse(
             any(i["role_id"] == "developer" for i in n.runtime.list_instances())
@@ -210,7 +208,7 @@ class ProjectGoalTests(unittest.IsolatedAsyncioTestCase):
     async def test_prepared_round_is_retired_and_stale_phase_version_is_rejected(self):
         n = self.node
         lead = await self.f.begin(n, "lead")
-        await self.f.append(n, lead, "tasks", {"stage": "product", "goal": "需求"})
+        await self.f.delegate(n, lead, "product", goal="需求")
         await n.runtime.reconcile()
         iid = next(
             i["instance_id"]
@@ -250,8 +248,8 @@ class ProjectGoalTests(unittest.IsolatedAsyncioTestCase):
     async def test_exit_before_local_stop_preserves_bound_task_and_cycle(self):
         n = self.node
         lead = await self.f.begin(n, "lead")
-        task = await self.f.append(
-            n, lead, "tasks", {"stage": "developer", "goal": "接回被中断的模块"}
+        task = await self.f.delegate(
+            n, lead, "developer", goal="接回被中断的模块"
         )
         await self.phase("开发")
         actor = await self.f.begin(n, "developer")

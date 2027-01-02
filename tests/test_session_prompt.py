@@ -97,10 +97,11 @@ class PharosPromptDelivery(unittest.IsolatedAsyncioTestCase):
         worker = await self.research.begin(node, "worker")
         entry = self.research.entry("对任意整数 n，n(n+1) 是偶数。")
         entry["domain"]["proof"] = "相邻的两个整数中恰有一个偶数，故乘积能被 2 整除。"
-        ref = await self.research.propose(node, worker, entry=entry)
-        await self.research.propose(node, worker, entry=self.research.entry("UNRELATED_CANDIDATE"))
+        ref = await self.research.delegate_review_fact(node, worker, entry=entry)
+        await self.research.delegate_review_fact(
+            node, worker, entry=self.research.entry("UNRELATED_CANDIDATE")
+        )
         await self.research.finish(node, worker)
-        await phase_driver.enter(node, role="verifier")
         await node.runtime.reconcile()
         reviewer = next(i for i in node.runtime.list_instances() if i.get("task_ref") == ref)
         driver = Driver(node.config, node.runtime, node.tools)
@@ -130,18 +131,18 @@ class PharosPromptDelivery(unittest.IsolatedAsyncioTestCase):
         rules = first["messages"][0]
         self.assertEqual("developer", rules["role"])
         self.assertEqual(rules, second["messages"][0])
-        for term in ("## 材料目录", "## 材料使用权限", "「statement」是文本", "从「pending」改为「verified」",
+        for term in ("## 材料目录", "## 材料使用权限", "「statement」是文本", "### facts",
                      "## 角色提示词", "## 产出与完成条件", "# 必读资料　assets/adapter/native-state.md"):
             self.assertIn(term, rules["content"])
             self.assertNotIn(term, start)
             self.assertNotIn(term, resume)
-        for term in (ref["id"], "相邻的两个整数", "本次触发的任务", "UNRELATED_CANDIDATE"):
+        for term in (ref["id"], "相邻的两个整数", "本轮任务", "UNRELATED_CANDIDATE"):
             self.assertNotIn(term, rules["content"])
         self.assertEqual(first["tools"], second["tools"])
-        self.assertEqual(9, len(first["tools"]))
+        self.assertEqual(10, len(first["tools"]))
         for message in (start, resume):
             self.assertIn(ref["id"], message)
-            self.assertEqual(message.count("## 本次触发的任务"), 1)
+            self.assertEqual(message.count("## 本轮任务"), 1)
             self.assertNotIn("UNRELATED_CANDIDATE", message)
             self.assertIn("相邻的两个整数", message)
 

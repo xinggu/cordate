@@ -14,7 +14,6 @@ from unittest.mock import patch
 import httpx
 import yaml
 
-import phase_driver
 from cordate.app import Node
 from cordate.errors import ResearchError
 
@@ -104,7 +103,6 @@ class VirtualLabNative(unittest.IsolatedAsyncioTestCase):
         return node
 
     async def begin(self, role, task=None):
-        await phase_driver.enter(self.node, role=role)
         await self.node.runtime.reconcile()
         instances = [
             item
@@ -174,6 +172,18 @@ class VirtualLabNative(unittest.IsolatedAsyncioTestCase):
             {**ref, "status": "done", "evidence_refs": list(evidence)},
         )
 
+    async def reply(self, spec, task, turn, *, reason="Completed"):
+        return await self.commit(
+            spec,
+            "task.reply",
+            {
+                "result": "done",
+                "output": {"turn": turn},
+                "reason": reason,
+                "evidence_refs": [turn],
+            },
+        )
+
     async def read(self, spec, ref):
         return (await self.successful(spec, "state.get", ref))["record"]
 
@@ -211,35 +221,46 @@ class VirtualLabNative(unittest.IsolatedAsyncioTestCase):
         run_key="study/0",
         pubmed=False,
     ):
-        return await self.append(
+        rule = {
+            "principal_investigator": "principal_investigator_turn",
+            "scientific_critic": "scientific_critic_turn",
+            "statistician": "statistician_turn",
+            "signal_scientist": "signal_scientist_turn",
+        }[role]
+        receipt = await self.commit(
             coordinator,
-            "turn_tasks",
+            "task.delegate",
             {
-                "meeting_ref": meeting,
-                "run_key": run_key,
-                "turn_index": index,
-                "role": role,
-                "stage": stage,
-                "instruction": "Perform the configured scientific stage.",
-                "agenda": "Compare two proposed experiments; do not invent observations.",
-                "questions": ["Which controls?"],
-                "rules": ["Separate evidence and assumptions."],
-                "context": list(context),
-                "context_refs": list(context_refs),
-                "pubmed_allowed": pubmed,
+                "rule": rule,
+                "fields": {
+                    "input": {
+                        "meeting_ref": meeting,
+                        "run_key": run_key,
+                        "turn_index": index,
+                        "stage": stage,
+                        "instruction": "Perform the configured scientific stage.",
+                        "agenda": "Compare two proposed experiments; do not invent observations.",
+                        "questions": ["Which controls?"],
+                        "rules": ["Separate evidence and assumptions."],
+                        "context": list(context),
+                        "context_refs": list(context_refs),
+                        "pubmed_allowed": pubmed,
+                    }
+                },
             },
         )
+        return {"material": "tasks", "id": receipt["result"]["record_ids"][0]}
 
     async def respond(self, role, task, text, source_refs=()):
         spec = await self.begin(role, task)
         visible = await self.read(spec, task)
-        self.assertEqual(role, visible["domain"]["role"])
+        self.assertEqual(role, visible["domain"]["assignee"])
         turn = await self.append(
             spec,
             "turns",
             {"task_ref": task, "response": text, "source_refs": list(source_refs)},
         )
-        await self.done(spec, task, [turn])
+        await self.reply(spec, task, turn)
         await self.finish(spec)
         return turn
 
@@ -268,6 +289,7 @@ class VirtualLabNative(unittest.IsolatedAsyncioTestCase):
                 "not_found_or_not_visible",
                 "invalid_reference",
                 "invalid_record",
+                "tool_forbidden",
             ),
         )
 
@@ -279,6 +301,27 @@ class VirtualLabNative(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("policy", self.node.config.characters)
         self.assertNotIn("lab_definition", self.node.config.states)
         self.assertFalse((EXAMPLE / "tools/scripts/virtual_lab.py").exists())
+        self.assertNotIn("goal", self.node.config.states)
+        self.assertNotIn("turn_tasks", self.node.config.states)
+        self.assertEqual({}, self.node.config.triggers)
+        self.assertEqual(
+            {
+                "tasks", "meetings", "turns", "sources", "retrievals",
+                "summaries", "lab_status", "user_messages",
+            },
+            set(self.node.config.states),
+        )
+        self.assertEqual(
+            [
+                "principal_investigator_turn",
+                "scientific_critic_turn",
+                "statistician_turn",
+                "signal_scientist_turn",
+            ],
+            list(self.node.config.tasks["types"]),
+        )
+        self.assertIsNone(self.node.state.goal_material)
+        self.assertIsNone(self.node.state.goal_phase())
         coordinator = await self.begin("coordinator")
         self.assertNotIn("input_messages", coordinator)
         self.assertIn("assets/lab.json", coordinator["prompt"])
@@ -290,6 +333,20 @@ class VirtualLabNative(unittest.IsolatedAsyncioTestCase):
         self.assertIn(
             (EXAMPLE / "prompts/statistician.md").read_text(), scientist["system_prompt"]
         )
+        # A bound participant cannot finish without the declared turn result.
+        missing = await self.call(scientist, "task.reply", {"result": "done"})
+        self.assert_denied(missing)
+        wrong_result = await self.call(
+            scientist,
+            "task.reply",
+            {
+                "result": "done",
+                "output": {"turn": task},
+                "evidence_refs": [task],
+            },
+        )
+        self.assert_denied(wrong_result)
+        self.assertEqual("pending", (await self.read(coordinator, task))["status"])
         await self.finish(scientist)
         await self.finish(coordinator)
 
@@ -374,7 +431,6 @@ class VirtualLabNative(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(14, count)
         self.assertEqual(14, len(await self.admin_rows("turns")))
-        await phase_driver.final_review(self.node)
         status = await self.append(
             coordinator,
             "lab_status",
@@ -384,8 +440,8 @@ class VirtualLabNative(unittest.IsolatedAsyncioTestCase):
                 "meaning": "Discussions complete; experimental claims remain unvalidated.",
             },
         )
+        await self.node.runtime.reconcile()
         self.assertTrue((await self.node.runtime.status())["project_completed"])
-        phase_driver.verify_archived_goal(self.node)
         self.assertTrue(status["id"])
         await self.finish(coordinator)
 
@@ -410,19 +466,22 @@ class VirtualLabNative(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Only supplied background B", actor["prompt"])
         self.assertNotIn(meeting_b["id"], json.dumps(actor))
         visible = await self.read(actor, task_b)
-        self.assertEqual(["Only supplied background B"], visible["domain"]["context"])
-        self.assertNotIn("meeting_ref", visible["domain"])
-        self.assertNotIn("context_refs", visible["domain"])
+        self.assertEqual(
+            ["Only supplied background B"], visible["domain"]["input"]["context"]
+        )
+        self.assertNotIn("meeting_ref", visible["domain"]["input"])
+        self.assertNotIn("context_refs", visible["domain"]["input"])
+        self.assertNotIn(meeting_b["id"], json.dumps(visible))
         self.assertNotIn("SECRET", json.dumps(actor))
         for ref in (task_a, turn_a, summary_a, meeting_a):
             self.assert_denied(await self.call(actor, "state.get", ref))
-        tasks = await self.successful(actor, "state.query", {"material": "turn_tasks"})
+        tasks = await self.successful(actor, "state.query", {"material": "tasks"})
         self.assertEqual([task_b["id"]], [row["id"] for row in tasks["items"]])
         own = await self.successful(actor, "state.query", {"material": "turns"})
         self.assertEqual([], own["items"])
         self.assert_denied(
             await self.call(
-                actor, "state.get", {**task_b, "fields": ["domain.context_refs"]}
+                actor, "state.get", {**task_b, "fields": ["domain.input.context_refs"]}
             )
         )
         self.assert_denied(
@@ -466,7 +525,7 @@ class VirtualLabNative(unittest.IsolatedAsyncioTestCase):
                 "source_refs": [source],
             },
         )
-        await self.done(first, first_task, [first_turn])
+        await self.reply(first, first_task, first_turn)
         await self.finish(first)
         task = await self.turn_task(
             coordinator,
@@ -478,7 +537,11 @@ class VirtualLabNative(unittest.IsolatedAsyncioTestCase):
         )
         second = await self.begin("statistician", task)
         record = await self.read(second, task)
-        self.assertNotIn("context_refs", record["domain"])
+        self.assertEqual(
+            ["Supplied evidence excerpt"], record["domain"]["input"]["context"]
+        )
+        self.assertNotIn("context_refs", record["domain"]["input"])
+        self.assertNotIn(source["id"], json.dumps(record))
         self.assert_denied(await self.call(second, "state.get", source))
         self.assert_denied(
             await self.call(
@@ -588,7 +651,7 @@ class VirtualLabNative(unittest.IsolatedAsyncioTestCase):
             {"material": "turns", "filter": {"domain.task_ref": {"eq": task}}},
         )
         self.assertEqual([turn["id"]], [row["id"] for row in page["items"]])
-        await self.done(second, task, [turn])
+        await self.reply(second, task, turn)
         await self.finish(second)
         self.assertEqual(1, len(await self.admin_rows("turns")))
         await self.finish(coordinator)
@@ -676,7 +739,7 @@ class VirtualLabNative(unittest.IsolatedAsyncioTestCase):
                 "source_refs": [source],
             },
         )
-        await self.done(scientist, task, [turn])
+        await self.reply(scientist, task, turn)
         await self.finish(scientist)
         self.assertEqual(
             source, (await self.read(coordinator, turn))["domain"]["source_refs"][0]

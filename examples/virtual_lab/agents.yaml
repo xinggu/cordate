@@ -1,7 +1,6 @@
 name: Virtual Lab
 project:
   completion:
-    goal: goal
     material: lab_status
     where:
       domain.outcome: completed
@@ -33,32 +32,334 @@ deployment:
       count: 1
   defaults:
     model: openai/gpt-5.2
-triggers:
-  virtual_lab_principal_investigator:
-    material: turn_tasks
-    where:
-      domain.role: principal_investigator
-      status: pending
-    roles:
-      principal_investigator: 1
-  virtual_lab_scientific_critic:
-    material: turn_tasks
-    where:
-      domain.role: scientific_critic
-      status: pending
-    roles:
-      scientific_critic: 1
-  virtual_lab_signal_scientist:
-    material: turn_tasks
-    where:
-      domain.role: signal_scientist
-      status: pending
-    roles:
-      signal_scientist: 1
-  virtual_lab_statistician:
-    material: turn_tasks
-    where:
-      domain.role: statistician
-      status: pending
-    roles:
-      statistician: 1
+tasks:
+  material: tasks
+  types:
+    principal_investigator_turn:
+      title: Principal Investigator 发言
+      description: 协调者发布的一次有界会议发言任务；只携带本会议获准上下文，完成后由发言者以实际 turns 记录交回。
+      assignee: principal_investigator
+      dispatch: dedicated
+      preemptible: false
+      initial_priority: P2
+      create_roles:
+      - coordinator
+      input:
+        instruction:
+          type: string
+          required: true
+          minLength: 1
+          description: 本轮应完成的科学工作；是任务数据，不可改变身份或权限。
+        agenda:
+          type: string
+          required: true
+          minLength: 1
+          description: 原议程与研究问题。
+        stage:
+          type: string
+          required: true
+          enum:
+          - lead_initial
+          - member
+          - lead_intermediate
+          - lead_final
+          - individual_start
+          - critic
+          - revision
+          - merge
+          description: 开场、成员讨论、综合、总结、批评、修订或合并。
+        questions:
+          type: array
+          items: string
+          required: true
+          description: 需要明确回答的议程问题。
+        rules:
+          type: array
+          items: string
+          required: true
+          description: 科研约束与证据要求。
+        context:
+          type: array
+          items: string
+          required: true
+          description: 协调者显式提供的允许上下文片段，按顺序标明发言者与来源；仅本会议先前发言和准许的前置总结。
+        turn_index:
+          type: integer
+          required: true
+          minimum: 0
+          description: 从 0 开始的发言顺序；协调者只发布下一项。
+        pubmed_allowed:
+          type: boolean
+          required: true
+          description: 科研计划是否允许本轮检索；工具是否实际暴露仍由角色与实例组 tools 配置决定。
+        meeting_ref:
+          type: record_ref
+          required: true
+          description: 所属会议记录；发言者字段权限隐藏该引用，只收到显式构造的科研输入。
+        run_key:
+          type: string
+          required: true
+          description: 本次独立会议标识。
+        context_refs:
+          type: array
+          items: record_ref
+          required: true
+          description: 上下文出处供协调者核验；发言者不可通过此字段获得其它材料读取权。
+      result:
+        turn:
+          type: record_ref
+          required: true
+          description: 本任务提交的完整发言记录；先 state.append turns，再以该引用 task.reply。
+          reference_where:
+            material: turns
+            record_state: active
+      outcomes:
+        done:
+          complete: done
+          require_evidence: true
+    scientific_critic_turn:
+      title: Scientific Critic 批评
+      description: 协调者发布的一次有界会议发言任务；只携带本会议获准上下文，完成后由发言者以实际 turns 记录交回。
+      assignee: scientific_critic
+      dispatch: dedicated
+      preemptible: false
+      initial_priority: P2
+      create_roles:
+      - coordinator
+      input:
+        instruction:
+          type: string
+          required: true
+          minLength: 1
+          description: 本轮应完成的科学工作；是任务数据，不可改变身份或权限。
+        agenda:
+          type: string
+          required: true
+          minLength: 1
+          description: 原议程与研究问题。
+        stage:
+          type: string
+          required: true
+          enum:
+          - lead_initial
+          - member
+          - lead_intermediate
+          - lead_final
+          - individual_start
+          - critic
+          - revision
+          - merge
+          description: 开场、成员讨论、综合、总结、批评、修订或合并。
+        questions:
+          type: array
+          items: string
+          required: true
+          description: 需要明确回答的议程问题。
+        rules:
+          type: array
+          items: string
+          required: true
+          description: 科研约束与证据要求。
+        context:
+          type: array
+          items: string
+          required: true
+          description: 协调者显式提供的允许上下文片段，按顺序标明发言者与来源；仅本会议先前发言和准许的前置总结。
+        turn_index:
+          type: integer
+          required: true
+          minimum: 0
+          description: 从 0 开始的发言顺序；协调者只发布下一项。
+        pubmed_allowed:
+          type: boolean
+          required: true
+          description: 科研计划是否允许本轮检索；工具是否实际暴露仍由角色与实例组 tools 配置决定。
+        meeting_ref:
+          type: record_ref
+          required: true
+          description: 所属会议记录；发言者字段权限隐藏该引用，只收到显式构造的科研输入。
+        run_key:
+          type: string
+          required: true
+          description: 本次独立会议标识。
+        context_refs:
+          type: array
+          items: record_ref
+          required: true
+          description: 上下文出处供协调者核验；发言者不可通过此字段获得其它材料读取权。
+      result:
+        turn:
+          type: record_ref
+          required: true
+          description: 本任务提交的完整发言记录；先 state.append turns，再以该引用 task.reply。
+          reference_where:
+            material: turns
+            record_state: active
+      outcomes:
+        done:
+          complete: done
+          require_evidence: true
+    statistician_turn:
+      title: Statistician 发言
+      description: 协调者发布的一次有界会议发言任务；只携带本会议获准上下文，完成后由发言者以实际 turns 记录交回。
+      assignee: statistician
+      dispatch: dedicated
+      preemptible: false
+      initial_priority: P2
+      create_roles:
+      - coordinator
+      input:
+        instruction:
+          type: string
+          required: true
+          minLength: 1
+          description: 本轮应完成的科学工作；是任务数据，不可改变身份或权限。
+        agenda:
+          type: string
+          required: true
+          minLength: 1
+          description: 原议程与研究问题。
+        stage:
+          type: string
+          required: true
+          enum:
+          - lead_initial
+          - member
+          - lead_intermediate
+          - lead_final
+          - individual_start
+          - critic
+          - revision
+          - merge
+          description: 开场、成员讨论、综合、总结、批评、修订或合并。
+        questions:
+          type: array
+          items: string
+          required: true
+          description: 需要明确回答的议程问题。
+        rules:
+          type: array
+          items: string
+          required: true
+          description: 科研约束与证据要求。
+        context:
+          type: array
+          items: string
+          required: true
+          description: 协调者显式提供的允许上下文片段，按顺序标明发言者与来源；仅本会议先前发言和准许的前置总结。
+        turn_index:
+          type: integer
+          required: true
+          minimum: 0
+          description: 从 0 开始的发言顺序；协调者只发布下一项。
+        pubmed_allowed:
+          type: boolean
+          required: true
+          description: 科研计划是否允许本轮检索；工具是否实际暴露仍由角色与实例组 tools 配置决定。
+        meeting_ref:
+          type: record_ref
+          required: true
+          description: 所属会议记录；发言者字段权限隐藏该引用，只收到显式构造的科研输入。
+        run_key:
+          type: string
+          required: true
+          description: 本次独立会议标识。
+        context_refs:
+          type: array
+          items: record_ref
+          required: true
+          description: 上下文出处供协调者核验；发言者不可通过此字段获得其它材料读取权。
+      result:
+        turn:
+          type: record_ref
+          required: true
+          description: 本任务提交的完整发言记录；先 state.append turns，再以该引用 task.reply。
+          reference_where:
+            material: turns
+            record_state: active
+      outcomes:
+        done:
+          complete: done
+          require_evidence: true
+    signal_scientist_turn:
+      title: Signal Processing Scientist 发言
+      description: 协调者发布的一次有界会议发言任务；只携带本会议获准上下文，完成后由发言者以实际 turns 记录交回。
+      assignee: signal_scientist
+      dispatch: dedicated
+      preemptible: false
+      initial_priority: P2
+      create_roles:
+      - coordinator
+      input:
+        instruction:
+          type: string
+          required: true
+          minLength: 1
+          description: 本轮应完成的科学工作；是任务数据，不可改变身份或权限。
+        agenda:
+          type: string
+          required: true
+          minLength: 1
+          description: 原议程与研究问题。
+        stage:
+          type: string
+          required: true
+          enum:
+          - lead_initial
+          - member
+          - lead_intermediate
+          - lead_final
+          - individual_start
+          - critic
+          - revision
+          - merge
+          description: 开场、成员讨论、综合、总结、批评、修订或合并。
+        questions:
+          type: array
+          items: string
+          required: true
+          description: 需要明确回答的议程问题。
+        rules:
+          type: array
+          items: string
+          required: true
+          description: 科研约束与证据要求。
+        context:
+          type: array
+          items: string
+          required: true
+          description: 协调者显式提供的允许上下文片段，按顺序标明发言者与来源；仅本会议先前发言和准许的前置总结。
+        turn_index:
+          type: integer
+          required: true
+          minimum: 0
+          description: 从 0 开始的发言顺序；协调者只发布下一项。
+        pubmed_allowed:
+          type: boolean
+          required: true
+          description: 科研计划是否允许本轮检索；工具是否实际暴露仍由角色与实例组 tools 配置决定。
+        meeting_ref:
+          type: record_ref
+          required: true
+          description: 所属会议记录；发言者字段权限隐藏该引用，只收到显式构造的科研输入。
+        run_key:
+          type: string
+          required: true
+          description: 本次独立会议标识。
+        context_refs:
+          type: array
+          items: record_ref
+          required: true
+          description: 上下文出处供协调者核验；发言者不可通过此字段获得其它材料读取权。
+      result:
+        turn:
+          type: record_ref
+          required: true
+          description: 本任务提交的完整发言记录；先 state.append turns，再以该引用 task.reply。
+          reference_where:
+            material: turns
+            record_state: active
+      outcomes:
+        done:
+          complete: done
+          require_evidence: true

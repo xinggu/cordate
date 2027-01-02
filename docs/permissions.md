@@ -15,11 +15,11 @@ permissions:
 
 下文说明已有细粒度配置和模板约束的执行语义。
 
-当前框架的材料权限为 `read`、`write`、`propose`。propose 只对声明了 proposal 工作流的材料有效；它保存候选，不授予正式写入或自审权。审核报告、会议和科研请求仍使用普通材料。
+当前框架的材料权限为 `read`、`write`、`propose`。propose 只对声明了 proposal 工作流的材料有效；它保存候选，不授予正式写入或自审权。审核报告、会议和科研请求仍使用普通材料。已迁移到顶层 `tasks:` 的模板不使用 `propose` 或材料内审批：候选与阶段产物放在任务输入/阶段结果中，正式结果由具备写权限的角色通过普通 `state.*` 写入，再用 `task.reply` 提交任务结论；未迁移的核心 `research`/`api` 等示例仍保留原生提案与 flow 用法。
 
 工具及请求字段见 [state-api.md](state-api.md)。模型与执行来源的资格在启动前处理，见 [execution-admission.md](execution-admission.md)。科研完成后的检查不代替执行准入。
 
-会话首条消息按本次身份、节点政策、步骤选材与工具名单列示可操作材料。共享范围和获取、提交、提案的字段范围分别呈现。目录名称和字段说明本身不授予操作权限。[实际审核消息](pharos-verifier-session.md)
+会话首条消息按本次身份、节点政策、步骤选材与工具名单列示可操作材料。共享范围和获取、提交、提案的字段范围分别呈现。目录名称和字段说明本身不授予操作权限。[历史审核消息样例](pharos-verifier-session.md)
 
 ## 1. 权限对应实际材料操作
 
@@ -62,10 +62,13 @@ permissions:
 | `all` | 当前材料内符合其它限制的记录 |
 | `own_authored` | 记录最初的可信 `author` 属于当前调用身份 |
 | `bound_record` | 当前已确认执行授权绑定的那一条任务或事件来源记录 |
+| `own_or_bound` | `own_authored` 或 `bound_record` 任一成立；用于既能创建任务又需读取本人审核结果的角色 |
 
 作者由框架从可信身份产生，工具参数不能填写或覆盖作者。`bound_record` 来自运行器和共享准入记录；模型不能传另一个记录 ID 修改绑定。没有有效绑定、身份不匹配或执行已经结束时，不取得该范围。
 
-触发实例对来源材料另有可信的单记录边界，即使角色的上限是 `records: all`，也不能读取或修改来源材料中的其它已有记录。审核材料内提案时，允许按原有读权限读取同材料的正式前提，其他候选仍受绑定边界约束。其它材料继续使用角色及下层权限。初始任务输入使用同一读取投影，字段不足时不会绕过 ACL 补齐；后续 flow 步骤若明确排除来源则仅保留触发引用，不回填隐藏正文。来源绑定及数量见 [triggers.md](triggers.md)。
+顶层 `tasks` 编译出的任务材料只允许通过 `task.*` 命令和 `task.reply` 进行生命周期写入；普通 `state.append/update/set_status/replace/invalidate` 在任务材料上一律拒绝。任务创建使用 `append` 权限并受任务类型 `create_roles` 约束；承办者通过 `bound_record` + `set_status` 提交阶段结果；调整优先级、恢复或取消需要显式 `write.update` 授权（通常仅协调者或操作员）；通用 `state.*` 写入业务材料仍按角色权限校验，任务系统不自动授予业务材料写权限。`tasks` 类型/阶段声明为 assignee 的角色与 `create_roles` 会自动获得任务材料的最小读写授权（若角色未显式声明），不会覆盖显式配置。
+
+未迁移模板的触发实例对来源材料另有可信的单记录边界，即使角色的上限是 `records: all`，也不能读取或修改来源材料中的其它已有记录。审核材料内提案时，允许按原有读权限读取同材料的正式前提，其他候选仍受绑定边界约束。已迁移任务模板中，协作角色对 `tasks` 的 `bound_record` 只开放当前绑定任务及其字段投影，`task.reply` 负责提交阶段结果；协调者通过 `task.delegate` 创建任务。其它材料继续使用角色及下层权限。初始任务输入使用同一读取投影，字段不足时不会绕过 ACL 补齐；后续 flow 步骤若明确排除来源则仅保留触发引用，不回填隐藏正文。来源绑定及数量见 [triggers.md](triggers.md)，任务合同见 [task-center.md](task-center.md)。
 
 字段限制作用于读取、查询和导出。结构化引用不授予目标材料读取权，读取目标时仍独立检查。`selected_material_only` 进一步限制本轮可读取的记录与字段，写权限单独检查。
 
@@ -83,11 +86,24 @@ permissions:
 
 角色的 `execution.environment: host` 是上述隔离模型的显式例外。它允许运行端使用原生 shell、文件和网络工具，直接以节点进程账户访问本机资源，因此不受 workspace 目录、材料读取范围或共享同步边界约束。该模式需要本机 `deployment.allow_host_environment: true` 且执行端声明 `host_environment` 能力；正式状态写入仍应通过 `state.*` 工具，以便保留任务、预算和同步记录。
 
+Host 共享工作目录（`deployment.shared_folders` 与实例组 `shared_folders`）也是该例外下的协作约定：框架只向获准实例组注入路径与 `CORDATE_SHARED_*` 环境变量，不把它变成操作系统沙箱；需要真实文件隔离时应使用独立 OS 用户、容器或挂载权限。它们与状态材料权限、`shared_files` 附件同步相互独立。
+
 正式成员节点保存完整共享状态，节点管理员可查看自己的 SQLite。节点 token 的角色名单限制执行准入，每份材料的读、写、提案分别与角色、实例组和步骤权限取交集。未列出的角色、材料与动作默认不授予。网页及材料 API 同样受节点的逐材料读写上限约束。共享提交由仲裁节点再次检查，节点私有和实例私有写入在所属节点检查。跨智能体配置导出进展时只包含来源节点可读的共享材料。详见 [网络协议](network.md)。
 
-## 5. 原生提案与普通科研请求
+## 5. 原生提案、普通科研请求与任务协作
 
-Danus/Pharos 的 facts/glossary 使用原生提案：worker 的材料开关为 `{read: true, propose: true}`，verifier 为 `{read: true, write: true}`。state.propose 按目标 schema 保存 record_state=proposal、pending 的候选；只在显式查询 proposal 时列出。提交者只见本人候选；受触发绑定的审核者只见当前候选，但可以读取同材料中的正式前提。审核者以 set_status 到材料 initial_status 原子晋升同 ID 和未改写正文，或退回 rejected/needs_revision。作者修订需当前 proposal_revision；旧触发版本不能批准新稿。
+尚未迁移到任务系统的核心 `research`/`api` 等模板和自定义配置仍可使用材料内提案：研究者对目标材料有 `{read: true, propose: true}`，审核者有 `{read: true, write: true}`。`state.propose` 按目标 schema 保存 `record_state=proposal`、`pending` 的候选；只在显式查询 `proposal` 时列出。提交者只见本人候选；受触发绑定的审核者只见当前候选，但可以读取同材料中的正式前提。审核者以 `set_status` 到材料 `initial_status` 原子晋升同 ID 和未改写正文，或退回 `rejected`/`needs_revision`。作者修订需当前 `proposal_revision`；旧触发版本不能批准新稿。
+
+### 已迁移模板的任务协作
+
+所有已迁移模板都使用顶层 `tasks:` 生成的共享 `tasks` 材料：角色对 `tasks` 的写入由 `task.reply` 提交阶段结果，普通 `state.*` 不能绕过阶段/证据校验；协调者用 `task.delegate`、`task.set_priority`、`task.resume`、`task.cancel` 管理任务。任务 `input`/`result`/`outcomes` 合同由 `tasks` 材料校验，项目完成由 `project.completion` 的 `where` 条件判定，没有系统 `goal` 阶段、材料触发器和 `task_completion`。其中：
+
+- **Danus、Pharos 与 `pharos-simple`**：不使用 `state.propose`，facts 只存已验证事实、glossary 只存 accepted 定义。worker/main/helper 只读；只有 verifier 在 `review_fact`/`review_definition` 任务审核通过后，用通用 `state.append` 写入并附证据到 `task.reply`。候选位于任务输入，审核报告位于任务阶段结果；无 proposal/pending 候选、无 `review_feedback` 材料、无 `goal` 阶段。`pharos-simple` 的猜想裁决由 verifier 通过普通 `state.set_status` 更新 `conjectures`，并要求同主题回复与匹配的已核验事实作为证据。
+- **Xean**：5 类 dedicated 任务全部由 coordinator 创建；协作角色以 `bound_record` 读取绑定任务并用 `task.reply` 提交。explorer 写 `notes`/普通 `proposals`，检查角色写自己署名的 `checks`；`blind_review` 的 `proof` 阶段字段投影只保留 `problem`、`completion_criteria`、`domain.stage_results`，隐藏 `note_text`、摘要、支持闭包、`candidate_ref` 与其它报告。`proposals` 与 `review_feedback` 只是普通领域材料，不启用 proposal 审批。
+- **Virtual Lab、STORM、SciAgents**：协调者创建 `dedicated` 任务；科学家以 `bound_record` 读取绑定任务并隐藏协调者专用引用（Virtual Lab 的 `meeting_ref`/`context_refs`，STORM 的 `input_refs`，SciAgents 的 `input_refs`/`path_ref`），只写各自领域材料和通过 `task.reply` 提交结果引用。STORM 的 `done` 要求实际写入证据、`blocked` 要求理由；SciAgents 要求必填 `output_ref`。
+- **Aletheia**：`generate`/`revise` 提交 `candidate_ref`，`verify` 提交 `review_ref`；verifier 对 `candidates` 拥有 `records: all` 但只有 `id`/`record_type`/`record_state`/`status` 字段投影，题面与待审正文来自绑定的 `verify` 任务输入——这不是 ACL 级只绑单个 candidate。候选判决由 verifier 用 `state.set_status` 写入 `correct`/`minor_fixes`/`critically_flawed`，并附理由与审查记录。
+- **三套团队模板**：`lead` 用 `task.delegate` 派工，执行角色对绑定任务有 `bound_record` 读写与 `task.reply`；任务 `domain.topic` 绑定讨论板主题，`reply_assigned` 只允许在该主题回帖。交付由 `delivery` 的 `status: accepted` 记录结项，`lead` 是唯一 writer。
+- **两个论文模板**：`coordinator` 对 `manuscript` 仅有元数据读取权（`id`/`record_state`/`status`/`created_at`/`updated_at`）；`simplifier` 可 `state.update` 稿件，`paper-simplification` 的简化员还可用 `state.replace` 生成新清稿；`reviewer` 对 `manuscript` 是 `records: all` 加字段裁剪，只投影状态与 `domain.text`，不能读取 `brief`/`notes`，也没有稿件写权。项目完成由 `tasks` 的 `domain.kind`、`domain.outcome: accepted`、`status: completed`、`record_state: active` 条件判定，`reviewer` 为最后写入角色。
 
 已有目标的修改请求或多阶段科研审查可继续用普通列表。下面是 `examples/research` 的业务请求示例，不能据此把原生 proposal 改回包装列表。
 
@@ -152,11 +168,11 @@ status_requirements:
 
 旧项目须明确调整材料、角色、提示词和数据后使用现行接口；本版本不自动改写原数据库。上游原始提示词和源码可以作为出处归档，但不会因此恢复已删除的框架接口。
 
-绑定范围统一使用 `bound_record`，旧名 `bound_task` 不作为别名保留。角色中的 `activation` 已由共同触发规则及现有任务完成配置取代，详见 [triggers.md](triggers.md)。
+绑定范围统一使用 `bound_record`，旧名 `bound_task` 不作为别名保留。角色中的 `activation` 已删除：未迁移模板由共同触发规则及 `task_completion` 取代，已迁移任务模板由 `tasks` 合同与 `task.reply` 阶段推进取代。详见 [triggers.md](triggers.md) 与 [task-center.md](task-center.md)。
 
 ## 科研材料修订的授权边界
 
-Danus/Pharos 的 glossary 正式写入由受模型准入约束的 verifier 承担；来源登记与书目勘误由获准角色向 sources 追加，不能重写旧出处。worker 对 global_memory 的状态更新限本人记录，main 可以整理共享判断。recheck_tasks 的认领仍单记录绑定；verifier 对 facts 的阅读范围没有因此缩窄为单个事实。引用条件只能收窄写入，不能赋予隐藏字段读取权。
+Danus、Pharos 与 `pharos-simple` 的 glossary 正式写入都由受模型准入约束的 verifier 承担；来源登记与书目勘误由获准角色向 sources 追加，不能重写旧出处。worker 对 global_memory 的状态更新限本人记录，main 可以整理共享判断。这三个事实图模板通过 `recheck` 任务绑定 verifier，并由 verifier 用通用 `state.set_status`/`invalidate`/`replace` 实际修改事实；当前参考模板中已无 `recheck_tasks`/`recheck_reports` 材料。verifier 对 facts 的阅读范围没有因此缩窄为单个事实；Aletheia verifier 对 `candidates` 同样不是 ACL 单条绑定，而是元数据字段投影。引用条件只能收窄写入，不能赋予隐藏字段读取权。
 
 ## 留言板权限
 
@@ -184,7 +200,7 @@ permissions:
     discussion: {actions: [reply_assigned, edit_own]}
 ```
 
-三套协作模板的任务均可填写 `domain.topic`，其值为对应留言板的首帖引用。项目页打开主题，点「派发任务」即可直接关联。协调者也可用 `state.append` 登记任务。新任务必须显式指定 topic 才能授予回帖资格；inputs 中的资料引用不会额外授权。兼容引入此功能前的任务记录或旧任务格式时，只在没有 topic 且受权可读的 inputs 中恰有一个明确的本板首帖时采用它。参与者可用 reply_to 回复同主题任意一层。主题关闭或归档后保持可读，重新开放后继续使用原来的引用。
+三套团队模板的任务均可填写 `domain.topic`，其值为对应 `discussion` 留言板的首帖引用。项目页打开主题，点「派发任务」即可直接关联。负责人也可用 `task.delegate` 登记任务。新任务必须显式指定 `topic` 才能授予回帖资格；`inputs` 中的资料引用不会额外授权。参与者受 `reply_assigned` 约束，只能在绑定任务指定的主题回帖，可用 `reply_to` 回复同主题任意一层。主题关闭或归档后保持可读，重新开放后继续使用原来的引用。Virtual Lab、STORM、SciAgents、Aletheia 与两个论文模板没有留言板；Xean 的 `review_feedback` 是围绕普通 `proposals` 记录的留言板，不是任务讨论或 proposal 审批流。
 
 旧配置的 `append` 继续包含开题与回帖，原有替换、作废和可写目标状态按角色授权处理。为某个角色启用新的细分授权时，编辑器将开题和回帖分别保存，通用替换、作废由明确的板内权限取代。管理过的帖子使用 `state.board`，保留原始编号、作者、处理理由和可追溯版本。隐藏或撤回后的普通读取和新导出只显示占位，后台已确认的历史及此前已取得的副本继续留存。正式联网节点仍是受信的共享状态副本。
 

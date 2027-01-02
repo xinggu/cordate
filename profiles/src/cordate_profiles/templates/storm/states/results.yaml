@@ -21,4 +21,4 @@ domain_fields:
   task_ref:
     type: record_ref
     required: true
-    description: 当前绑定work_items，避免冒领别人的结果。
+    description: 当前绑定 tasks 记录，避免冒领别人的结果。

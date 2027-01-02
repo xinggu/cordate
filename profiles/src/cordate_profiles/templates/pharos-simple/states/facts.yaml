@@ -55,38 +55,12 @@ initial_status: verified
 status_values:
 - verified
 - needs_review
-- pending
-- rejected
-- needs_revision
 status_transitions:
 - from:
   - verified
   to: needs_review
-- from:
-  - pending
-  to: verified
-- from:
-  - pending
-  to: rejected
-- from:
-  - pending
-  to: needs_revision
 status_requirements:
   needs_review:
     reason: true
     evidence_refs: true
-  verified:
-    reason: true
-    evidence_refs: true
-  rejected:
-    reason: true
-    evidence_refs: true
-  needs_revision:
-    reason: true
-    evidence_refs: true
-proposal:
-  pending: pending
-  returned:
-  - rejected
-  - needs_revision
 offline_append: true

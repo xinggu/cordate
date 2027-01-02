@@ -8,6 +8,7 @@ import tempfile
 from cordate.config.loader import feedback_test, handoff_outcomes
 from cordate.models import Principal
 from cordate.state import SQLiteStore, StateService
+from cordate.state.workflow import contract_summary as workflow_contract_summary
 from cordate.tools import ToolRegistry
 from .session_prompt import execution_input_sections, instruction_layout, project_goal_instructions, research_language_instruction, session_sections, trigger_input_text
 
@@ -162,6 +163,8 @@ def saved_prompt(config, *, role=None, flow=None, step_id=None, variant=None):
             trigger["outcomes"] = outcomes
             if rule["result"] == "review":
                 trigger["proposal_review"] = True
+        if contract := workflow_contract_summary(view, properties["trigger"]):
+            trigger["contract"] = contract
         if all(rule["material"] in layer.get("read", {}) for layer in resolved["permissions_layers"]):
             trigger["record"] = "〈任务编号〉"
         else:

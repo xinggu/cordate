@@ -14,6 +14,207 @@
   min-width: 0;
 }
 
+/* ---------- Attention Radar Bar ---------- */
+.collab-attention-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--warning) 36%, var(--line));
+  background: color-mix(in srgb, var(--warning-soft) 72%, var(--surface));
+}
+
+.collab-attention-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--warning);
+  font-size: 13px;
+}
+
+.collab-attention-head .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.collab-attention-count {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font: 650 11px/1.5 var(--mono);
+  background: var(--warning);
+  color: #fff;
+}
+
+.collab-attention-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.collab-attention-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 11px;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--warning) 28%, var(--line));
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+  max-width: min(100%, 360px);
+  transition: border-color .14s ease, background-color .14s ease;
+}
+
+.collab-attention-pill:hover {
+  background: var(--soft);
+  border-color: var(--warning);
+}
+
+.collab-attention-pill.is-danger {
+  border-color: color-mix(in srgb, var(--danger) 36%, var(--line));
+}
+
+.collab-attention-pill.is-danger:hover {
+  border-color: var(--danger);
+}
+
+.collab-attention-pill-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- Workflow Chain / Pool Split & Edge Labels ---------- */
+.collab-wf-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+.collab-wf-lane {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.collab-wf-lane-label {
+  font-size: 11px;
+  font-weight: 620;
+  letter-spacing: .04em;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
+.collab-wf-lane-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.collab-wf-connector {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px;
+  font-size: 10px;
+  color: var(--muted);
+  line-height: 1.2;
+}
+
+.collab-wf-edge-tag {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--muted);
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.collab-wf-jump-note {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--teal);
+}
+
+.collab-instance-task-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line));
+  background: var(--soft);
+  color: var(--accent-hover);
+  font-size: 11px;
+  font-weight: 560;
+  max-width: min(100%, 280px);
+}
+
+.collab-instance-task-btn:hover {
+  background: var(--selected);
+  border-color: var(--accent);
+}
+
+.collab-instance-task-btn span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- Overview Page Collaboration Strip ---------- */
+.overview-collab-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 18px;
+  margin-bottom: 18px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--surface);
+}
+
+.overview-collab-pills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ---------- Manual Workflow Ticket Dialog ---------- */
+.wf-ticket-subject-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+#workflow-ticket-form label {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+#workflow-ticket-form input,
+#workflow-ticket-form select,
+#workflow-ticket-form textarea {
+  width: 100%;
+}
+
+@media (max-width: 560px) {
+  .wf-ticket-subject-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .collab-section-head {
   display: flex;
   align-items: flex-start;
@@ -140,6 +341,367 @@
 
 .collab-role-tile.is-empty:hover .collab-icon-frame {
   opacity: 1;
+}
+
+.collab-role-tile.is-linked,
+.collab-wf-card.is-linked {
+  border-color: var(--accent);
+  background: var(--selected);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+/* ---------- Workflow Handoff Card Strip ---------- */
+.collab-workflow-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--canvas);
+}
+
+.collab-wf-watcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 11px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 11px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+  min-width: 0;
+}
+
+.collab-wf-watcher-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  background: var(--soft);
+  color: var(--teal);
+  flex: none;
+}
+
+.collab-wf-watcher-icon .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.collab-wf-watcher-copy {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+  min-width: 0;
+}
+
+.collab-wf-watcher-copy strong {
+  font-size: 12px;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.collab-wf-watcher-copy small {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.collab-wf-card {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px 10px 11px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  transition: border-color .14s ease, background-color .14s ease, box-shadow .14s ease, transform .14s ease;
+  min-width: 0;
+}
+
+.collab-wf-card:hover {
+  border-color: var(--line-strong);
+  background: var(--soft);
+  transform: translateY(-1px);
+}
+
+.collab-wf-card[aria-pressed="true"] {
+  background: var(--selected);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+.collab-wf-card .collab-icon-frame {
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+}
+
+.collab-wf-card .collab-icon-frame .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.collab-wf-card .collab-badge {
+  top: -6px;
+  right: -7px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  font-size: 11px;
+}
+
+.collab-wf-card-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.collab-wf-card-copy strong {
+  font-size: 13px;
+  font-weight: 630;
+  line-height: 1.25;
+  color: var(--ink);
+}
+
+.collab-wf-card-copy small {
+  font-size: 11px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.collab-wf-arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font: 600 12px/1 var(--mono);
+  color: var(--muted);
+  background: var(--soft);
+  user-select: none;
+}
+
+.collab-wf-finish {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line));
+  background: var(--selected);
+  color: var(--accent-hover);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.collab-wf-finish .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.collab-workflow-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.collab-segmented {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--canvas);
+  gap: 2px;
+}
+
+.collab-segmented button {
+  padding: 5px 11px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 560;
+  color: var(--muted);
+  transition: background-color .14s ease, color .14s ease;
+}
+
+.collab-segmented button:hover {
+  color: var(--ink);
+}
+
+.collab-segmented button[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--accent-hover);
+  box-shadow: 0 1px 2px rgb(28 32 33 / 8%);
+}
+
+/* ---------- Modal Workflow Blocks (Subject Card, Wait Banner, Handoff Trail) ---------- */
+.collab-wait-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--warning) 35%, var(--surface));
+  background: var(--warning-soft);
+  color: var(--warning);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.collab-wait-banner strong {
+  display: block;
+  font-size: 13px;
+}
+
+.collab-wait-banner p {
+  margin: 3px 0 0;
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.collab-subject-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 11px 14px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: var(--canvas);
+}
+
+.collab-subject-card.is-stale {
+  border-color: color-mix(in srgb, var(--warning) 40%, var(--line));
+  background: color-mix(in srgb, var(--warning-soft) 55%, var(--surface));
+}
+
+.collab-subject-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.collab-subject-info strong {
+  font-size: 13px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.collab-subject-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.collab-route-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.collab-trail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.collab-trail-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--canvas);
+  color: var(--ink);
+  text-align: left;
+  transition: border-color .14s ease, background-color .14s ease;
+}
+
+.collab-trail-item:hover {
+  background: var(--soft);
+  border-color: var(--line-strong);
+}
+
+.collab-trail-item.is-current {
+  background: var(--selected);
+  border-color: var(--accent);
+}
+
+.collab-trail-step {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font: 650 11px/1 var(--mono);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  color: var(--muted);
+  flex: none;
+  margin-top: 1px;
+}
+
+.collab-trail-item.is-current .collab-trail-step {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.collab-trail-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.collab-trail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.collab-trail-head strong {
+  font-size: 13px;
+}
+
+.collab-trail-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.collab-trail-note {
+  margin: 0;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .collab-icon-wrap {

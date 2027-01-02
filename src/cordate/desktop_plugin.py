@@ -160,7 +160,12 @@ def _candidates(instances):
             if i["status"] in {"idle", "prepared"}
             and not i.get("close_mode")
             and (i.get("current_execution") or loop_due(i))
-            and (i.get("trigger") or i.get("slot") is not None or i.get("claim_candidate"))
+            and (
+                i.get("trigger")
+                or i.get("slot") is not None
+                or i.get("claim_candidate")
+                or i.get("binding_kind") == "task"
+            )
         ),
         key=lambda i: not i.get("trigger"),
     )

@@ -169,6 +169,7 @@ class CLIAdapter(Adapter):
         }
         environment = dict(os.environ)
         environment.update({k: str(v) for k, v in self.config.get("env", {}).items()})
+        environment.update({str(k): str(v) for k, v in (spec.get("env") or {}).items()})
         environment["CORDATE_EXECUTION_TOKEN"] = context.mcp_token or ""
         env_extra, command, cleanup = self.build_command(spec, context, directory)
         environment.update(env_extra)

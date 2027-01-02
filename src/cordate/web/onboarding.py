@@ -238,11 +238,17 @@ def _saved_card(root, previous, refreshed):
     if not isinstance(deployment, dict):
         deployment = {}
     node_id = deployment.get("node_id")
+    scheme_name = config.get("name")
+    wf = config.get("workflow")
+    has_workflow = isinstance(wf, dict) and isinstance(wf.get("tasks"), dict) and bool(wf["tasks"])
     card = {
         "project_id": topic["id"],
         "name": topic.get("name") or topic["id"],
         "node_id": node_id if isinstance(node_id, str) else None,
         "profile": projects.card_profile(deployment.get("node_profile", {})),
+        "scheme_name": scheme_name.strip() if isinstance(scheme_name, str) and scheme_name.strip() else None,
+        "has_workflow": has_workflow,
+        "networked": bool(topic.get("network")),
     }
     if signature() == stamp:
         refreshed[root] = (stamp, card)
@@ -255,9 +261,18 @@ def project_list():
     active = projects.running(with_roots=True)
     for item in active:
         if item.get("root"):
-            info = _card_identity(Path(item["root"]))
+            root_path = Path(item["root"])
+            info = _card_identity(root_path)
             if info.get("uid") == item.get("uid") and "profile" in info:
                 item["profile"] = projects.card_profile(info["profile"], item["profile"])
+            try:
+                meta = _saved_card(root_path, previous, refreshed)
+            except (OSError, ValueError, yaml.YAMLError, ResearchError):
+                meta = None
+            if meta:
+                for key in ("scheme_name", "has_workflow", "networked"):
+                    if meta.get(key) is not None:
+                        item[key] = meta[key]
     for item in active:
         if item.get("root"):
             item.update(folder_key=folder_key(item["root"]), folder_path=item["root"])

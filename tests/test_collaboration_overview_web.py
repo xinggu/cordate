@@ -224,6 +224,39 @@ class CollaborationOverviewWebTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual("trigger", reviewer["configs"][0]["capacity_mode"])
         self.assertEqual(3, reviewer["configs"][0]["configured_capacity"])
 
+    async def test_instance_overview_includes_readable_task_preview(self):
+        appended = await self.client.post(
+            "/api/state/append",
+            headers=self.operator,
+            json={
+                "material": "notes",
+                "entry": {"record_type": "item", "domain": {"body": "Verify lemma 2.3"}},
+            },
+        )
+        self.assertEqual(200, appended.status_code, appended.text)
+        rid = appended.json()["result"]["record_ids"][0]
+        with self.node.store.transaction():
+            self.node.store.put_local(
+                "instances",
+                "inst_res_1",
+                {
+                    "role_id": "researcher",
+                    "group_id": "researcher",
+                    "status": "running",
+                    "slot": 0,
+                    "cycles": 3,
+                    "task_ref": {"material": "notes", "id": rid},
+                    "created_at": "2026-12-30T10:00:00Z",
+                },
+            )
+        res = await self.client.get("/api/workbench/instance-overview", headers=self.operator)
+        self.assertEqual(200, res.status_code, res.text)
+        by_role = {r["role_id"]: r for r in res.json()["roles"]}
+        group = next(c for c in by_role["researcher"]["configs"] if c["group_id"] == "researcher")
+        inst = next(i for i in group["instances"] if i["instance_id"] == "inst_res_1")
+        self.assertEqual("Verify lemma 2.3", inst["task_preview"]["task_title"])
+        self.assertTrue(inst["task_preview"]["task_id"].startswith("task_"))
+
     async def test_local_view_observer_reads_overview_without_blocked_reason(self):
         res = await self.observer.get("/api/workbench/instance-overview")
         self.assertEqual(200, res.status_code, res.text)

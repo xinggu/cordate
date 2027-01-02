@@ -24,8 +24,6 @@ READ_FIELDS = [
     "domain.subject_revision",
     "domain.summary",
     "domain.parent",
-    "domain.dispatch_mode",
-    "domain.max_claims",
 ]
 
 AGENTS = {
@@ -219,6 +217,97 @@ class WorkflowConfigTests(unittest.TestCase):
         )
         self.docs = authored()
         self.save()
+
+    def rejects_code(self, code, mutate, path):
+        """Like ``rejects`` for validation errors raised by shared schema helpers."""
+        mutate(self.docs)
+        self.save()
+        error = self.error(code, lambda: load_project(self.root))
+        self.assertTrue(
+            str((error.details or {}).get("path", "")).startswith(path),
+            error.to_dict(),
+        )
+        self.docs = authored()
+        self.save()
+
+    def with_contract(self):
+        """Author one task with input/output contracts and one mapping handoff."""
+        docs = authored()
+        tasks = docs["agents"]["workflow"]["tasks"]
+        tasks["simplify_manuscript"].update(
+            {
+                "title": "简化稿件",
+                "description": "按审核重点简化论文。",
+                "input": {
+                    "focus": {
+                        "type": "string",
+                        "required": True,
+                        "description": "改写重点。",
+                        "enum": ["proof", "structure"],
+                        "minLength": 1,
+                        "maxLength": 200,
+                    },
+                    "remaining": {
+                        "type": "integer",
+                        "description": "剩余轮次。",
+                        "minimum": 0,
+                        "maximum": 10,
+                    },
+                    "target": {
+                        "type": "record_ref",
+                        "description": "钉住的稿件。",
+                        "pin": True,
+                        "reference_where": {
+                            "material": "manuscript",
+                            "domain.stage": "review",
+                        },
+                    },
+                    "notes": {
+                        "type": "array",
+                        "items": "string",
+                        "description": "备注。",
+                        "uniqueItems": True,
+                        "maxItems": 3,
+                    },
+                    "weight": {
+                        "type": "number",
+                        "description": "权重。",
+                        "minimum": 0,
+                        "maximum": 1,
+                    },
+                    "approved": {
+                        "type": "boolean",
+                        "description": "是否确认。",
+                    },
+                    "meta": {"type": "object", "description": "附加信息。"},
+                },
+                "output": {
+                    "summary": {
+                        "type": "string",
+                        "required": True,
+                        "description": "交接摘要。",
+                    },
+                    "selected": {
+                        "type": "record_ref",
+                        "description": "关联记录。",
+                        "reference_where": {"material": "manuscript"},
+                    },
+                    "notes": {
+                        "type": "array",
+                        "items": "string",
+                        "description": "输出备注。",
+                    },
+                },
+            }
+        )
+        tasks["review_manuscript"]["input"] = {
+            "focus": {"type": "string", "required": True, "description": "审核重点。"}
+        }
+        tasks["simplify_manuscript"]["on_result"]["submitted"] = {
+            "task": "review_manuscript",
+            "map": {"focus": "output.summary"},
+        }
+        return docs
 
     def test_workflow_compiles_material_triggers_grants_and_completion(self):
         config = load_project(self.root)
@@ -830,8 +919,11 @@ class WorkflowConfigTests(unittest.TestCase):
             },
             None,
         )
-        self.assertIn(b"workflow:", files["agents.yaml"])
-        self.assertNotIn(b"tasks:", files["characters/simplifier.yaml"])
+        # paper-handoffs now shares task contracts instead of workflow tickets.
+        self.assertIn(b"tasks:", files["agents.yaml"])
+        self.assertNotIn(b"workflow:", files["agents.yaml"])
+        self.assertNotIn(b"workflow:", files["characters/simplifier.yaml"])
+        self.assertIn(b"manuscript:", files["characters/simplifier.yaml"])
 
     def test_routing_and_watchers_belong_to_the_shared_policy_fingerprint(self):
         baseline = load_project(self.root)
@@ -849,6 +941,565 @@ class WorkflowConfigTests(unittest.TestCase):
         self.save()
         rewired_watch = load_project(self.root)
         self.assertNotEqual(baseline.common_version, rewired_watch.common_version)
+
+    def test_task_contracts_compile_conditionally_and_normalize(self):
+        self.docs = self.with_contract()
+        self.save()
+        config = load_project(self.root)
+        material = config.states["tasks"]
+        fields = material["domain_fields"]
+        self.assertEqual(
+            [
+                "kind",
+                "subject",
+                "subject_revision",
+                "summary",
+                "parent",
+                "dispatch_mode",
+                "max_claims",
+                "input",
+                "output",
+                "pins",
+            ],
+            list(fields),
+        )
+        for name in ("input", "output", "pins"):
+            self.assertEqual("object", fields[name]["type"])
+            self.assertIs(False, fields[name]["required"])
+            self.assertTrue(fields[name]["description"].strip())
+
+        task = task_definition(config.workflow, "simplify_manuscript")
+        self.assertEqual(
+            [
+                "assignee",
+                "subject",
+                "outcomes",
+                "on_result",
+                "claim",
+                "max_claims",
+                "title",
+                "description",
+                "input",
+                "output",
+            ],
+            list(task),
+        )
+        self.assertEqual("简化稿件", task["title"])
+        self.assertEqual("按审核重点简化论文。", task["description"])
+        focus = task["input"]["focus"]
+        self.assertEqual(
+            {
+                "type": "string",
+                "required": True,
+                "description": "改写重点。",
+                "enum": ["proof", "structure"],
+                "minLength": 1,
+                "maxLength": 200,
+            },
+            dict(focus),
+        )
+        self.assertIs(False, task["input"]["remaining"]["required"])
+        self.assertIs(True, task["input"]["target"]["pin"])
+        self.assertEqual(
+            {"material": "manuscript", "domain.stage": "review"},
+            task["input"]["target"]["reference_where"],
+        )
+        self.assertEqual(
+            {
+                "task": "review_manuscript",
+                "map": {"focus": "output.summary"},
+            },
+            task["on_result"]["submitted"],
+        )
+
+        review = task_definition(config.workflow, "review_manuscript")
+        self.assertEqual(["input"], [key for key in review if key in {"title", "description", "input", "output"}])
+        self.assertIs(True, review["input"]["focus"]["required"])
+        self.assertEqual("finish", review["on_result"]["accepted"])
+        self.assertEqual("simplify_manuscript", review["on_result"]["revise"])
+        self.assertEqual("wait", review["on_result"]["author_input"])
+
+        expected_read = READ_FIELDS + ["domain.input", "domain.output", "domain.pins"]
+        self.assertEqual(
+            expected_read,
+            config.characters["simplifier"]["permissions"]["read"]["tasks"]["fields"],
+        )
+        self.assertEqual(
+            expected_read,
+            config.characters["reviewer"]["permissions"]["read"]["tasks"]["fields"],
+        )
+
+    def test_generated_fields_and_read_grants_follow_declarations(self):
+        self.docs["agents"]["workflow"]["tasks"]["simplify_manuscript"]["input"] = {
+            "focus": {"type": "string", "description": "改写重点。"}
+        }
+        self.save()
+        config = load_project(self.root)
+        self.assertEqual(
+            [
+                "kind",
+                "subject",
+                "subject_revision",
+                "summary",
+                "parent",
+                "dispatch_mode",
+                "max_claims",
+                "input",
+            ],
+            list(config.states["tasks"]["domain_fields"]),
+        )
+        self.assertEqual(
+            READ_FIELDS + ["domain.input"],
+            config.characters["simplifier"]["permissions"]["read"]["tasks"]["fields"],
+        )
+
+        self.docs = authored()
+        self.docs["agents"]["workflow"]["tasks"]["simplify_manuscript"].update(
+            {
+                "input": {
+                    "target": {
+                        "type": "record_ref",
+                        "description": "钉住的稿件。",
+                        "pin": True,
+                    }
+                }
+            }
+        )
+        self.save()
+        config = load_project(self.root)
+        self.assertEqual(
+            [
+                "kind",
+                "subject",
+                "subject_revision",
+                "summary",
+                "parent",
+                "dispatch_mode",
+                "max_claims",
+                "input",
+                "pins",
+            ],
+            list(config.states["tasks"]["domain_fields"]),
+        )
+        self.assertEqual(
+            READ_FIELDS + ["domain.input", "domain.pins"],
+            config.characters["reviewer"]["permissions"]["read"]["tasks"]["fields"],
+        )
+
+        self.docs = authored()
+        self.docs["agents"]["workflow"]["tasks"]["simplify_manuscript"]["output"] = {
+            "summary": {"type": "string", "description": "交接摘要。"}
+        }
+        self.save()
+        config = load_project(self.root)
+        self.assertEqual(
+            "output",
+            list(config.states["tasks"]["domain_fields"])[-1],
+        )
+        self.assertNotIn("input", config.states["tasks"]["domain_fields"])
+        self.assertNotIn("pins", config.states["tasks"]["domain_fields"])
+        self.assertEqual(
+            READ_FIELDS + ["domain.output"],
+            config.characters["simplifier"]["permissions"]["read"]["tasks"]["fields"],
+        )
+
+    def test_task_contract_schema_keys_are_validated(self):
+        self.rejects(
+            lambda docs: docs["agents"]["workflow"]["tasks"]["simplify_manuscript"].update(
+                input=[]
+            ),
+            "workflow.tasks.simplify_manuscript.input",
+        )
+        self.rejects(
+            lambda docs: docs["agents"]["workflow"]["tasks"]["simplify_manuscript"].update(
+                input={"not a name": {"type": "string", "description": "说明。"}}
+            ),
+            "workflow.tasks.simplify_manuscript.input.not a name",
+        )
+        self.rejects(
+            lambda docs: docs["agents"]["workflow"]["tasks"]["simplify_manuscript"].update(
+                input={"focus": {"type": "string"}}
+            ),
+            "workflow.tasks.simplify_manuscript.input.focus",
+        )
+        self.rejects(
+            lambda docs: docs["agents"]["workflow"]["tasks"]["simplify_manuscript"].update(
+                input={"focus": {"type": "date", "description": "说明。"}}
+            ),
+            "workflow.tasks.simplify_manuscript.input.focus.type",
+        )
+        self.rejects(
+            lambda docs: docs["agents"]["workflow"]["tasks"]["simplify_manuscript"].update(
+                input={"focus": {"type": "string", "description": " ", "required": True}}
+            ),
+            "workflow.tasks.simplify_manuscript.input.focus.description",
+        )
+        self.rejects(
+            lambda docs: docs["agents"]["workflow"]["tasks"]["simplify_manuscript"].update(
+                input={"focus": {"type": "string", "description": "说明。", "required": "yes"}}
+            ),
+            "workflow.tasks.simplify_manuscript.input.focus.required",
+        )
+        self.rejects(
+            lambda docs: docs["agents"]["workflow"]["tasks"]["simplify_manuscript"].update(
+                input={"focus": {"type": "string", "description": "说明。", "pin": True}}
+            ),
+            "workflow.tasks.simplify_manuscript.input.focus.pin",
+        )
+        self.rejects(
+            lambda docs: docs["agents"]["workflow"]["tasks"]["simplify_manuscript"].update(
+                input={
+                    "target": {
+                        "type": "record_ref",
+                        "description": "引用。",
+                        "pin": "yes",
+                    }
+                }
+            ),
+            "workflow.tasks.simplify_manuscript.input.target.pin",
+        )
+        self.rejects(
+            lambda docs: docs["agents"]["workflow"]["tasks"]["simplify_manuscript"].update(
+                input={
+                    "focus": {
+                        "type": "string",
+                        "description": "说明。",
+                        "same_topic": True,
+                    }
+                }
+            ),
+            "workflow.tasks.simplify_manuscript.input.focus",
+        )
+        self.rejects(
+            lambda docs: docs["agents"]["workflow"]["tasks"]["simplify_manuscript"].update(
+                input={"notes": {"type": "array", "description": "备注。"}}
+            ),
+            "workflow.tasks.simplify_manuscript.input.notes.items",
+        )
+        self.rejects(
+            lambda docs: docs["agents"]["workflow"]["tasks"]["simplify_manuscript"].update(
+                input={
+                    "focus": {
+                        "type": "string",
+                        "description": "说明。",
+                        "items": "string",
+                    }
+                }
+            ),
+            "workflow.tasks.simplify_manuscript.input.focus.items",
+        )
+        self.rejects(
+            lambda docs: docs["agents"]["workflow"]["tasks"]["simplify_manuscript"].update(
+                input={
+                    "focus": {
+                        "type": "string",
+                        "description": "说明。",
+                        "reference_where": {"material": "manuscript"},
+                    }
+                }
+            ),
+            "workflow.tasks.simplify_manuscript.input.focus.reference_where",
+        )
+        self.rejects(
+            lambda docs: docs["agents"]["workflow"]["tasks"]["simplify_manuscript"].update(
+                input={
+                    "target": {
+                        "type": "record_ref",
+                        "description": "引用。",
+                        "reference_where": {"material": "ghost"},
+                    }
+                }
+            ),
+            "workflow.tasks.simplify_manuscript.input.target.reference_where",
+        )
+        self.rejects(
+            lambda docs: docs["agents"]["workflow"]["tasks"]["simplify_manuscript"].update(
+                output={"target": {"type": "record_ref", "description": "引用。", "pin": True}}
+            ),
+            "workflow.tasks.simplify_manuscript.output.target",
+        )
+        self.rejects_code(
+            "invalid_schema",
+            lambda docs: docs["agents"]["workflow"]["tasks"]["simplify_manuscript"].update(
+                input={
+                    "focus": {
+                        "type": "string",
+                        "description": "说明。",
+                        "minimum": 1,
+                    }
+                }
+            ),
+            "workflow.tasks.simplify_manuscript.input.focus",
+        )
+        self.rejects_code(
+            "invalid_schema",
+            lambda docs: docs["agents"]["workflow"]["tasks"]["simplify_manuscript"].update(
+                input={
+                    "focus": {
+                        "type": "string",
+                        "description": "说明。",
+                        "enum": [],
+                    }
+                }
+            ),
+            "workflow.tasks.simplify_manuscript.input.focus",
+        )
+        self.rejects(
+            lambda docs: docs["agents"]["workflow"]["tasks"]["simplify_manuscript"].update(
+                title=" "
+            ),
+            "workflow.tasks.simplify_manuscript.title",
+        )
+        self.rejects(
+            lambda docs: docs["agents"]["workflow"]["tasks"]["simplify_manuscript"].update(
+                description=""
+            ),
+            "workflow.tasks.simplify_manuscript.description",
+        )
+
+    def test_on_result_objects_validate_target_and_map_paths(self):
+        self.docs = self.with_contract()
+        self.save()
+        config = load_project(self.root)
+        self.assertEqual(
+            {"task": "review_manuscript", "map": {"focus": "output.summary"}},
+            config.workflow["tasks"]["simplify_manuscript"]["on_result"]["submitted"],
+        )
+        self.assertEqual(
+            "finish",
+            config.workflow["tasks"]["review_manuscript"]["on_result"]["accepted"],
+        )
+
+        def rejects_route(route, path):
+            self.docs = self.with_contract()
+            self.docs["agents"]["workflow"]["tasks"]["simplify_manuscript"][
+                "on_result"
+            ]["submitted"] = route
+            self.save()
+            error = self.error("config_invalid", lambda: load_project(self.root))
+            self.assertTrue(
+                str((error.details or {}).get("path", "")).startswith(path),
+                error.to_dict(),
+            )
+
+        rejects_route(
+            {
+                "task": "review_manuscript",
+                "map": {"focus": "output.summary"},
+                "extra": 1,
+            },
+            "workflow.tasks.simplify_manuscript.on_result.submitted",
+        )
+        rejects_route(
+            {"map": {"focus": "output.summary"}},
+            "workflow.tasks.simplify_manuscript.on_result.submitted",
+        )
+        rejects_route(
+            {"task": "ghost_ticket", "map": {}},
+            "workflow.tasks.simplify_manuscript.on_result.submitted.task",
+        )
+        rejects_route(
+            {"task": "finish"},
+            "workflow.tasks.simplify_manuscript.on_result.submitted.task",
+        )
+        rejects_route(
+            {"task": "review_manuscript", "map": []},
+            "workflow.tasks.simplify_manuscript.on_result.submitted.map",
+        )
+        rejects_route(
+            {"task": "review_manuscript", "map": {"ghost_input": "output.summary"}},
+            "workflow.tasks.simplify_manuscript.on_result.submitted.map.ghost_input",
+        )
+        rejects_route(
+            {"task": "review_manuscript", "map": {"focus": "status"}},
+            "workflow.tasks.simplify_manuscript.on_result.submitted.map.focus",
+        )
+        rejects_route(
+            {"task": "review_manuscript", "map": {"focus": "input.ghost"}},
+            "workflow.tasks.simplify_manuscript.on_result.submitted.map.focus",
+        )
+        rejects_route(
+            {"task": "review_manuscript", "map": {"focus": "output.ghost"}},
+            "workflow.tasks.simplify_manuscript.on_result.submitted.map.focus",
+        )
+        rejects_route(
+            {"task": "review_manuscript", "map": {"focus": " "}},
+            "workflow.tasks.simplify_manuscript.on_result.submitted.map.focus",
+        )
+        rejects_route(
+            ["review_manuscript"],
+            "workflow.tasks.simplify_manuscript.on_result.submitted",
+        )
+
+    def test_on_result_map_accepts_every_declared_source_family(self):
+        self.docs = self.with_contract()
+        tasks = self.docs["agents"]["workflow"]["tasks"]
+        tasks["review_manuscript"]["input"] = {
+            "a": {"type": "string", "description": "a"},
+            "b": {"type": "integer", "description": "b"},
+            "c": {"type": "string", "description": "c"},
+            "d": {"type": "string", "description": "d"},
+            "e": {"type": "record_ref", "description": "e"},
+            "f": {"type": "record_ref", "description": "f"},
+        }
+        tasks["simplify_manuscript"]["on_result"]["submitted"] = {
+            "task": "review_manuscript",
+            "map": {
+                "a": "input.focus",
+                "b": "input.remaining",
+                "c": "output.summary",
+                "d": "result",
+                "e": "subject",
+                "f": "parent",
+            },
+        }
+        self.save()
+        config = load_project(self.root)
+        self.assertEqual(
+            {
+                "a": "input.focus",
+                "b": "input.remaining",
+                "c": "output.summary",
+                "d": "result",
+                "e": "subject",
+                "f": "parent",
+            },
+            config.workflow["tasks"]["simplify_manuscript"]["on_result"]["submitted"][
+                "map"
+            ],
+        )
+        # A reason source is also accepted.
+        tasks["simplify_manuscript"]["on_result"]["submitted"]["map"] = {
+            "d": "reason"
+        }
+        self.save()
+        config = load_project(self.root)
+        self.assertEqual(
+            {"d": "reason"},
+            config.workflow["tasks"]["simplify_manuscript"]["on_result"]["submitted"][
+                "map"
+            ],
+        )
+
+    def test_task_guide_is_optional_operator_text(self):
+        self.docs["agents"]["workflow"]["tasks"]["review_manuscript"]["guide"] = (
+            "先核对定义与前提。\n再逐条核对证明。"
+        )
+        self.save()
+        config = load_project(self.root)
+        self.assertEqual(
+            "先核对定义与前提。\n再逐条核对证明。",
+            task_definition(config.workflow, "review_manuscript")["guide"],
+        )
+        self.assertNotIn(
+            "domain.guide",
+            config.characters["reviewer"]["permissions"]["read"]["tasks"]["fields"],
+        )
+        for value in (" ", 123, ["先核对"]):
+            self.rejects(
+                lambda docs, value=value: docs["agents"]["workflow"]["tasks"][
+                    "review_manuscript"
+                ].update(guide=value),
+                "workflow.tasks.review_manuscript.guide",
+            )
+
+    def test_input_subject_can_declare_the_primary_target(self):
+        tasks = self.docs["agents"]["workflow"]["tasks"]
+        del tasks["review_manuscript"]["subject"]
+        tasks["review_manuscript"]["input"] = {
+            "target": {
+                "type": "record_ref",
+                "required": True,
+                "subject": True,
+                "description": "本任务的主目标记录。",
+            }
+        }
+        self.save()
+        config = load_project(self.root)
+        definition = task_definition(config.workflow, "review_manuscript")
+        self.assertIsNone(definition["subject"])
+        self.assertIs(True, definition["input"]["target"]["subject"])
+        self.assertIn("subject", config.states["tasks"]["domain_fields"])
+        self.assertIn("subject_revision", config.states["tasks"]["domain_fields"])
+
+        def error_for(mutate):
+            self.docs = authored()
+            tasks = self.docs["agents"]["workflow"]["tasks"]
+            del tasks["review_manuscript"]["subject"]
+            tasks["review_manuscript"]["input"] = {
+                "target": {
+                    "type": "record_ref",
+                    "required": True,
+                    "subject": True,
+                    "description": "本任务的主目标记录。",
+                }
+            }
+            mutate(tasks["review_manuscript"])
+            self.save()
+            error = self.error("config_invalid", lambda: load_project(self.root))
+            self.docs = authored()
+            self.save()
+            return error
+
+        error = error_for(
+            lambda task: task["input"].update(
+                {
+                    "second": {
+                        "type": "record_ref",
+                        "subject": True,
+                        "description": "第二个主目标。",
+                    }
+                }
+            )
+        )
+        self.assertEqual(
+            "workflow.tasks.review_manuscript.input.second.subject",
+            error.details["path"],
+        )
+        error = error_for(lambda task: task.update(subject="manuscript"))
+        self.assertEqual("workflow.tasks.review_manuscript.subject", error.details["path"])
+        error = error_for(lambda task: task["input"]["target"].update(pin=True))
+        self.assertEqual(
+            "workflow.tasks.review_manuscript.input.target.subject",
+            error.details["path"],
+        )
+        error = error_for(
+            lambda task: task["input"].update(
+                {
+                    "target": {
+                        "type": "string",
+                        "subject": True,
+                        "description": "错误类型。",
+                    }
+                }
+            )
+        )
+        self.assertEqual(
+            "workflow.tasks.review_manuscript.input.target.subject",
+            error.details["path"],
+        )
+
+    def test_null_input_and_output_contracts_are_treated_as_absent(self):
+        tasks = self.docs["agents"]["workflow"]["tasks"]
+        tasks["review_manuscript"]["input"] = None
+        tasks["review_manuscript"]["output"] = None
+        self.save()
+        config = load_project(self.root)
+        definition = task_definition(config.workflow, "review_manuscript")
+        self.assertNotIn("input", definition)
+        self.assertNotIn("output", definition)
+        fields = config.states["tasks"]["domain_fields"]
+        self.assertNotIn("input", fields)
+        self.assertNotIn("output", fields)
+
+        self.docs = authored()
+        self.docs["agents"]["workflow"]["tasks"]["simplify_manuscript"]["output"] = None
+        self.save()
+        config = load_project(self.root)
+        self.assertNotIn(
+            "output",
+            task_definition(config.workflow, "simplify_manuscript"),
+        )
 
 
 if __name__ == "__main__":

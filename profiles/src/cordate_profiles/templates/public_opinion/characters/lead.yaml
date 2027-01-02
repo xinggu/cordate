@@ -9,6 +9,10 @@ tools:
 - shared.read
 - shared.write
 - custom.read_asset
+- task.delegate
+- task.set_priority
+- task.resume
+- task.cancel
 required_assets:
 - project.yaml
 instruction_assets:
@@ -16,7 +20,6 @@ instruction_assets:
 placement: master_only
 permissions:
   read:
-    goal: {}
     tasks: {}
     shared_files: {}
     discussion: {}
@@ -26,28 +29,6 @@ permissions:
     user_messages: {}
     engine_reports: {}
   write:
-    goal:
-      actions:
-      - set_status
-      transitions:
-      - from:
-        - 并行调查
-        to: 界定议题
-      - from:
-        - 界定议题
-        - 报告编写
-        - 报告验收
-        to: 并行调查
-      - from:
-        - 并行调查
-        - 报告验收
-        to: 报告编写
-      - from:
-        - 报告编写
-        to: 报告验收
-      - from:
-        - 报告验收
-        to: complete
     discussion:
       actions:
       - start_topic
@@ -61,6 +42,7 @@ permissions:
     tasks:
       actions:
       - append
+      - update
     delivery:
       actions:
       - append

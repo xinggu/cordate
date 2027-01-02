@@ -10,14 +10,11 @@ tools:
 - shared.write
 - git_version
 - custom.read_asset
+- task.reply
 required_assets:
 - project.yaml
 instruction_assets:
 - assets/methods/developer.md
-task_completion:
-  status_in:
-  - done
-  - blocked
 permissions:
   read:
     tasks:

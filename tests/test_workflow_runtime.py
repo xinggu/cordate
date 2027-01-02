@@ -741,10 +741,14 @@ class WorkflowRuntimeTests(unittest.IsolatedAsyncioTestCase):
             {"text": "Original draft", "brief": "Private author note"},
             value["subject"]["record"]["domain"],
         )
+        self.assertNotIn("dispatch_mode", value["record"]["domain"])
+        self.assertNotIn("max_claims", value["record"]["domain"])
         text = trigger_input_text(value, reading.get("instance_id"))
         self.assertIn("本工单针对的记录为", text)
         self.assertIn("Original draft", text)
         self.assertIn("工单钉住的所针对记录版本为 1", text)
+        self.assertNotIn("触发编号", text)
+        self.assertNotIn("名额序号", text)
 
         omitted = self.state.trigger_input(
             self.binding(reading), principal, include_record=False
@@ -838,6 +842,740 @@ class WorkflowRuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual("committed", reply["result"]["status"], reply)
         await self.finish(bound)
         self.assertEqual("done", self.record("tasks", ticket["id"])["status"])
+
+
+def write_contract_project(root, model):
+    """Author workflow tasks with input/output contracts and pinned references."""
+    dump(
+        root / "project.yaml",
+        {
+            "id": "workflow-contract",
+            "name": "工单契约",
+            "problem": "验证可扩展工单输入输出契约、版本钉住与数据交接。",
+        },
+    )
+    dump(
+        root / "agents.yaml",
+        {
+            "name": "工单契约",
+            "executors": {"api": {"kind": "custom_api"}},
+            "deployment": {
+                "node_id": "node-a",
+                "execution_source": "configured_executor",
+                "instance_groups": {
+                    "coordinating": {
+                        "character": "coordinator",
+                        "count": 1,
+                        "model": model,
+                        "executor": "api",
+                    },
+                    "processing": {
+                        "character": "worker",
+                        "max_concurrent": 1,
+                        "model": model,
+                        "executor": "api",
+                    },
+                    "reviewing": {
+                        "character": "reviewer",
+                        "max_concurrent": 1,
+                        "model": model,
+                        "executor": "api",
+                    },
+                },
+            },
+            "workflow": {
+                "tasks": {
+                    "intake": {
+                        "assignee": "worker",
+                        "subject": "manuscript",
+                        "title": "处理稿件",
+                        "description": "按指定重点处理稿件并提交结构化结果。",
+                        "guide": "先核对原稿，再填写 output；不要省略不确定项。",
+                        "outcomes": ["submitted"],
+                        "input": {
+                            "focus": {
+                                "type": "string",
+                                "required": True,
+                                "description": "改写重点。",
+                                "minLength": 1,
+                            },
+                            "remaining": {
+                                "type": "integer",
+                                "description": "剩余轮次。",
+                                "minimum": 0,
+                                "maximum": 10,
+                            },
+                            "source": {
+                                "type": "record_ref",
+                                "description": "固定来源记录。",
+                                "pin": True,
+                            },
+                            "tags": {
+                                "type": "array",
+                                "items": "string",
+                                "description": "标签。",
+                                "uniqueItems": True,
+                                "maxItems": 3,
+                            },
+                        },
+                        "output": {
+                            "summary": {
+                                "type": "string",
+                                "required": True,
+                                "description": "交接摘要。",
+                            },
+                            "verdict": {
+                                "type": "string",
+                                "description": "处理结论。",
+                                "enum": ["ok", "revise"],
+                            },
+                            "score": {
+                                "type": "integer",
+                                "description": "评分。",
+                                "minimum": 0,
+                                "maximum": 100,
+                            },
+                        },
+                        "on_result": {
+                            "submitted": {
+                                "task": "review",
+                                "map": {
+                                    "focus": "output.summary",
+                                    "remaining": "input.remaining",
+                                    "conclusion": "result",
+                                    "reason": "reason",
+                                    "subject_ref": "subject",
+                                    "parent_ref": "parent",
+                                },
+                            }
+                        },
+                    },
+                    "review": {
+                        "assignee": "reviewer",
+                        "subject": "manuscript",
+                        "outcomes": ["accepted", "revise"],
+                        "input": {
+                            "focus": {
+                                "type": "string",
+                                "required": True,
+                                "description": "审核重点。",
+                            },
+                            "remaining": {
+                                "type": "integer",
+                                "description": "剩余轮次。",
+                            },
+                            "conclusion": {
+                                "type": "string",
+                                "description": "上一结论。",
+                            },
+                            "reason": {
+                                "type": "string",
+                                "description": "上一理由。",
+                            },
+                            "subject_ref": {
+                                "type": "record_ref",
+                                "description": "上一所针对记录。",
+                                "pin": True,
+                            },
+                            "parent_ref": {
+                                "type": "record_ref",
+                                "description": "上一张工单。",
+                            },
+                        },
+                    },
+                    "pinned": {
+                        "assignee": "worker",
+                        "outcomes": ["done"],
+                        "input": {
+                            "source": {
+                                "type": "record_ref",
+                                "required": True,
+                                "description": "钉住记录。",
+                                "pin": True,
+                            }
+                        },
+                    },
+                    "plain": {
+                        "assignee": "reviewer",
+                        "outcomes": ["done"],
+                    },
+                    "scoped": {
+                        "assignee": "reviewer",
+                        "outcomes": ["done"],
+                        "input": {
+                            "target": {
+                                "type": "record_ref",
+                                "required": True,
+                                "subject": True,
+                                "description": "本任务的主目标记录。",
+                            }
+                        },
+                    },
+                }
+            },
+        },
+    )
+    dump(
+        root / "characters/coordinator.yaml",
+        {
+            "name": "协调员",
+            "project_concurrency_limit": 1,
+            "tools": ["task.delegate"],
+            "permissions": {
+                "read": {"manuscript": {}, "tasks": {}},
+                "write": {"tasks": {"actions": ["append", "set_status"]}},
+            },
+        },
+    )
+    dump(
+        root / "characters/worker.yaml",
+        {
+            "name": "处理员",
+            "project_concurrency_limit": 1,
+            "tools": ["state.get", "state.update", "task.reply"],
+            "permissions": {
+                "read": {"manuscript": {}},
+                "write": {"manuscript": {"actions": ["update"]}},
+            },
+        },
+    )
+    dump(
+        root / "characters/reviewer.yaml",
+        {
+            "name": "审核员",
+            "project_concurrency_limit": 1,
+            "tools": ["state.get", "task.reply"],
+            "permissions": {"read": {"manuscript": {"records": "subject"}}},
+        },
+    )
+    dump(
+        root / "states/manuscript.yaml",
+        {
+            "name": "论文稿件",
+            "kind": "list",
+            "initial_status": "draft",
+            "status_values": ["draft", "archived"],
+            "domain_fields": {
+                "text": {"type": "string", "required": True, "description": "稿件全文。"}
+            },
+        },
+    )
+    for name in ("coordinator.md", "worker.md", "reviewer.md"):
+        (root / "prompts").mkdir(exist_ok=True)
+        (root / "prompts" / name).write_text("提示词 " + name, encoding="utf-8")
+
+
+class WorkflowContractRuntimeTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        project = Path(temporary.name) / "project"
+        write_contract_project(project, CAPS["model"])
+        self.node = await Node(project, auto_drive=False).start()
+        self.addAsyncCleanup(self.node.close)
+        self.runtime = self.node.runtime
+        self.state = self.node.state
+        self.calls = 0
+
+    def active(self, role):
+        return [
+            item
+            for item in self.runtime.list_instances()
+            if item["role_id"] == role and item["status"] != "closed"
+        ]
+
+    async def tool(self, execution, name, arguments):
+        key = execution["execution_id"]
+        self.calls += 1
+        return await self.runtime.tools.invoke(
+            name,
+            arguments,
+            self.runtime.execution_principal(key),
+            f"{key}:{name}:{self.calls}",
+            toolset=self.runtime.execution_toolset(key),
+        )
+
+    async def operator(self, tool, arguments):
+        return await self.state.call(tool, arguments, self.node.operator())
+
+    async def begin(self, role):
+        await self.runtime.reconcile()
+        instance, = self.active(role)
+        execution = await self.runtime.prepare_execution(
+            instance["instance_id"], capabilities=CAPS
+        )
+        self.assertIsNone(execution.get("step_id"))
+        self.assertTrue(
+            (
+                await self.runtime.report_execution(
+                    execution["execution_id"], {"kind": "starting", "report_seq": 0}
+                )
+            )["launch_allowed"]
+        )
+        await self.runtime.report_execution(
+            execution["execution_id"],
+            {
+                "kind": "started",
+                "report_seq": 1,
+                "handle": "fixture:" + execution["execution_id"],
+            },
+        )
+        return execution
+
+    async def finish(self, execution):
+        return await self.runtime.report_execution(
+            execution["execution_id"],
+            {
+                "kind": "finished",
+                "report_seq": 2,
+                "reason": "completed",
+                "ended_confirmed": True,
+                "usage": {"tokens": 0, "execution_seconds": 0},
+                "session_id": "fixture-session",
+            },
+        )
+
+    def record(self, material, record_id):
+        return self.state.store.get_record(material, record_id)
+
+    def tickets(self, kind=None):
+        rows = self.state.store.list_records("tasks")
+        if kind is not None:
+            rows = [row for row in rows if row["domain"]["kind"] == kind]
+        return rows
+
+    async def append_manuscript(self, text):
+        receipt = await self.operator(
+            "state.append",
+            {"material": "manuscript", "entry": {"domain": {"text": text}}},
+        )
+        self.assertEqual("committed", receipt["status"], receipt)
+        return {"material": "manuscript", "id": receipt["result"]["record_ids"][0]}
+
+    async def test_task_delegate_validates_input_and_pins_references(self):
+        manuscript = await self.append_manuscript("Original draft")
+        coordinator = await self.begin("coordinator")
+        for fields in (
+            {"subject": manuscript, "input": {"source": manuscript}},
+            {"subject": manuscript, "input": {"focus": "proof", "source": manuscript, "ghost": 1}},
+            {"subject": manuscript, "input": {"focus": 3, "source": manuscript}},
+            {
+                "subject": manuscript,
+                "input": {
+                    "focus": "proof",
+                    "source": manuscript,
+                    "tags": ["a", "a"],
+                },
+            },
+        ):
+            receipt = await self.tool(
+                coordinator, "task.delegate", {"rule": "intake", "fields": fields}
+            )
+            self.assertEqual("completed", receipt["status"], receipt)
+            self.assertEqual("rejected", receipt["result"]["status"], receipt)
+            self.assertEqual("invalid_record", receipt["result"]["error"]["code"], receipt)
+
+        receipt = await self.tool(
+            coordinator,
+            "task.delegate",
+            {
+                "rule": "intake",
+                "fields": {
+                    "subject": manuscript,
+                    "input": {
+                        "focus": "proof",
+                        "remaining": 2,
+                        "source": manuscript,
+                        "tags": ["a", "b"],
+                    },
+                },
+            },
+        )
+        self.assertEqual("completed", receipt["status"], receipt)
+        self.assertEqual("committed", receipt["result"]["status"], receipt)
+        ticket_id = receipt["result"]["result"]["record_ids"][0]
+        ticket = self.record("tasks", ticket_id)
+        self.assertEqual(
+            {
+                "focus": "proof",
+                "remaining": 2,
+                "source": manuscript,
+                "tags": ["a", "b"],
+            },
+            ticket["domain"]["input"],
+        )
+        self.assertEqual(
+            {
+                "source": {
+                    "material": "manuscript",
+                    "id": manuscript["id"],
+                    "revision": 1,
+                }
+            },
+            ticket["domain"]["pins"],
+        )
+        self.assertNotIn("output", ticket["domain"])
+
+        for field, value in (
+            ("input", {"focus": "changed"}),
+            ("output", {"summary": "forged"}),
+            ("pins", {}),
+        ):
+            edited = await self.operator(
+                "state.update",
+                {"material": "tasks", "id": ticket_id, "fields": {field: value}},
+            )
+            self.assertEqual("rejected", edited["status"], edited)
+            self.assertEqual("invalid_record", edited["error"]["code"], edited)
+
+        forged = await self.operator(
+            "state.append",
+            {
+                "material": "tasks",
+                "entry": {
+                    "domain": {
+                        "kind": "intake",
+                        "subject": manuscript,
+                        "input": {"focus": "proof", "source": manuscript},
+                        "output": {"summary": "forged"},
+                    }
+                },
+            },
+        )
+        self.assertEqual("rejected", forged["status"], forged)
+        self.assertEqual("invalid_record", forged["error"]["code"], forged)
+
+        plain = await self.operator(
+            "state.append",
+            {
+                "material": "tasks",
+                "entry": {"domain": {"kind": "plain", "input": {"focus": "x"}}},
+            },
+        )
+        self.assertEqual("rejected", plain["status"], plain)
+        self.assertEqual("invalid_record", plain["error"]["code"], plain)
+        await self.finish(coordinator)
+
+    async def test_task_reply_writes_output_and_routes_mapped_input(self):
+        manuscript = await self.append_manuscript("Original draft")
+        coordinator = await self.begin("coordinator")
+        delegated = await self.tool(
+            coordinator,
+            "task.delegate",
+            {
+                "rule": "intake",
+                "fields": {
+                    "subject": manuscript,
+                    "input": {
+                        "focus": "proof",
+                        "remaining": 2,
+                        "source": manuscript,
+                    },
+                },
+            },
+        )
+        self.assertEqual("committed", delegated["result"]["status"], delegated)
+        ticket_id = delegated["result"]["result"]["record_ids"][0]
+        await self.finish(coordinator)
+
+        worker = await self.begin("worker")
+        self.assertEqual({"material": "tasks", "id": ticket_id}, worker["task_ref"])
+
+        for arguments in (
+            {"result": "submitted", "reason": "Missing output"},
+            {
+                "result": "submitted",
+                "output": {"summary": "Ready", "ghost": 1},
+            },
+            {"result": "submitted", "output": {"summary": 42}},
+            {"result": "submitted", "output": {"verdict": "ok"}},
+            {"result": "submitted", "output": {"summary": "Ready", "verdict": "maybe"}},
+        ):
+            reply = await self.tool(worker, "task.reply", arguments)
+            self.assertEqual("completed", reply["status"], reply)
+            self.assertEqual("rejected", reply["result"]["status"], reply)
+            self.assertEqual("invalid_record", reply["result"]["error"]["code"], reply)
+            ticket = self.record("tasks", ticket_id)
+            self.assertEqual("pending", ticket["status"])
+            self.assertNotIn("output", ticket["domain"])
+            self.assertNotIn("status_note", ticket)
+
+        output = {"summary": "Ready for review", "verdict": "ok", "score": 9}
+        reply = await self.tool(
+            worker,
+            "task.reply",
+            {"result": "submitted", "reason": "Done", "output": output},
+        )
+        self.assertEqual("completed", reply["status"], reply)
+        self.assertEqual("committed", reply["result"]["status"], reply)
+        stored = self.record("tasks", ticket_id)
+        self.assertEqual("submitted", stored["status"])
+        self.assertEqual(output, stored["domain"]["output"])
+        self.assertEqual("Done", stored["status_note"]["reason"])
+
+        opened = [row for row in self.tickets() if row["id"] != ticket_id]
+        self.assertEqual(1, len(opened), opened)
+        review = opened[0]
+        self.assertEqual("review", review["domain"]["kind"])
+        self.assertEqual("pending", review["status"])
+        self.assertEqual(
+            {
+                "focus": "Ready for review",
+                "remaining": 2,
+                "conclusion": "submitted",
+                "reason": "Done",
+                "subject_ref": manuscript,
+                "parent_ref": {"material": "tasks", "id": ticket_id},
+            },
+            review["domain"]["input"],
+        )
+        self.assertEqual(
+            {
+                "subject_ref": {
+                    "material": "manuscript",
+                    "id": manuscript["id"],
+                    "revision": 1,
+                }
+            },
+            review["domain"]["pins"],
+        )
+        self.assertEqual(manuscript, review["domain"]["subject"])
+        self.assertEqual(1, review["domain"]["subject_revision"])
+        self.assertEqual("Done", review["domain"]["summary"])
+        self.assertEqual(
+            {"material": "tasks", "id": ticket_id}, review["domain"]["parent"]
+        )
+        await self.finish(worker)
+
+    async def test_pinned_reference_conflict_and_same_execution_update(self):
+        manuscript = await self.append_manuscript("Original draft")
+        receipt = await self.operator(
+            "state.append",
+            {
+                "material": "tasks",
+                "entry": {
+                    "domain": {"kind": "pinned", "input": {"source": manuscript}}
+                },
+            },
+        )
+        self.assertEqual("committed", receipt["status"], receipt)
+        ticket_id = receipt["result"]["record_ids"][0]
+        self.assertEqual(
+            {
+                "source": {
+                    "material": "manuscript",
+                    "id": manuscript["id"],
+                    "revision": 1,
+                }
+            },
+            self.record("tasks", ticket_id)["domain"]["pins"],
+        )
+
+        moved = await self.operator(
+            "state.update",
+            {**manuscript, "fields": {"text": "Changed by someone else"}},
+        )
+        self.assertEqual("committed", moved["status"], moved)
+        worker = await self.begin("worker")
+        self.assertEqual({"material": "tasks", "id": ticket_id}, worker["task_ref"])
+        reply = await self.tool(worker, "task.reply", {"result": "done", "reason": "checked"})
+        self.assertEqual("failed", reply["status"], reply)
+        self.assertEqual("conflict", reply["error"]["code"], reply)
+        self.assertEqual("pending", self.record("tasks", ticket_id)["status"])
+        await self.finish(worker)
+
+    async def test_pin_check_allows_update_written_by_same_execution(self):
+        manuscript = await self.append_manuscript("Original draft")
+        receipt = await self.operator(
+            "state.append",
+            {
+                "material": "tasks",
+                "entry": {
+                    "domain": {"kind": "pinned", "input": {"source": manuscript}}
+                },
+            },
+        )
+        self.assertEqual("committed", receipt["status"], receipt)
+        ticket_id = receipt["result"]["record_ids"][0]
+        worker = await self.begin("worker")
+        updated = await self.tool(
+            worker,
+            "state.update",
+            {**manuscript, "fields": {"text": "Updated by the same execution"}},
+        )
+        self.assertEqual("completed", updated["status"], updated)
+        self.assertEqual("committed", updated["result"]["status"], updated)
+        reply = await self.tool(worker, "task.reply", {"result": "done", "reason": "checked"})
+        self.assertEqual("completed", reply["status"], reply)
+        self.assertEqual("committed", reply["result"]["status"], reply)
+        self.assertEqual("done", self.record("tasks", ticket_id)["status"])
+        await self.finish(worker)
+
+    async def test_trigger_input_injects_sanitized_contract_and_user_guide(self):
+        manuscript = await self.append_manuscript("Original draft")
+        coordinator = await self.begin("coordinator")
+        delegated = await self.tool(
+            coordinator,
+            "task.delegate",
+            {
+                "rule": "intake",
+                "fields": {
+                    "subject": manuscript,
+                    "input": {
+                        "focus": "proof",
+                        "source": manuscript,
+                    },
+                },
+            },
+        )
+        self.assertEqual("committed", delegated["result"]["status"], delegated)
+        await self.finish(coordinator)
+
+        worker = await self.begin("worker")
+        binding = self.state._control()["executions"][worker["execution_id"]]["trigger"]
+        value = self.state.trigger_input(
+            binding, self.runtime.execution_principal(worker["execution_id"])
+        )
+        contract = value["contract"]
+        self.assertEqual("处理稿件", contract["title"])
+        self.assertEqual("按指定重点处理稿件并提交结构化结果。", contract["description"])
+        self.assertEqual(
+            "先核对原稿，再填写 output；不要省略不确定项。", contract["guide"]
+        )
+        self.assertEqual(
+            [
+                {
+                    "name": "summary",
+                    "type": "string",
+                    "required": True,
+                    "description": "交接摘要。",
+                },
+                {
+                    "name": "verdict",
+                    "type": "string",
+                    "required": False,
+                    "description": "处理结论。",
+                    "enum": ["ok", "revise"],
+                },
+                {
+                    "name": "score",
+                    "type": "integer",
+                    "required": False,
+                    "description": "评分。",
+                },
+            ],
+            contract["output"],
+        )
+        for hidden in (
+            "assignee",
+            "on_result",
+            "dispatch_mode",
+            "max_claims",
+            "claim",
+            "input",
+        ):
+            self.assertNotIn(hidden, contract)
+
+        text = trigger_input_text(value, worker.get("instance_id"))
+        self.assertIn("### 任务契约", text)
+        self.assertIn("任务类型：处理稿件", text)
+        self.assertIn("#### 输出契约", text)
+        self.assertIn("- summary（string，必填）：交接摘要。", text)
+        self.assertIn(
+            "- verdict（string，可选；可选值：ok、revise）：处理结论。", text
+        )
+        self.assertIn("#### 用户 Guide", text)
+        self.assertIn("先核对原稿，再填写 output；不要省略不确定项。", text)
+        for hidden in ("dispatch_mode", "max_claims", "assignee", "on_result"):
+            self.assertNotIn(hidden, text)
+        await self.finish(worker)
+
+    async def test_input_subject_replaces_top_level_subject_and_keeps_scoped_pin(self):
+        manuscript = await self.append_manuscript("Original draft")
+        coordinator = await self.begin("coordinator")
+        delegated = await self.tool(
+            coordinator,
+            "task.delegate",
+            {
+                "rule": "scoped",
+                "fields": {"input": {"target": manuscript}},
+            },
+        )
+        self.assertEqual("committed", delegated["result"]["status"], delegated)
+        ticket_id = delegated["result"]["result"]["record_ids"][0]
+        await self.finish(coordinator)
+
+        ticket = self.record("tasks", ticket_id)
+        self.assertEqual(manuscript, ticket["domain"]["subject"])
+        self.assertEqual(1, ticket["domain"]["subject_revision"])
+        self.assertEqual({"target": manuscript}, ticket["domain"]["input"])
+        self.assertNotIn("pins", ticket["domain"])
+
+        reviewer = await self.begin("reviewer")
+        self.assertEqual({"material": "tasks", "id": ticket_id}, reviewer["task_ref"])
+        allowed = await self.tool(
+            reviewer, "state.get", {"material": "manuscript", "id": manuscript["id"]}
+        )
+        self.assertEqual("completed", allowed["status"], allowed)
+        other = await self.append_manuscript("A different manuscript")
+        denied = await self.tool(
+            reviewer, "state.get", {"material": "manuscript", "id": other["id"]}
+        )
+        self.assertEqual("failed", denied["status"], denied)
+        self.assertEqual("not_found_or_not_visible", denied["error"]["code"], denied)
+
+        moved = await self.operator(
+            "state.update",
+            {**manuscript, "fields": {"text": "Changed by someone else"}},
+        )
+        self.assertEqual("committed", moved["status"], moved)
+        reply = await self.tool(reviewer, "task.reply", {"result": "done"})
+        self.assertEqual("failed", reply["status"], reply)
+        self.assertEqual("conflict", reply["error"]["code"], reply)
+        self.assertEqual("pending", self.record("tasks", ticket_id)["status"])
+        await self.finish(reviewer)
+
+    async def test_output_is_rejected_for_non_workflow_or_unbound_callers(self):
+        manuscript = await self.append_manuscript("Original draft")
+        direct = await self.operator(
+            "state.set_status",
+            {
+                **manuscript,
+                "status": "archived",
+                "reason": "archive",
+                "output": {"summary": "not allowed"},
+            },
+        )
+        self.assertEqual("rejected", direct["status"], direct)
+        self.assertEqual("invalid_arguments", direct["error"]["code"], direct)
+
+        receipt = await self.operator(
+            "state.append",
+            {
+                "material": "tasks",
+                "entry": {
+                    "domain": {
+                        "kind": "intake",
+                        "subject": manuscript,
+                        "input": {"focus": "proof", "source": manuscript},
+                    }
+                },
+            },
+        )
+        self.assertEqual("committed", receipt["status"], receipt)
+        ticket_id = receipt["result"]["record_ids"][0]
+        unbound = await self.operator(
+            "state.set_status",
+            {
+                "material": "tasks",
+                "id": ticket_id,
+                "status": "submitted",
+                "output": {"summary": "not allowed"},
+            },
+        )
+        self.assertEqual("rejected", unbound["status"], unbound)
+        self.assertEqual("invalid_arguments", unbound["error"]["code"], unbound)
+        self.assertEqual("pending", self.record("tasks", ticket_id)["status"])
 
 
 if __name__ == "__main__":

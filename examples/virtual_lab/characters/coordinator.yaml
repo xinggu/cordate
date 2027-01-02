@@ -15,16 +15,31 @@ tools:
 - state.query
 - state.append
 - state.set_status
+- task.delegate
+- task.set_priority
+- task.resume
+- task.cancel
 permissions:
-  goal: {read: true, write: true}
-  lab_status: {read: true, write: true}
-  meetings: {read: true, write: true}
-  retrievals: {read: true}
-  sources: {read: true}
-  summaries: {read: true, write: true}
-  turn_tasks: {read: true, write: true}
-  turns: {read: true}
-  user_messages: {read: true}
+  tasks:
+    read: true
+    write: true
+  lab_status:
+    read: true
+    write: true
+  meetings:
+    read: true
+    write: true
+  retrievals:
+    read: true
+  sources:
+    read: true
+  summaries:
+    read: true
+    write: true
+  turns:
+    read: true
+  user_messages:
+    read: true
 permission_limits: characters/permission-limits.json
 placement: master_only
 project_concurrency_limit: 1

@@ -1,17 +1,22 @@
 {
   "coordinator": {
     "read": {
-      "work_items": {},
-      "results": {},
-      "sources": {},
-      "retrievals": {},
+      "tasks": {},
       "articles": {},
       "campaign": {},
       "feedback": {},
-      "user_messages": {},
-      "goal": {}
+      "results": {},
+      "retrievals": {},
+      "sources": {},
+      "user_messages": {}
     },
     "write": {
+      "tasks": {
+        "actions": [
+          "append",
+          "update"
+        ]
+      },
       "sources": {
         "actions": [
           "append"
@@ -37,448 +42,27 @@
         "actions": [
           "append"
         ]
-      },
-      "work_items": {
-        "actions": [
-          "append",
-          "set_status"
-        ]
-      },
-      "goal": {
-        "actions": [
-          "set_status"
-        ],
-        "transitions": [
-          {
-            "from": [
-              "访谈检索"
-            ],
-            "to": "视角规划"
-          },
-          {
-            "from": [
-              "视角规划",
-              "提纲与写作",
-              "文章验收"
-            ],
-            "to": "访谈检索"
-          },
-          {
-            "from": [
-              "访谈检索",
-              "文章验收"
-            ],
-            "to": "提纲与写作"
-          },
-          {
-            "from": [
-              "提纲与写作"
-            ],
-            "to": "文章验收"
-          },
-          {
-            "from": [
-              "文章验收"
-            ],
-            "to": "complete"
-          }
-        ]
-      }
-    }
-  },
-  "expert": {
-    "read": {
-      "work_items": {
-        "records": "bound_record",
-        "fields": [
-          "id",
-          "record_type",
-          "record_state",
-          "status",
-          "domain.role",
-          "domain.topic",
-          "domain.perspective",
-          "domain.turn",
-          "domain.instruction",
-          "domain.input_text",
-          "domain.source_refs",
-          "domain.evidence_text"
-        ]
-      },
-      "results": {
-        "records": "own_authored"
-      },
-      "sources": {
-        "fields": [
-          "id",
-          "author",
-          "record_state"
-        ]
-      }
-    },
-    "write": {
-      "results": {
-        "actions": [
-          "append"
-        ]
-      },
-      "work_items": {
-        "actions": [
-          "set_status"
-        ],
-        "records": "bound_record",
-        "statuses": [
-          "done"
-        ]
-      }
-    }
-  },
-  "interviewer": {
-    "read": {
-      "work_items": {
-        "records": "bound_record",
-        "fields": [
-          "id",
-          "record_type",
-          "record_state",
-          "status",
-          "domain.role",
-          "domain.topic",
-          "domain.perspective",
-          "domain.turn",
-          "domain.instruction",
-          "domain.input_text",
-          "domain.source_refs",
-          "domain.evidence_text"
-        ]
-      },
-      "results": {
-        "records": "own_authored"
-      },
-      "sources": {
-        "fields": [
-          "id",
-          "author",
-          "record_state"
-        ]
-      }
-    },
-    "write": {
-      "results": {
-        "actions": [
-          "append"
-        ]
-      },
-      "work_items": {
-        "actions": [
-          "set_status"
-        ],
-        "records": "bound_record",
-        "statuses": [
-          "done"
-        ]
-      }
-    }
-  },
-  "lead_writer": {
-    "read": {
-      "work_items": {
-        "records": "bound_record",
-        "fields": [
-          "id",
-          "record_type",
-          "record_state",
-          "status",
-          "domain.role",
-          "domain.topic",
-          "domain.perspective",
-          "domain.turn",
-          "domain.instruction",
-          "domain.input_text",
-          "domain.source_refs",
-          "domain.evidence_text"
-        ]
-      },
-      "results": {
-        "records": "own_authored"
-      },
-      "sources": {
-        "fields": [
-          "id",
-          "author",
-          "record_state"
-        ]
-      }
-    },
-    "write": {
-      "results": {
-        "actions": [
-          "append"
-        ]
-      },
-      "work_items": {
-        "actions": [
-          "set_status"
-        ],
-        "records": "bound_record",
-        "statuses": [
-          "done"
-        ]
-      }
-    }
-  },
-  "outline_drafter": {
-    "read": {
-      "work_items": {
-        "records": "bound_record",
-        "fields": [
-          "id",
-          "record_type",
-          "record_state",
-          "status",
-          "domain.role",
-          "domain.topic",
-          "domain.perspective",
-          "domain.turn",
-          "domain.instruction",
-          "domain.input_text",
-          "domain.source_refs",
-          "domain.evidence_text"
-        ]
-      },
-      "results": {
-        "records": "own_authored"
-      },
-      "sources": {
-        "fields": [
-          "id",
-          "author",
-          "record_state"
-        ]
-      }
-    },
-    "write": {
-      "results": {
-        "actions": [
-          "append"
-        ]
-      },
-      "work_items": {
-        "actions": [
-          "set_status"
-        ],
-        "records": "bound_record",
-        "statuses": [
-          "done"
-        ]
-      }
-    }
-  },
-  "outline_refiner": {
-    "read": {
-      "work_items": {
-        "records": "bound_record",
-        "fields": [
-          "id",
-          "record_type",
-          "record_state",
-          "status",
-          "domain.role",
-          "domain.topic",
-          "domain.perspective",
-          "domain.turn",
-          "domain.instruction",
-          "domain.input_text",
-          "domain.source_refs",
-          "domain.evidence_text"
-        ]
-      },
-      "results": {
-        "records": "own_authored"
-      },
-      "sources": {
-        "fields": [
-          "id",
-          "author",
-          "record_state"
-        ]
-      }
-    },
-    "write": {
-      "results": {
-        "actions": [
-          "append"
-        ]
-      },
-      "work_items": {
-        "actions": [
-          "set_status"
-        ],
-        "records": "bound_record",
-        "statuses": [
-          "done"
-        ]
-      }
-    }
-  },
-  "perspectives": {
-    "read": {
-      "work_items": {
-        "records": "bound_record",
-        "fields": [
-          "id",
-          "record_type",
-          "record_state",
-          "status",
-          "domain.role",
-          "domain.topic",
-          "domain.perspective",
-          "domain.turn",
-          "domain.instruction",
-          "domain.input_text",
-          "domain.source_refs",
-          "domain.evidence_text"
-        ]
-      },
-      "results": {
-        "records": "own_authored"
-      },
-      "sources": {
-        "fields": [
-          "id",
-          "author",
-          "record_state"
-        ]
-      }
-    },
-    "write": {
-      "results": {
-        "actions": [
-          "append"
-        ]
-      },
-      "work_items": {
-        "actions": [
-          "set_status"
-        ],
-        "records": "bound_record",
-        "statuses": [
-          "done"
-        ]
-      }
-    }
-  },
-  "polisher": {
-    "read": {
-      "work_items": {
-        "records": "bound_record",
-        "fields": [
-          "id",
-          "record_type",
-          "record_state",
-          "status",
-          "domain.role",
-          "domain.topic",
-          "domain.perspective",
-          "domain.turn",
-          "domain.instruction",
-          "domain.input_text",
-          "domain.source_refs",
-          "domain.evidence_text"
-        ]
-      },
-      "results": {
-        "records": "own_authored"
-      },
-      "sources": {
-        "fields": [
-          "id",
-          "author",
-          "record_state"
-        ]
-      }
-    },
-    "write": {
-      "results": {
-        "actions": [
-          "append"
-        ]
-      },
-      "work_items": {
-        "actions": [
-          "set_status"
-        ],
-        "records": "bound_record",
-        "statuses": [
-          "done"
-        ]
-      }
-    }
-  },
-  "query_writer": {
-    "read": {
-      "work_items": {
-        "records": "bound_record",
-        "fields": [
-          "id",
-          "record_type",
-          "record_state",
-          "status",
-          "domain.role",
-          "domain.topic",
-          "domain.perspective",
-          "domain.turn",
-          "domain.instruction",
-          "domain.input_text",
-          "domain.source_refs",
-          "domain.evidence_text"
-        ]
-      },
-      "results": {
-        "records": "own_authored"
-      },
-      "sources": {
-        "fields": [
-          "id",
-          "author",
-          "record_state"
-        ]
-      }
-    },
-    "write": {
-      "results": {
-        "actions": [
-          "append"
-        ]
-      },
-      "work_items": {
-        "actions": [
-          "set_status"
-        ],
-        "records": "bound_record",
-        "statuses": [
-          "done"
-        ]
       }
     }
   },
   "related_topics": {
     "read": {
-      "work_items": {
+      "tasks": {
         "records": "bound_record",
         "fields": [
           "id",
           "record_type",
           "record_state",
           "status",
-          "domain.role",
-          "domain.topic",
-          "domain.perspective",
-          "domain.turn",
-          "domain.instruction",
-          "domain.input_text",
-          "domain.source_refs",
-          "domain.evidence_text"
+          "domain.kind",
+          "domain.stage",
+          "domain.input.instruction",
+          "domain.input.topic",
+          "domain.input.perspective",
+          "domain.input.turn",
+          "domain.input.input_text",
+          "domain.input.evidence_text",
+          "domain.input.source_refs"
         ]
       },
       "results": {
@@ -498,34 +82,32 @@
           "append"
         ]
       },
-      "work_items": {
+      "tasks": {
         "actions": [
           "set_status"
         ],
-        "records": "bound_record",
-        "statuses": [
-          "done"
-        ]
+        "records": "bound_record"
       }
     }
   },
-  "section_writer": {
+  "perspectives": {
     "read": {
-      "work_items": {
+      "tasks": {
         "records": "bound_record",
         "fields": [
           "id",
           "record_type",
           "record_state",
           "status",
-          "domain.role",
-          "domain.topic",
-          "domain.perspective",
-          "domain.turn",
-          "domain.instruction",
-          "domain.input_text",
-          "domain.source_refs",
-          "domain.evidence_text"
+          "domain.kind",
+          "domain.stage",
+          "domain.input.instruction",
+          "domain.input.topic",
+          "domain.input.perspective",
+          "domain.input.turn",
+          "domain.input.input_text",
+          "domain.input.evidence_text",
+          "domain.input.source_refs"
         ]
       },
       "results": {
@@ -545,34 +127,77 @@
           "append"
         ]
       },
-      "work_items": {
+      "tasks": {
         "actions": [
           "set_status"
         ],
+        "records": "bound_record"
+      }
+    }
+  },
+  "interviewer": {
+    "read": {
+      "tasks": {
         "records": "bound_record",
-        "statuses": [
-          "done"
+        "fields": [
+          "id",
+          "record_type",
+          "record_state",
+          "status",
+          "domain.kind",
+          "domain.stage",
+          "domain.input.instruction",
+          "domain.input.topic",
+          "domain.input.perspective",
+          "domain.input.turn",
+          "domain.input.input_text",
+          "domain.input.evidence_text",
+          "domain.input.source_refs"
         ]
+      },
+      "results": {
+        "records": "own_authored"
+      },
+      "sources": {
+        "fields": [
+          "id",
+          "author",
+          "record_state"
+        ]
+      }
+    },
+    "write": {
+      "results": {
+        "actions": [
+          "append"
+        ]
+      },
+      "tasks": {
+        "actions": [
+          "set_status"
+        ],
+        "records": "bound_record"
       }
     }
   },
   "interviewer_plain": {
     "read": {
-      "work_items": {
+      "tasks": {
         "records": "bound_record",
         "fields": [
           "id",
           "record_type",
           "record_state",
           "status",
-          "domain.role",
-          "domain.topic",
-          "domain.perspective",
-          "domain.turn",
-          "domain.instruction",
-          "domain.input_text",
-          "domain.source_refs",
-          "domain.evidence_text"
+          "domain.kind",
+          "domain.stage",
+          "domain.input.instruction",
+          "domain.input.topic",
+          "domain.input.perspective",
+          "domain.input.turn",
+          "domain.input.input_text",
+          "domain.input.evidence_text",
+          "domain.input.source_refs"
         ]
       },
       "results": {
@@ -592,14 +217,326 @@
           "append"
         ]
       },
-      "work_items": {
+      "tasks": {
         "actions": [
           "set_status"
         ],
+        "records": "bound_record"
+      }
+    }
+  },
+  "query_writer": {
+    "read": {
+      "tasks": {
         "records": "bound_record",
-        "statuses": [
-          "done"
+        "fields": [
+          "id",
+          "record_type",
+          "record_state",
+          "status",
+          "domain.kind",
+          "domain.stage",
+          "domain.input.instruction",
+          "domain.input.topic",
+          "domain.input.perspective",
+          "domain.input.turn",
+          "domain.input.input_text",
+          "domain.input.evidence_text",
+          "domain.input.source_refs"
         ]
+      },
+      "results": {
+        "records": "own_authored"
+      },
+      "sources": {
+        "fields": [
+          "id",
+          "author",
+          "record_state"
+        ]
+      }
+    },
+    "write": {
+      "results": {
+        "actions": [
+          "append"
+        ]
+      },
+      "tasks": {
+        "actions": [
+          "set_status"
+        ],
+        "records": "bound_record"
+      }
+    }
+  },
+  "expert": {
+    "read": {
+      "tasks": {
+        "records": "bound_record",
+        "fields": [
+          "id",
+          "record_type",
+          "record_state",
+          "status",
+          "domain.kind",
+          "domain.stage",
+          "domain.input.instruction",
+          "domain.input.topic",
+          "domain.input.perspective",
+          "domain.input.turn",
+          "domain.input.input_text",
+          "domain.input.evidence_text",
+          "domain.input.source_refs"
+        ]
+      },
+      "results": {
+        "records": "own_authored"
+      },
+      "sources": {
+        "fields": [
+          "id",
+          "author",
+          "record_state"
+        ]
+      }
+    },
+    "write": {
+      "results": {
+        "actions": [
+          "append"
+        ]
+      },
+      "tasks": {
+        "actions": [
+          "set_status"
+        ],
+        "records": "bound_record"
+      }
+    }
+  },
+  "outline_drafter": {
+    "read": {
+      "tasks": {
+        "records": "bound_record",
+        "fields": [
+          "id",
+          "record_type",
+          "record_state",
+          "status",
+          "domain.kind",
+          "domain.stage",
+          "domain.input.instruction",
+          "domain.input.topic",
+          "domain.input.perspective",
+          "domain.input.turn",
+          "domain.input.input_text",
+          "domain.input.evidence_text",
+          "domain.input.source_refs"
+        ]
+      },
+      "results": {
+        "records": "own_authored"
+      },
+      "sources": {
+        "fields": [
+          "id",
+          "author",
+          "record_state"
+        ]
+      }
+    },
+    "write": {
+      "results": {
+        "actions": [
+          "append"
+        ]
+      },
+      "tasks": {
+        "actions": [
+          "set_status"
+        ],
+        "records": "bound_record"
+      }
+    }
+  },
+  "outline_refiner": {
+    "read": {
+      "tasks": {
+        "records": "bound_record",
+        "fields": [
+          "id",
+          "record_type",
+          "record_state",
+          "status",
+          "domain.kind",
+          "domain.stage",
+          "domain.input.instruction",
+          "domain.input.topic",
+          "domain.input.perspective",
+          "domain.input.turn",
+          "domain.input.input_text",
+          "domain.input.evidence_text",
+          "domain.input.source_refs"
+        ]
+      },
+      "results": {
+        "records": "own_authored"
+      },
+      "sources": {
+        "fields": [
+          "id",
+          "author",
+          "record_state"
+        ]
+      }
+    },
+    "write": {
+      "results": {
+        "actions": [
+          "append"
+        ]
+      },
+      "tasks": {
+        "actions": [
+          "set_status"
+        ],
+        "records": "bound_record"
+      }
+    }
+  },
+  "section_writer": {
+    "read": {
+      "tasks": {
+        "records": "bound_record",
+        "fields": [
+          "id",
+          "record_type",
+          "record_state",
+          "status",
+          "domain.kind",
+          "domain.stage",
+          "domain.input.instruction",
+          "domain.input.topic",
+          "domain.input.perspective",
+          "domain.input.turn",
+          "domain.input.input_text",
+          "domain.input.evidence_text",
+          "domain.input.source_refs"
+        ]
+      },
+      "results": {
+        "records": "own_authored"
+      },
+      "sources": {
+        "fields": [
+          "id",
+          "author",
+          "record_state"
+        ]
+      }
+    },
+    "write": {
+      "results": {
+        "actions": [
+          "append"
+        ]
+      },
+      "tasks": {
+        "actions": [
+          "set_status"
+        ],
+        "records": "bound_record"
+      }
+    }
+  },
+  "lead_writer": {
+    "read": {
+      "tasks": {
+        "records": "bound_record",
+        "fields": [
+          "id",
+          "record_type",
+          "record_state",
+          "status",
+          "domain.kind",
+          "domain.stage",
+          "domain.input.instruction",
+          "domain.input.topic",
+          "domain.input.perspective",
+          "domain.input.turn",
+          "domain.input.input_text",
+          "domain.input.evidence_text",
+          "domain.input.source_refs"
+        ]
+      },
+      "results": {
+        "records": "own_authored"
+      },
+      "sources": {
+        "fields": [
+          "id",
+          "author",
+          "record_state"
+        ]
+      }
+    },
+    "write": {
+      "results": {
+        "actions": [
+          "append"
+        ]
+      },
+      "tasks": {
+        "actions": [
+          "set_status"
+        ],
+        "records": "bound_record"
+      }
+    }
+  },
+  "polisher": {
+    "read": {
+      "tasks": {
+        "records": "bound_record",
+        "fields": [
+          "id",
+          "record_type",
+          "record_state",
+          "status",
+          "domain.kind",
+          "domain.stage",
+          "domain.input.instruction",
+          "domain.input.topic",
+          "domain.input.perspective",
+          "domain.input.turn",
+          "domain.input.input_text",
+          "domain.input.evidence_text",
+          "domain.input.source_refs"
+        ]
+      },
+      "results": {
+        "records": "own_authored"
+      },
+      "sources": {
+        "fields": [
+          "id",
+          "author",
+          "record_state"
+        ]
+      }
+    },
+    "write": {
+      "results": {
+        "actions": [
+          "append"
+        ]
+      },
+      "tasks": {
+        "actions": [
+          "set_status"
+        ],
+        "records": "bound_record"
       }
     }
   }

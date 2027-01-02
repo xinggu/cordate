@@ -24,6 +24,8 @@ from cordate.util import digest
 from .sources import config_paths, content_digest, open_config_reference, local_directory, workspace_root
 from .schema import check_json, validate_json_schema
 from .workflow import compile_workflow, grant_workflow_permissions
+from .tasks import compile_tasks, grant_task_permissions
+from cordate import shared_workspace
 
 STATE_TOOLS = frozenset(
     {
@@ -41,6 +43,7 @@ STATE_TOOLS = frozenset(
     }
 )
 TASK_TOOLS = frozenset({"task.delegate", "task.reply", "task.discuss"})
+TASK_MANAGE_TOOLS = frozenset({"task.set_priority", "task.resume", "task.cancel"})
 CLAIM_TOOLS = frozenset({"task.available", "task.claim"})
 AGENT_TOOLS = frozenset({"agent.send", "agent.peers"})
 WORKSPACE_TOOLS = frozenset({"workspace.list", "workspace.read", "workspace.write"})
@@ -582,7 +585,7 @@ def validate_permissions(value, states, path="permissions", role=None, limits=No
             if "records" in grant:
                 _choice(
                     grant["records"],
-                    {"all", "own_authored", "bound_record", "subject"},
+                    {"all", "own_authored", "own_or_bound", "bound_record", "subject"},
                     path + ".records",
                 )
             if "fields" in grant:
@@ -784,6 +787,10 @@ class ProjectConfig:
         return self.raw.get("workflow")
 
     @property
+    def tasks(self):
+        return self.raw.get("tasks")
+
+    @property
     def task_result_rules(self):
         return self._common.get("task_result_rules", ())
 
@@ -963,6 +970,12 @@ class ProjectConfig:
             "task_ref_output": current.get("task_ref_output"),
             "output": copy.deepcopy(current.get("output")),
             "output_material": current.get("output_material"),
+            "shared_folders": shared_workspace.resolve_for_group(
+                self.root,
+                self.deployment,
+                group,
+                execution.get("environment", "isolated"),
+            ),
         }
 
 
@@ -1063,7 +1076,7 @@ def _load_project(path, *, baseline=None) -> ProjectConfig:
     raw["project"] = {**rules, **{k: topic[k] for k in ("id", "name", "output_language") if k in topic}}
     _object(
         raw,
-        {"name", "project", "executors", "model_policies", "triggers", "deployment", "workflow"},
+        {"name", "project", "executors", "model_policies", "triggers", "deployment", "workflow", "tasks"},
         "agents.yaml",
         {"project", "deployment"},
     )
@@ -1098,6 +1111,7 @@ def _load_project(path, *, baseline=None) -> ProjectConfig:
             "defaults",
             "instance_groups",
             "extensions",
+            "shared_folders",
         },
         "deployment",
         {"instance_groups"},
@@ -1118,6 +1132,10 @@ def _load_project(path, *, baseline=None) -> ProjectConfig:
     if "allow_host_environment" in deployment:
         _bool(deployment["allow_host_environment"], "deployment.allow_host_environment")
     deployment.setdefault("allow_host_environment", False)
+    if "shared_folders" in deployment:
+        deployment["shared_folders"] = shared_workspace.compile_folders(
+            topic_root, deployment["shared_folders"]
+        )
     defaults = deployment.setdefault("defaults", {})
     _object(defaults, {"model", "executor", "reasoning_effort"}, "deployment.defaults")
     _reasoning_effort(defaults, "deployment.defaults")
@@ -1417,6 +1435,7 @@ def _load_project(path, *, baseline=None) -> ProjectConfig:
         catalogs[dirname] = objects
     states, characters, flows = (catalogs[k] for k in ("states", "characters", "flows"))
     workflow = compile_workflow(raw, states, characters)
+    tasks = compile_tasks(raw, states, characters)
     goal_materials = [name for name, state in states.items() if state.get("kind") == "project_goal"]
     if len(goal_materials) > 1:
         _error("每个方案只能设置一份项目目标状态材料", "states")
@@ -1746,7 +1765,7 @@ def _load_project(path, *, baseline=None) -> ProjectConfig:
         if spec["id"] not in {"custom." + Path(name).stem, Path(name).stem}:
             _error("Custom tool ID must match filename", name)
         _id(spec["id"], name + ".id")
-        if spec["id"].startswith("state.") or spec["id"] in (TASK_TOOLS | CLAIM_TOOLS | AGENT_TOOLS | WORKSPACE_TOOLS | SHARED_TOOLS):
+        if spec["id"].startswith("state.") or spec["id"] in (TASK_TOOLS | TASK_MANAGE_TOOLS | CLAIM_TOOLS | AGENT_TOOLS | WORKSPACE_TOOLS | SHARED_TOOLS):
             _error("The state namespace is reserved for core tools", name)
         if spec["id"] in tools:
             _error("Duplicate tool ID", name)
@@ -1777,7 +1796,7 @@ def _load_project(path, *, baseline=None) -> ProjectConfig:
         spec["documentation"] = match.group(2).strip()
         spec["path"] = name
         tools[spec["id"]] = spec
-    catalog = STATE_TOOLS | TASK_TOOLS | CLAIM_TOOLS | AGENT_TOOLS | WORKSPACE_TOOLS | SHARED_TOOLS | set(tools)
+    catalog = STATE_TOOLS | TASK_TOOLS | TASK_MANAGE_TOOLS | CLAIM_TOOLS | AGENT_TOOLS | WORKSPACE_TOOLS | SHARED_TOOLS | set(tools)
     if not any(schema.get("proposal") for schema in states.values()):
         catalog = catalog - {"state.propose"}
 
@@ -1932,6 +1951,7 @@ def _load_project(path, *, baseline=None) -> ProjectConfig:
                     _error("Unknown completion writer", role_id)
 
     grant_workflow_permissions(workflow, characters, states)
+    grant_task_permissions(tasks, characters, states)
     triggers = raw["triggers"]
     if not isinstance(triggers, dict):
         _error("triggers must map rule IDs to rules", "triggers")
@@ -2206,6 +2226,7 @@ def _load_project(path, *, baseline=None) -> ProjectConfig:
                 "reference_assets",
                 "capabilities",
                 "claimable",
+                "shared_folders",
             },
             "groups." + group_id,
             {"character"},
@@ -2262,6 +2283,24 @@ def _load_project(path, *, baseline=None) -> ProjectConfig:
         if "execution" in group:
             _execution(group["execution"], group_id + ".execution", group_parameters=True)
         execution = {**role["execution"], **group.get("execution", {})}
+        if "shared_folders" in group:
+            folders = shared_workspace.validate_group_names(
+                group["shared_folders"],
+                deployment.get("shared_folders") or {},
+                "groups." + group_id + ".shared_folders",
+            )
+            group["shared_folders"] = folders
+            if folders:
+                if execution.get("environment", "isolated") != "host":
+                    _error(
+                        "共享目录只适用于 execution.environment: host 的实例组",
+                        "groups." + group_id + ".shared_folders",
+                    )
+                if not deployment.get("allow_host_environment"):
+                    _error(
+                        "启用共享目录需要 deployment.allow_host_environment: true",
+                        "groups." + group_id + ".shared_folders",
+                    )
         selected_flow = execution.get("flow") if execution["mode"] == "flow" else None
         if selected_flow and selected_flow not in flows:
             _error("Unknown selected flow", group_id)
@@ -2413,6 +2452,10 @@ def _load_project(path, *, baseline=None) -> ProjectConfig:
     if raw.get("workflow"):
         # Routing maps, watchers and dispatch modes are shared policy too.
         common["workflow"] = copy.deepcopy(raw["workflow"])
+    if raw.get("tasks"):
+        # Task type contracts, stages, dispatch policy and priority defaults are
+        # shared policy too.
+        common["tasks"] = copy.deepcopy(raw["tasks"])
     # Peers that still enforce edge whitelists must not sign a free-status policy.
     result_rules = {step["wait_for"]["trigger"] for flow in flows.values()
                     for step in flow["steps"] if "join" in step.get("wait_for", {})}

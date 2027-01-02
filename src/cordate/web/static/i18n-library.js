@@ -1070,4 +1070,7 @@ globalThis.CordateI18n.register({
   "指令协议": "Instruction Protocol",
   "必读任务材料": "Required Task Materials",
   "本次触发的任务": "Task Associated With This Trigger",
+  "交接链路": "Handoff chains",
+  "开放工单池": "Open ticket pools",
+  "被动申领": "Passive claim",
 });

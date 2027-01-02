@@ -8,7 +8,7 @@
 
 MCP 只承载模型工具。可信 controller 才负责实际启动 session、取得后端统计和报告生命周期，模型不能用工具伪造自己的消耗或已完成状态。
 
-常驻数量与共同触发机制在宿主形态下继续由同一运行器处理。controller 承接已有实例并调用 prepare，不重新扫描全表、计算全网副本数或自行生成一套触发实例。准备好的执行规范只附当前绑定来源的权限投影，仍须取得启动许可。配置见 [triggers.md](triggers.md)。
+常驻数量、任务调度（`dedicated`/`assigned`/`claimed`）与未迁移模板的共同触发机制在宿主形态下继续由同一运行器处理。controller 承接已有实例并调用 prepare，不重新扫描全表、计算全网副本数或自行生成一套触发实例。准备好的执行规范只附当前绑定任务或来源的权限投影，仍须取得启动许可。配置见 [task-center.md](task-center.md) 与 [triggers.md](triggers.md)。
 
 ## 三类凭证
 

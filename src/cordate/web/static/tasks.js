@@ -3,12 +3,14 @@
 (() => {
   const PAGE_SIZE = 30;
   const SVG_NS = 'http://www.w3.org/2000/svg';
-  const FILTER_KEYS = ['status', 'kind', 'role', 'dispatch_mode', 'eligibility', 'q'];
+  const FILTER_KEYS = ['status', 'kind', 'workflow_kind', 'latest_only', 'task_type', 'stage', 'priority', 'role', 'dispatch_mode', 'eligibility', 'q'];
   const STATUS_KEYS = ['pending', 'active', 'waiting', 'needs_attention', 'completed', 'cancelled', 'unknown'];
   const SUMMARY_STATUSES = ['pending', 'active', 'needs_attention', 'completed'];
   const SUMMARY_ICONS = {pending: 'time', active: 'activity', needs_attention: 'pin', completed: 'check'};
   const ELIGIBILITY_KEYS = ['available', 'busy', 'none', 'unknown'];
   const DISPATCH_KEYS = ['active_trigger', 'passive_claim'];
+  const PRIORITY_KEYS = ['P0', 'P1', 'P2', 'P3'];
+  const LIFECYCLE_KEYS = ['pending', 'claimed', 'active', 'waiting', 'suspended', 'completed', 'failed', 'cancelled', 'unknown'];
   const CLAIM_STATE_KEYS = ['claimable', 'claimed', 'unavailable', 'unknown'];
   const STATUS_LABELS = Object.freeze({
     pending: '待处理',
@@ -28,10 +30,59 @@
   const DISPATCH_LABELS = Object.freeze({
     active_trigger: '主动触发',
     passive_claim: '被动申领',
+    dedicated: '专属派发',
+    assigned: '指定承接',
+    claimed: '认领承接',
   });
   const DISPATCH_DESCRIPTIONS = Object.freeze({
     active_trigger: '由触发规则主动创建并派发给合格实例，不等待实例申领。',
     passive_claim: '被动申领任务保持开放，由当前可承接的合格实例认领后执行。',
+    dedicated: '由任务系统专属派发给指定承接者。',
+    assigned: '任务已指定责任角色承接。',
+    claimed: '任务进入认领池，由合格承接者认领。',
+  });
+  const LIFECYCLE_LABELS = Object.freeze({
+    pending: '待处理',
+    claimed: '已认领',
+    active: '进行中',
+    waiting: '等待中',
+    suspended: '已暂停',
+    completed: '已完成',
+    failed: '失败',
+    cancelled: '已取消',
+    unknown: '状态待确认',
+  });
+  const LIFECYCLE_NORMALIZED = Object.freeze({
+    pending: 'pending',
+    claimed: 'active',
+    active: 'active',
+    waiting: 'waiting',
+    suspended: 'waiting',
+    completed: 'completed',
+    failed: 'needs_attention',
+    cancelled: 'cancelled',
+    unknown: 'unknown',
+  });
+  const PRIORITY_LABELS = Object.freeze({
+    P0: 'P0 · 紧急',
+    P1: 'P1 · 高',
+    P2: 'P2 · 普通',
+    P3: 'P3 · 低',
+  });
+  const PRIORITY_RANKS = Object.freeze({P0: 0, P1: 1, P2: 2, P3: 3});
+  const ROUTE_ACTION_LABELS = Object.freeze({
+    next_stage: '下一阶段',
+    return: '打回',
+    finish: '完成',
+    wait: '等待',
+    transfer: '转交',
+  });
+  const ROUTE_ACTION_ALIASES = Object.freeze({
+    next: 'next_stage', next_stage: 'next_stage', advance: 'next_stage', continue: 'next_stage',
+    return: 'return', back: 'return', rework: 'return', send_back: 'return',
+    finish: 'finish', complete: 'finish', done: 'finish', close: 'finish',
+    wait: 'wait', pause: 'wait', hold: 'wait',
+    transfer: 'transfer', handoff: 'transfer', delegate: 'transfer',
   });
   const CLAIM_STATE_LABELS = Object.freeze({
     claimable: '可申领',
@@ -147,6 +198,7 @@
       nextCursor: null,
       summary: null,
       facets: null,
+      taskContract: null,
       generatedAt: '',
       loading: false,
       loadingMore: false,
@@ -204,6 +256,8 @@
       nextCursor: typeof page.next_cursor === 'string' && page.next_cursor ? page.next_cursor : null,
       summary: page.summary && typeof page.summary === 'object' ? page.summary : state.summary,
       facets: page.facets && typeof page.facets === 'object' ? page.facets : state.facets,
+      workflow: page.workflow && typeof page.workflow === 'object' ? page.workflow : state.workflow,
+      taskContract: page.task_contract && typeof page.task_contract === 'object' ? page.task_contract : state.taskContract,
       generatedAt: typeof page.generated_at === 'string' ? page.generated_at : state.generatedAt,
       loading: false,
       loadingMore: false,
@@ -232,6 +286,8 @@
       error: '',
       summary: page.summary && typeof page.summary === 'object' ? page.summary : state.summary,
       facets: page.facets && typeof page.facets === 'object' ? page.facets : state.facets,
+      workflow: page.workflow && typeof page.workflow === 'object' ? page.workflow : state.workflow,
+      taskContract: page.task_contract && typeof page.task_contract === 'object' ? page.task_contract : state.taskContract,
       generatedAt: typeof page.generated_at === 'string' ? page.generated_at : state.generatedAt,
     };
     if ((state.pageDepth || 0) <= 1) {
@@ -276,6 +332,191 @@
     const labelKey = STATUS_LABELS[code];
     const raw = typeof value === 'string' ? value.trim() : value == null ? '' : String(value);
     return {code, labelKey, label: translate(labelKey), raw};
+  }
+
+  function isContractTask(task) {
+    return Boolean(task && typeof task === 'object' && !Array.isArray(task) && task.projection === 'task_contract');
+  }
+
+  function lifecycleInfo(value) {
+    const source = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+    const raw = typeof value === 'string'
+      ? value.trim()
+      : typeof source.lifecycle_status === 'string' ? source.lifecycle_status.trim() : '';
+    const code = raw || (typeof source.normalized_status === 'string' ? source.normalized_status.trim() : '');
+    const known = Object.hasOwn(LIFECYCLE_LABELS, code);
+    const labelKey = known ? LIFECYCLE_LABELS[code] : '';
+    let label = known ? translate(labelKey) : (code ? translate(code) : translate('状态待确认'));
+    if (typeof source.lifecycle_label === 'string' && source.lifecycle_label.trim()) {
+      label = translate(source.lifecycle_label.trim());
+    }
+    const normalizedRaw = typeof source.normalized_status === 'string' && source.normalized_status.trim()
+      ? source.normalized_status.trim()
+      : LIFECYCLE_NORMALIZED[code] || 'unknown';
+    const tone = Object.hasOwn(STATUS_LABELS, normalizedRaw) ? normalizedRaw : 'unknown';
+    return {code: known ? code : (code || 'unknown'), known, labelKey, label, tone, raw};
+  }
+
+  function priorityInfo(value) {
+    const source = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+    let raw = typeof value === 'string' ? value.trim() : '';
+    let labelOverride = '';
+    let rankOverride = null;
+    if (!raw && source.priority && typeof source.priority === 'object') {
+      raw = typeof source.priority.code === 'string' ? source.priority.code.trim() : '';
+      if (typeof source.priority.label === 'string') labelOverride = source.priority.label.trim();
+      if (typeof source.priority.rank === 'number' && Number.isFinite(source.priority.rank)) {
+        rankOverride = source.priority.rank;
+      }
+    } else if (!raw && typeof source.priority === 'string') {
+      raw = source.priority.trim();
+    }
+    if (!labelOverride && typeof source.priority_label === 'string') labelOverride = source.priority_label.trim();
+    if (rankOverride === null && typeof source.priority_rank === 'number' && Number.isFinite(source.priority_rank)) {
+      rankOverride = source.priority_rank;
+    }
+    const code = raw ? raw.toUpperCase() : '';
+    const known = Object.hasOwn(PRIORITY_LABELS, code);
+    const labelKey = known ? PRIORITY_LABELS[code] : '';
+    let label = known ? translate(labelKey) : (code ? code : t('未设置优先级'));
+    if (labelOverride && labelOverride.toUpperCase() !== code) label = translate(labelOverride);
+    const rank = rankOverride !== null ? rankOverride : (known ? PRIORITY_RANKS[code] : null);
+    return {code, known, labelKey, label, rank, raw: code};
+  }
+
+  function stageInfo(value) {
+    const source = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+    const rawStage = source.stage;
+    const stage = rawStage && typeof rawStage === 'object' && !Array.isArray(rawStage)
+      ? rawStage
+      : typeof rawStage === 'string' ? {id: rawStage} : {};
+    const id = typeof stage.id === 'string' ? stage.id.trim() : '';
+    const title = typeof stage.title === 'string' && stage.title.trim() ? stage.title.trim() : id;
+    const integer = item => typeof item === 'number' && Number.isInteger(item) && item >= 0 ? item : null;
+    return {
+      id,
+      title,
+      description: typeof stage.description === 'string' ? stage.description : '',
+      index: integer(stage.index),
+      total: integer(stage.total),
+      attempt: integer(stage.attempt),
+      known: stage.known !== false,
+      resultSchema: Array.isArray(stage.result_schema) ? stage.result_schema : [],
+      routes: Array.isArray(stage.routes) ? stage.routes : [],
+    };
+  }
+
+  function normalizeRouteAction(action) {
+    const key = typeof action === 'string' ? action.trim().toLowerCase().replace(/[-\s]+/g, '_') : '';
+    if (!key) return '';
+    return ROUTE_ACTION_ALIASES[key] || key;
+  }
+
+  function routeActionLabel(action) {
+    const key = normalizeRouteAction(action);
+    if (key && Object.hasOwn(ROUTE_ACTION_LABELS, key)) return translate(ROUTE_ACTION_LABELS[key]);
+    return key || translate('未指定去向');
+  }
+
+  function stageRoutes(task) {
+    return stageInfo(task).routes
+      .filter(route => route && typeof route === 'object' && !Array.isArray(route))
+      .map(route => {
+        const action = normalizeRouteAction(route.action);
+        return {...route, action, actionLabel: routeActionLabel(action)};
+      });
+  }
+
+  function stageResults(task) {
+    if (!task || !Array.isArray(task.stage_results)) return [];
+    return task.stage_results.filter(item => item && typeof item === 'object' && !Array.isArray(item));
+  }
+
+  function priorityHistoryOf(task) {
+    if (!task || !Array.isArray(task.priority_history)) return [];
+    return task.priority_history.filter(item => item && typeof item === 'object' && !Array.isArray(item));
+  }
+
+  function evidenceRefsOf(task) {
+    if (!task || !Array.isArray(task.evidence_refs)) return [];
+    return task.evidence_refs.filter(item => item && typeof item === 'object' && !Array.isArray(item));
+  }
+
+  function taskTypeInfo(task) {
+    const source = task && typeof task === 'object' && !Array.isArray(task) ? task : {};
+    const meta = source.task_type && typeof source.task_type === 'object' && !Array.isArray(source.task_type)
+      ? source.task_type
+      : {};
+    const id = typeof source.type_id === 'string' && source.type_id.trim()
+      ? source.type_id.trim()
+      : typeof meta.id === 'string' ? meta.id.trim() : '';
+    const title = typeof source.type_title === 'string' && source.type_title.trim()
+      ? source.type_title.trim()
+      : typeof meta.title === 'string' && meta.title.trim() ? meta.title.trim() : id;
+    const description = typeof meta.description === 'string' && meta.description.trim()
+      ? meta.description.trim()
+      : typeof source.type_description === 'string' && source.type_description.trim()
+        ? source.type_description.trim() : '';
+    return {
+      id,
+      title,
+      description,
+      guide: typeof meta.guide === 'string' ? meta.guide : '',
+      stages: Array.isArray(meta.stages) ? meta.stages : [],
+      outcomes: Array.isArray(meta.outcomes) ? meta.outcomes : [],
+      outcomesLabels: meta.outcome_labels && typeof meta.outcome_labels === 'object' && !Array.isArray(meta.outcome_labels)
+        ? meta.outcome_labels : {},
+      inputSchema: Array.isArray(meta.input_schema) ? meta.input_schema : [],
+      priorities: Array.isArray(meta.priorities) ? meta.priorities : [],
+    };
+  }
+
+  function stageTitleFor(task, stageId) {
+    if (stageId == null || stageId === '') return '';
+    const id = String(stageId);
+    const stages = taskTypeInfo(task).stages;
+    const match = stages.find(stage => stage && String(stage.id) === id);
+    if (match && typeof match.title === 'string' && match.title.trim()) return match.title.trim();
+    return id;
+  }
+
+  function assigneeText(assignee, task) {
+    if (assignee == null || assignee === '') return '';
+    if (typeof assignee === 'string') return roleLabelFor(assignee, task);
+    if (typeof assignee !== 'object' || Array.isArray(assignee)) return '';
+    const roleId = assignee.role_id;
+    const roleLabel = typeof assignee.role_label === 'string' && assignee.role_label.trim()
+      ? translate(assignee.role_label.trim()) : '';
+    const roleText = roleLabel || (roleId ? roleLabelFor(roleId, task) : '');
+    const instanceId = typeof assignee.instance_id === 'string' && assignee.instance_id.trim()
+      ? assignee.instance_id.trim() : '';
+    if (roleText && instanceId) return roleText + ' · ' + instanceId;
+    return roleText || instanceId;
+  }
+
+  function outcomeText(task) {
+    if (!task || typeof task !== 'object') return '';
+    if (task.outcome == null || task.outcome === '') return '';
+    const raw = typeof task.outcome === 'string' ? task.outcome : formatValue(task.outcome);
+    const label = typeof task.outcome_label === 'string' && task.outcome_label.trim()
+      ? translate(task.outcome_label.trim()) : '';
+    return label && label !== raw ? label : raw;
+  }
+
+  function formatActor(actor, task) {
+    if (actor == null || actor === '') return '';
+    if (typeof actor === 'string') return roleLabelFor(actor, task);
+    if (typeof actor === 'object' && !Array.isArray(actor)) {
+      const roleId = actor.role_id || actor.role || actor.id;
+      const roleText = roleId
+        ? roleLabelFor(roleId, task)
+        : typeof actor.role_label === 'string' ? translate(actor.role_label)
+          : typeof actor.label === 'string' ? translate(actor.label) : '';
+      const instanceId = typeof actor.instance_id === 'string' ? actor.instance_id : '';
+      if (roleText && instanceId) return roleText + ' · ' + instanceId;
+      return roleText || instanceId || formatValue(actor);
+    }
+    return formatValue(actor);
   }
 
   function eligibilityInfo(eligibility) {
@@ -377,17 +618,22 @@
 
   function dispatchInfo(dispatch) {
     const mode = dispatchMode(dispatch);
+    const source = dispatch && typeof dispatch === 'object' && !Array.isArray(dispatch) ? dispatch : {};
+    const customLabel = typeof source.label === 'string' && source.label.trim()
+      ? translate(source.label.trim()) : '';
     const known = Object.hasOwn(DISPATCH_LABELS, mode);
     const claim = claimStateInfo(dispatch, mode);
+    const descriptionKey = known && Object.hasOwn(DISPATCH_DESCRIPTIONS, mode)
+      ? DISPATCH_DESCRIPTIONS[mode] : '';
     return {
       mode,
       known,
       labelKey: known ? DISPATCH_LABELS[mode] : '',
-      descriptionKey: known ? DISPATCH_DESCRIPTIONS[mode] : '',
+      descriptionKey,
       label: known
         ? translate(DISPATCH_LABELS[mode])
-        : mode ? translate('未知派发模式') + ' · ' + mode : translate('未指定'),
-      description: known ? translate(DISPATCH_DESCRIPTIONS[mode]) : '',
+        : customLabel || (mode ? translate('未知派发模式') + ' · ' + mode : translate('未指定')),
+      description: descriptionKey ? translate(descriptionKey) : '',
       claimState: claim,
       claimStateLabel: claim.label,
     };
@@ -512,6 +758,57 @@
     return formatValue(reason);
   }
 
+  function workflowRouteTarget(target) {
+    if (typeof target === 'string') return target;
+    if (target && typeof target === 'object' && typeof target.task === 'string') return target.task;
+    return '';
+  }
+
+  function workflowMappingText(map) {
+    if (!map || typeof map !== 'object' || Array.isArray(map)) return '';
+    return Object.entries(map)
+      .filter(([field, source]) => typeof field === 'string' && field && typeof source === 'string' && source)
+      .map(([field, source]) => field + ' ← ' + source)
+      .join(' · ');
+  }
+
+  function workflowRoutes(workflow) {
+    if (!workflow || typeof workflow !== 'object') return [];
+    const routes = [];
+    if (Array.isArray(workflow.routes) && workflow.routes.length) {
+      for (const entry of workflow.routes) {
+        if (!entry || typeof entry !== 'object') continue;
+        const outcome = entry.outcome != null ? String(entry.outcome) : '';
+        const target = workflowRouteTarget(entry.target);
+        if (!outcome || !target) continue;
+        const map = entry.map && typeof entry.map === 'object' && !Array.isArray(entry.map)
+          ? {...entry.map}
+          : {};
+        routes.push({outcome, target, map});
+      }
+      if (routes.length) return routes;
+    }
+    if (workflow.on_result && typeof workflow.on_result === 'object' && !Array.isArray(workflow.on_result)) {
+      for (const [outcome, value] of Object.entries(workflow.on_result)) {
+        const target = workflowRouteTarget(value);
+        if (!outcome || !target) continue;
+        const map = value && typeof value === 'object' && value.map
+          && typeof value.map === 'object' && !Array.isArray(value.map)
+          ? {...value.map}
+          : {};
+        routes.push({outcome, target, map});
+      }
+    }
+    return routes;
+  }
+
+  function workflowRouteTargetLabel(target) {
+    const resolved = workflowRouteTarget(target);
+    if (resolved === 'finish') return t('结项');
+    if (resolved === 'wait') return t('等待人工处理');
+    return resolved;
+  }
+
   function summaryValue(summary, code) {
     if (!summary || typeof summary !== 'object') return null;
     const byStatus = summary.by_status;
@@ -540,11 +837,17 @@
     ELIGIBILITY_KEYS,
     DISPATCH_KEYS,
     CLAIM_STATE_KEYS,
+    PRIORITY_KEYS,
+    LIFECYCLE_KEYS,
     STATUS_LABELS,
     ELIGIBILITY_LABELS,
     DISPATCH_LABELS,
     DISPATCH_DESCRIPTIONS,
     CLAIM_STATE_LABELS,
+    LIFECYCLE_LABELS,
+    PRIORITY_LABELS,
+    PRIORITY_RANKS,
+    ROUTE_ACTION_LABELS,
     parseRoute,
     taskHash,
     normalizeFilters,
@@ -563,6 +866,24 @@
     isTaskDetailResponse,
     statusCode,
     statusInfo,
+    isContractTask,
+    lifecycleInfo,
+    priorityInfo,
+    stageInfo,
+    stageRoutes,
+    stageResults,
+    priorityHistoryOf,
+    evidenceRefsOf,
+    taskTypeInfo,
+    stageTitleFor,
+    assigneeText,
+    outcomeText,
+    formatActor,
+    normalizeRouteAction,
+    routeActionLabel,
+    routeTargetText,
+    stageRouteText,
+    transitionDisplay,
     eligibilityInfo,
     eligibilitySummary,
     dispatchInfo,
@@ -573,6 +894,10 @@
     resolveConversationTarget,
     formatValue,
     formatReason,
+    workflowRoutes,
+    workflowRouteTarget,
+    workflowRouteTargetLabel,
+    workflowMappingText,
     summaryValue,
     summaryTotal,
     resultTotal,
@@ -870,11 +1195,40 @@
         return [...map.values()];
       })()
       : DISPATCH_KEYS.map(id => ({id, label: t(DISPATCH_LABELS[id])}));
+    const workflowKinds = facetItems(facets.workflow_kinds);
+    const hasWorkflow = workflowKinds.length > 0 || Boolean(ui.list.filters.workflow_kind);
+    const taskTypes = facetItems(facets.task_types);
+    const stages = facetItems(facets.stages);
+    const priorities = facetItems(facets.priorities);
+    const hasContractFilters = taskTypes.length > 0
+      || stages.length > 0
+      || priorities.length > 0
+      || Boolean(ui.list.filters.task_type || ui.list.filters.stage || ui.list.filters.priority);
     const eligibility = ELIGIBILITY_KEYS.map(id => ({id, label: t(ELIGIBILITY_LABELS[id])}));
-    const signature = JSON.stringify([kinds, roles, modes, eligibility]);
+    const signature = JSON.stringify([
+      kinds, workflowKinds, taskTypes, stages, priorities, roles, modes, eligibility,
+      hasWorkflow, hasContractFilters,
+    ]);
     if (!force && signature === ui.facetsSignature) return;
     ui.facetsSignature = signature;
     fillSelect(ui.refs.kind, 'kind', t('全部类型'), kinds);
+    if (ui.refs.workflowKind) {
+      fillSelect(ui.refs.workflowKind, 'workflow_kind', t('全部工单类型'), workflowKinds);
+      if (ui.refs.workflowKindWrap) ui.refs.workflowKindWrap.hidden = !hasWorkflow;
+    }
+    if (ui.refs.latestOnlyWrap) ui.refs.latestOnlyWrap.hidden = !hasWorkflow;
+    if (ui.refs.taskType) {
+      fillSelect(ui.refs.taskType, 'task_type', t('全部任务类型'), taskTypes);
+      if (ui.refs.taskTypeWrap) ui.refs.taskTypeWrap.hidden = !hasContractFilters;
+    }
+    if (ui.refs.stage) {
+      fillSelect(ui.refs.stage, 'stage', t('全部阶段'), stages);
+      if (ui.refs.stageWrap) ui.refs.stageWrap.hidden = !hasContractFilters;
+    }
+    if (ui.refs.priority) {
+      fillSelect(ui.refs.priority, 'priority', t('全部优先级'), priorities);
+      if (ui.refs.priorityWrap) ui.refs.priorityWrap.hidden = !hasContractFilters;
+    }
     fillSelect(ui.refs.role, 'role', t('全部角色'), roles);
     fillSelect(ui.refs.dispatch, 'dispatch_mode', t('全部派发模式'), modes);
     fillSelect(ui.refs.eligibility, 'eligibility', t('全部可领性'), eligibility);
@@ -894,6 +1248,10 @@
     }
     for (const [select, value] of [
       [ui.refs.kind, filters.kind],
+      ...(ui.refs.workflowKind ? [[ui.refs.workflowKind, filters.workflow_kind]] : []),
+      ...(ui.refs.taskType ? [[ui.refs.taskType, filters.task_type]] : []),
+      ...(ui.refs.stage ? [[ui.refs.stage, filters.stage]] : []),
+      ...(ui.refs.priority ? [[ui.refs.priority, filters.priority]] : []),
       [ui.refs.role, filters.role],
       [ui.refs.dispatch, filters.dispatch_mode],
       [ui.refs.eligibility, filters.eligibility],
@@ -901,6 +1259,9 @@
       if (select.value !== value) {
         select.value = [...select.options].some(option => option.value === value) ? value : '';
       }
+    }
+    if (ui.refs.latestOnly) {
+      ui.refs.latestOnly.checked = filters.latest_only === 'true';
     }
     ui.refs.clear.hidden = !hasActiveFilters(filters);
   }
@@ -934,9 +1295,31 @@
     return [...ui.refs.list.querySelectorAll('.task-row')].find(row => row.dataset.taskId === taskId) || null;
   }
 
+  function priorityBadge(task) {
+    const info = priorityInfo(task);
+    if (!info.code) return null;
+    const tag = el('span', 'tag task-priority-tag', info.label);
+    tag.dataset.priority = info.code;
+    return tag;
+  }
+
+  function contractStageText(task) {
+    const stage = stageInfo(task);
+    if (!stage.id && !stage.title) return '';
+    if (stage.index !== null && stage.total !== null) {
+      return t('阶段 {index}/{total} · {stage}', {
+        index: fmtNumber(stage.index),
+        total: fmtNumber(stage.total),
+        stage: stage.title,
+      });
+    }
+    return t('阶段：{stage}', {stage: stage.title});
+  }
+
   function taskRow(item) {
     const id = item.task_id == null ? '' : String(item.task_id);
-    const status = statusInfo(item.normalized_status);
+    const contract = isContractTask(item);
+    const status = contract ? lifecycleInfo(item) : statusInfo(item.normalized_status);
     const title = item.title != null && String(item.title).trim() ? String(item.title) : t('无标题');
     const row = el('button', 'task-row');
     row.type = 'button';
@@ -948,29 +1331,77 @@
     const top = el('span', 'task-row-top');
     top.append(el('strong', 'task-row-title', title));
     const statusTag = el('span', 'tag task-status-tag', status.label);
-    statusTag.dataset.status = status.code;
-    top.append(statusTag);
+    statusTag.dataset.status = contract ? status.tone : status.code;
+    if (contract) {
+      const badges = el('span', 'task-row-badges');
+      const priorityTag = priorityBadge(item);
+      if (priorityTag) badges.append(priorityTag);
+      badges.append(statusTag);
+      top.append(badges);
+    } else {
+      top.append(statusTag);
+    }
     row.append(top);
 
     const meta = el('span', 'task-row-meta');
-    if (item.kind_label) meta.append(el('span', '', translate(String(item.kind_label))));
-    else if (item.kind) meta.append(el('span', '', translate(String(item.kind))));
-    const roles = roleLabelsOf(item);
-    if (roles.length) meta.append(el('span', '', joinLabels(roles)));
-    const dispatch = dispatchInfo(dispatchOf(item));
-    meta.append(el('span', '', dispatch.label));
-    if (dispatch.claimState.state) {
-      const claimTag = el('span', 'tag task-claim-tag', dispatch.claimState.label);
-      claimTag.dataset.claimState = dispatch.claimState.state;
-      meta.append(claimTag);
+    if (contract) {
+      const typeInfo = taskTypeInfo(item);
+      if (typeInfo.title) meta.append(el('span', 'tag', translate(typeInfo.title)));
+      const stageText = contractStageText(item);
+      if (stageText) {
+        const stageTag = el('span', 'tag task-stage-tag', stageText);
+        stageTag.dataset.stage = stageInfo(item).id || '';
+        meta.append(stageTag);
+      }
+      const dispatch = dispatchInfo(dispatchOf(item));
+      meta.append(el('span', '', dispatch.label));
+      if (dispatch.claimState.state) {
+        const claimTag = el('span', 'tag task-claim-tag', dispatch.claimState.label);
+        claimTag.dataset.claimState = dispatch.claimState.state;
+        meta.append(claimTag);
+      }
+      const assignee = assigneeText(item.assignee, item);
+      if (assignee) meta.append(el('span', '', t('承接') + '：' + assignee));
+      const outcome = outcomeText(item);
+      if (outcome) meta.append(el('span', '', t('结果') + '：' + outcome));
+    } else {
+      if (item.workflow && item.workflow.ticket_kind) {
+        const wfKind = String(item.workflow.ticket_kind);
+        const wfTitle = typeof item.workflow.title === 'string' && item.workflow.title.trim()
+          ? item.workflow.title.trim()
+          : '';
+        meta.append(el('span', 'tag', wfTitle || wfKind));
+        if (wfTitle && wfTitle !== wfKind) {
+          meta.append(el('code', 'task-code', wfKind));
+        }
+        if (item.workflow.chain_size > 1) {
+          meta.append(el('span', '', t('第 {step} 棒', {step: fmtNumber(item.workflow.chain_step || 1)})));
+        }
+      } else if (item.kind_label) meta.append(el('span', '', translate(String(item.kind_label))));
+      else if (item.kind) meta.append(el('span', '', translate(String(item.kind))));
+      const roles = roleLabelsOf(item);
+      if (roles.length) meta.append(el('span', '', joinLabels(roles)));
+      const dispatch = dispatchInfo(dispatchOf(item));
+      meta.append(el('span', '', dispatch.label));
+      if (dispatch.claimState.state) {
+        const claimTag = el('span', 'tag task-claim-tag', dispatch.claimState.label);
+        claimTag.dataset.claimState = dispatch.claimState.state;
+        meta.append(claimTag);
+      }
+      const eligibility = eligibilityInfo(item.eligibility);
+      meta.append(el('span', '', eligibility.label));
     }
-    const eligibility = eligibilityInfo(item.eligibility);
-    meta.append(el('span', '', eligibility.label));
     row.append(meta);
 
     const sub = el('span', 'task-row-sub');
     if (id) sub.append(el('code', 'task-row-id', String(id)));
-    if (typeof item.occurrences_count === 'number') {
+    if (contract && typeof item.stage_results_count === 'number') {
+      sub.append(el('span', '', t('阶段结果 {count}', {count: fmtNumber(item.stage_results_count)})));
+    }
+    if (contract && typeof item.evidence_refs_count === 'number') {
+      sub.append(el('span', '', t('证据 {count}', {count: fmtNumber(item.evidence_refs_count)})));
+    }
+    if (!contract && typeof item.occurrences_count === 'number') {
       sub.append(el('span', '', t('发生项 {count}', {count: fmtNumber(item.occurrences_count)})));
     }
     if (typeof item.assignments_count === 'number') {
@@ -1093,6 +1524,99 @@
     return section;
   }
 
+  function workflowContractBlock(section, titleKey, schema, actual, emptyKey) {
+    section.append(el('h5', '', t(titleKey)));
+    const wrap = el('div', 'task-wf-contract-block');
+    wrap.setAttribute('role', 'group');
+    wrap.setAttribute('aria-label', t(titleKey));
+    const fields = Array.isArray(schema)
+      ? schema.filter(field => field && typeof field === 'object' && field.name != null && String(field.name) !== '')
+      : [];
+    const actualObject = actual && typeof actual === 'object' && !Array.isArray(actual) ? actual : null;
+    const rows = [];
+    const seen = new Set();
+    for (const field of fields) {
+      const name = String(field.name);
+      if (seen.has(name)) continue;
+      seen.add(name);
+      const hasValue = Boolean(actualObject && Object.hasOwn(actualObject, name));
+      rows.push({name, schema: field, hasValue, value: hasValue ? actualObject[name] : undefined});
+    }
+    if (actualObject) {
+      for (const [name, value] of Object.entries(actualObject)) {
+        if (seen.has(name) || !name || name.startsWith('_')) continue;
+        rows.push({name, schema: null, hasValue: true, value});
+      }
+    }
+    if (!rows.length) {
+      if (actual != null && actual !== '' && typeof actual !== 'object') {
+        wrap.append(el('p', 'task-empty-inline', formatValue(actual)));
+      } else if (Array.isArray(actual) && actual.length) {
+        wrap.append(el('p', 'task-empty-inline', formatValue(actual)));
+      } else {
+        wrap.append(el('p', 'task-empty-inline muted', t(emptyKey)));
+      }
+      section.append(wrap);
+      return;
+    }
+    const dl = el('dl', 'task-kv');
+    for (const row of rows) {
+      const dt = el('dt');
+      dt.append(el('code', 'task-code', row.name));
+      if (row.schema) {
+        if (row.schema.type) dt.append(el('span', 'tag', String(row.schema.type)));
+        if (row.schema.required) dt.append(el('span', 'tag', t('必填')));
+        if (row.schema.pin) dt.append(el('span', 'tag', t('钉住引用')));
+      }
+      const dd = el('dd', 'task-field-value');
+      if (row.schema && row.schema.description) {
+        dd.append(el('p', 'muted small', String(row.schema.description)));
+      }
+      dd.append(el('div', row.hasValue ? '' : 'muted', row.hasValue ? formatValue(row.value) : '—'));
+      dl.append(dt, dd);
+    }
+    wrap.append(dl);
+    section.append(wrap);
+  }
+
+  function workflowPinRow(pin) {
+    const row = el('div', 'task-wf-subject-row');
+    row.setAttribute('role', 'listitem');
+    if (pin.field != null && String(pin.field) !== '') {
+      row.append(el('code', 'task-code', String(pin.field)));
+    }
+    const refText = [pin.material, pin.record_id]
+      .filter(value => value != null && String(value) !== '')
+      .map(String)
+      .join(' · ');
+    row.append(el('span', '', refText || '—'));
+    if (pin.pinned_revision != null) {
+      row.append(el('span', 'tag', t('钉住版本 v{rev}', {rev: fmtNumber(pin.pinned_revision)})));
+    }
+    if (pin.readable === false) {
+      row.append(el('span', 'tag', t('引用不可读')));
+      return row;
+    }
+    if (pin.stale) {
+      const staleText = pin.record_state != null && pin.record_state !== 'active'
+        ? t('引用已作废')
+        : pin.current_revision != null
+          ? t('引用已更新至 v{rev}，需重新送交', {rev: fmtNumber(pin.current_revision)})
+          : t('引用已作废');
+      row.append(el('span', 'tag amber', staleText));
+    } else if (
+      pin.current_revision != null
+      && pin.pinned_revision != null
+      && pin.current_revision !== pin.pinned_revision
+    ) {
+      row.append(el('span', 'tag', t('当前版本 v{rev}', {rev: fmtNumber(pin.current_revision)})));
+    }
+    if (pin.record_state != null && pin.record_state !== 'active' && !pin.stale) {
+      row.append(el('span', 'tag amber', t('引用已作废')));
+    }
+    return row;
+  }
+
   function candidateCard(candidate, task) {
     const card = el('article', 'task-card task-candidate');
     const head = el('div', 'task-card-head');
@@ -1128,6 +1652,85 @@
       card.append(list);
     }
     return card;
+  }
+
+  function eligibilityMatrix(candidates, task, dispatch) {
+    const isPassive = dispatch?.mode === 'passive_claim';
+    const wrap = el('div', 'task-elig-matrix-wrap');
+    wrap.setAttribute('role', 'region');
+    wrap.setAttribute('aria-label', t('候选实例组资格核对矩阵'));
+    const table = el('table', 'task-elig-matrix');
+    const thead = document.createElement('thead');
+    const headRow = document.createElement('tr');
+    const headers = [
+      t('实例组'),
+      t('角色'),
+      t('有效能力'),
+      t('模型'),
+      t('执行器'),
+      ...(isPassive ? [t('被动认领')] : []),
+      t('状态'),
+    ];
+    for (const label of headers) {
+      const th = el('th', '', label);
+      th.scope = 'col';
+      headRow.append(th);
+    }
+    thead.append(headRow);
+    table.append(thead);
+
+    const tbody = document.createElement('tbody');
+    const makeCell = (ok, mark, detail = '', busy = false) => {
+      const td = document.createElement('td');
+      const span = el('span', 'task-elig-cell ' + (ok ? 'is-ok' : busy ? 'is-busy' : 'is-fail'));
+      span.append(document.createTextNode(mark));
+      if (detail) span.append(el('small', '', detail));
+      td.append(span);
+      return td;
+    };
+
+    for (const candidate of candidates) {
+      if (!candidate || typeof candidate !== 'object') continue;
+      const tr = document.createElement('tr');
+      const codes = new Set(
+        (Array.isArray(candidate.reasons) ? candidate.reasons : [])
+          .map(r => r && typeof r === 'object' ? r.code : '')
+          .filter(Boolean)
+      );
+      const groupTh = el('th', '', candidate.group_id != null ? String(candidate.group_id) : '—');
+      groupTh.scope = 'row';
+      tr.append(groupTh);
+
+      const roleText = candidate.role_label
+        ? translate(String(candidate.role_label))
+        : candidate.role_id != null ? roleLabelFor(candidate.role_id, task) : '—';
+      const roleOk = !codes.has('role_not_allowed') && !codes.has('no_trigger_role_intersection');
+      tr.append(makeCell(roleOk, roleOk ? '✓' : '×', roleText));
+
+      const caps = stringList(candidate.effective_capabilities);
+      const capOk = !codes.has('missing_capabilities');
+      tr.append(makeCell(capOk, capOk ? '✓' : '×', caps.length ? caps.join(', ') : '—'));
+
+      const modelOk = !codes.has('model_not_allowed');
+      tr.append(makeCell(modelOk, modelOk ? '✓' : '×', candidate.model ? String(candidate.model) : '—'));
+
+      const execOk = !codes.has('executor_not_allowed');
+      tr.append(makeCell(execOk, execOk ? '✓' : '×', candidate.executor ? String(candidate.executor) : '—'));
+
+      if (isPassive) {
+        const claimOk = !codes.has('claim_not_enabled');
+        tr.append(makeCell(claimOk, claimOk ? '✓' : '×', claimOk ? t('已启用') : t('未启用')));
+      }
+
+      const busyOnly = candidate.matched === true && candidate.available === false;
+      const availOk = candidate.matched === true && candidate.available !== false;
+      const statusText = availOk ? t('可承接') : busyOnly ? t('忙碌') : t('不匹配');
+      tr.append(makeCell(availOk, availOk ? '✓' : busyOnly ? '…' : '×', statusText, busyOnly));
+      tbody.append(tr);
+    }
+    table.append(tbody);
+    wrap.append(table);
+    return wrap;
   }
 
   function seatCard(seat, task) {
@@ -1209,12 +1812,372 @@
     return card;
   }
 
+  function priorityLabelForCode(code) {
+    if (code == null || String(code).trim() === '') return '—';
+    const raw = String(code).trim();
+    const upper = raw.toUpperCase();
+    return Object.hasOwn(PRIORITY_LABELS, upper) ? translate(PRIORITY_LABELS[upper]) : raw;
+  }
+
+  function routeTargetText(task, route) {
+    if (!route || typeof route !== 'object') return '';
+    const parts = [];
+    if (route.to_stage) parts.push(stageTitleFor(task, route.to_stage));
+    if (route.to_outcome) parts.push(String(route.to_outcome));
+    if (route.to_type) parts.push(String(route.to_type));
+    if (route.to_assignee) parts.push(roleLabelFor(route.to_assignee, task));
+    if (route.to_dispatch) parts.push(dispatchInfo({mode: route.to_dispatch}).label);
+    if (!parts.length && route.label) parts.push(String(route.label));
+    return parts.filter(Boolean).join(' · ');
+  }
+
+  function stageRouteText(task, route) {
+    if (!route || typeof route !== 'object') return '';
+    const on = route.on != null && String(route.on).trim() ? String(route.on).trim() : '';
+    const action = route.actionLabel || routeActionLabel(route.action);
+    const target = routeTargetText(task, route);
+    let text = on ? on + ' → ' + action : action;
+    if (target) text += ' · ' + target;
+    if (route.label && target) text += ' · ' + String(route.label);
+    return text;
+  }
+
+  function stageIndexFor(task, stageId) {
+    if (stageId == null || stageId === '') return null;
+    const id = String(stageId);
+    const stage = taskTypeInfo(task).stages.find(item => item && String(item.id) === id);
+    if (!stage) return null;
+    return typeof stage.index === 'number' && Number.isInteger(stage.index) ? stage.index : null;
+  }
+
+  function transitionDisplay(task, transition, fromStageId = '') {
+    if (transition == null || transition === '') return '';
+    if (typeof transition === 'string') {
+      const action = normalizeRouteAction(transition);
+      return Object.hasOwn(ROUTE_ACTION_LABELS, action) ? routeActionLabel(action) : transition;
+    }
+    if (typeof transition !== 'object' || Array.isArray(transition)) return formatValue(transition);
+    if (typeof transition.next === 'string' && transition.next.trim()) {
+      const target = transition.next.trim();
+      const targetIndex = stageIndexFor(task, target);
+      const fromIndex = stageIndexFor(task, fromStageId);
+      const action = targetIndex !== null && fromIndex !== null && targetIndex < fromIndex
+        ? 'return' : 'next_stage';
+      return routeActionLabel(action) + ' · ' + stageTitleFor(task, target);
+    }
+    if (transition.complete != null && transition.complete !== '') {
+      return routeActionLabel('finish') + ' · ' + String(transition.complete);
+    }
+    if (transition.wait != null && transition.wait !== false) {
+      const reason = typeof transition.wait === 'string' && transition.wait.trim()
+        ? ' · ' + transition.wait.trim() : '';
+      return routeActionLabel('wait') + reason;
+    }
+    if (transition.transfer && typeof transition.transfer === 'object') {
+      const transfer = transition.transfer;
+      const parts = [routeActionLabel('transfer')];
+      if (transfer.stage) parts.push(stageTitleFor(task, transfer.stage));
+      if (transfer.role) parts.push(roleLabelFor(transfer.role, task));
+      if (transfer.dispatch) parts.push(dispatchInfo({mode: transfer.dispatch}).label);
+      return parts.join(' · ');
+    }
+    const actionRaw = transition.action || transition.kind || transition.route;
+    const action = normalizeRouteAction(actionRaw);
+    const parts = [];
+    if (action && Object.hasOwn(ROUTE_ACTION_LABELS, action)) parts.push(routeActionLabel(action));
+    else if (typeof actionRaw === 'string' && actionRaw.trim()) parts.push(actionRaw.trim());
+    const stage = transition.to_stage || transition.stage || transition.next;
+    if (typeof stage === 'string' && stage.trim()) parts.push(stageTitleFor(task, stage.trim()));
+    const outcome = transition.to_outcome || transition.outcome || transition.complete;
+    if (outcome != null && String(outcome).trim()) parts.push(String(outcome));
+    const targetType = transition.to_type || transition.task_type;
+    if (typeof targetType === 'string' && targetType.trim()) parts.push(targetType.trim());
+    const assignee = transition.to_assignee || transition.assignee || transition.role;
+    if (typeof assignee === 'string' && assignee.trim()) parts.push(roleLabelFor(assignee, task));
+    if (!parts.length) return formatValue(transition);
+    return parts.join(' · ');
+  }
+
+  function renderEvidenceList(refs, task) {
+    const list = el('div', 'task-evidence-list');
+    list.setAttribute('role', 'list');
+    for (const ref of refs) {
+      if (!ref || typeof ref !== 'object' || Array.isArray(ref)) continue;
+      const row = el('div', 'task-evidence-row');
+      row.setAttribute('role', 'listitem');
+      const main = el('div', 'task-evidence-main');
+      const refText = [ref.material, ref.record_id]
+        .filter(value => value != null && String(value) !== '')
+        .map(String)
+        .join(' · ');
+      main.append(el('code', 'task-code', refText || '—'));
+      if (ref.kind != null && String(ref.kind)) main.append(el('span', 'tag', String(ref.kind)));
+      if (ref.readable === false) {
+        main.append(el('span', 'tag amber', t('引用不可读')));
+      } else {
+        if (typeof ref.title === 'string' && ref.title.trim()) {
+          main.append(el('strong', 'task-evidence-title', ref.title.trim()));
+        }
+        if (ref.pinned_revision != null) {
+          main.append(el('span', 'tag', t('钉住版本 v{rev}', {rev: fmtNumber(ref.pinned_revision)})));
+        }
+        if (ref.current_revision != null) {
+          main.append(el('span', 'tag', t('当前版本 v{rev}', {rev: fmtNumber(ref.current_revision)})));
+        }
+        if (ref.stale) {
+          const staleText = ref.record_state != null && ref.record_state !== 'active'
+            ? t('引用已作废')
+            : ref.current_revision != null
+              ? t('引用已更新至 v{rev}，需重新送交', {rev: fmtNumber(ref.current_revision)})
+              : t('引用已作废');
+          main.append(el('span', 'tag amber', staleText));
+        }
+        if (ref.readable && ref.show_in_web !== false && typeof globalThis.openRecord === 'function') {
+          row.append(main);
+          row.append(makeButton(t('打开证据记录'), 'text-btn', () => {
+            void globalThis.openRecord(ref.material, ref.record_id);
+          }));
+          list.append(row);
+          continue;
+        }
+      }
+      row.append(main);
+      list.append(row);
+    }
+    return list;
+  }
+
+  function renderStageContractSection(task) {
+    const section = detailSection('阶段与结果契约');
+    const stage = stageInfo(task);
+    const type = taskTypeInfo(task);
+    const rows = [];
+    if (stage.title) rows.push([t('当前阶段'), contractStageText(task)]);
+    if (stage.attempt !== null) rows.push([t('阶段尝试'), '#' + fmtNumber(stage.attempt)]);
+    if (type.title) rows.push([t('任务类型'), type.title]);
+    if (type.description) rows.push([t('类型说明'), type.description]);
+    if (type.guide) rows.push([t('用户 Guide'), type.guide]);
+    if (rows.length) section.append(kvList(rows));
+    if (stage.description) section.append(el('p', 'muted small', stage.description));
+    if (type.stages.length) {
+      section.append(el('h5', '', t('类型阶段')));
+      const stageRow = el('div', 'task-route-list');
+      for (const item of type.stages) {
+        if (!item || typeof item !== 'object') continue;
+        const isCurrent = String(item.id || '') === stage.id;
+        const tag = el('span', 'tag task-stage-tag' + (isCurrent ? ' is-current' : ''), stageTitleFor(task, item.id));
+        stageRow.append(tag);
+      }
+      section.append(stageRow);
+    }
+    const results = stageResults(task);
+    const lastResult = results.length ? results[results.length - 1] : null;
+    const actual = lastResult && lastResult.result
+      && typeof lastResult.result === 'object' && !Array.isArray(lastResult.result)
+      ? lastResult.result : {};
+    workflowContractBlock(
+      section,
+      '阶段结果字段',
+      stage.resultSchema,
+      actual,
+      '当前阶段未声明结果字段。',
+    );
+    return section;
+  }
+
+  function renderStageResultsSection(task) {
+    const section = detailSection('阶段结果时间线');
+    const results = stageResults(task);
+    if (!results.length) {
+      section.append(el('p', 'task-empty-inline muted', t('暂无阶段结果记录。')));
+      return section;
+    }
+    const timeline = el('div', 'task-stage-timeline');
+    timeline.setAttribute('role', 'list');
+    for (const item of results) {
+      const card = el('article', 'task-card task-stage-result-card');
+      card.setAttribute('role', 'listitem');
+      const head = el('div', 'task-card-head');
+      const stageTitle = stageTitleFor(task, item.stage) || t('未知阶段');
+      const titleParts = [stageTitle];
+      if (item.attempt !== null && item.attempt !== undefined) {
+        titleParts.push(t('尝试 {attempt}', {attempt: fmtNumber(item.attempt)}));
+      }
+      head.append(el('strong', '', titleParts.join(' · ')));
+      if (item.outcome != null && String(item.outcome) !== '') {
+        head.append(el('span', 'tag', String(item.outcome)));
+      }
+      card.append(head);
+      if (item.at) card.append(el('p', 'task-card-sub muted small', dateText(item.at)));
+      const result = item.result;
+      if (result && typeof result === 'object' && !Array.isArray(result)) {
+        const rows = Object.entries(result)
+          .filter(([key]) => key && !key.startsWith('_'))
+          .map(([key, value]) => [key, formatValue(value)]);
+        if (rows.length) card.append(kvList(rows));
+      } else if (result != null && result !== '') {
+        card.append(el('div', 'task-field-value', formatValue(result)));
+      }
+      if (item.reason) {
+        card.append(el('p', 'task-stage-result-reason', t('结果说明') + '：' + String(item.reason)));
+      }
+      const actor = formatActor(item.actor, task);
+      if (actor) card.append(el('p', 'task-card-sub muted', t('操作者') + '：' + actor));
+      if (item.transition != null && item.transition !== '') {
+        const transitionText = transitionDisplay(task, item.transition, item.stage);
+        if (transitionText) {
+          card.append(el('span', 'tag task-stage-transition', t('实际去向') + '：' + transitionText));
+        }
+      }
+      if (Array.isArray(item.evidence_refs) && item.evidence_refs.length) {
+        card.append(el('h5', '', t('证据引用')));
+        card.append(renderEvidenceList(item.evidence_refs, task));
+      }
+      timeline.append(card);
+    }
+    section.append(timeline);
+    return section;
+  }
+
+  function renderStageRoutesSection(task) {
+    const section = detailSection('阶段去向');
+    const routes = stageRoutes(task);
+    if (!routes.length) {
+      section.append(el('p', 'task-empty-inline muted', t('当前阶段未声明流转去向。')));
+      return section;
+    }
+    const list = el('div', 'task-route-list');
+    list.setAttribute('role', 'list');
+    for (const route of routes) {
+      const tag = el('span', 'tag task-stage-route', stageRouteText(task, route));
+      tag.dataset.action = route.action || '';
+      tag.setAttribute('role', 'listitem');
+      const gates = [];
+      if (route.require_evidence === true) gates.push(t('需要证据'));
+      if (route.evidence_must_be_written === true) gates.push(t('证据须已写入'));
+      if (route.require_reason === true) gates.push(t('需要理由'));
+      if (route.priority) gates.push(t('默认优先级 {priority}', {priority: String(route.priority)}));
+      if (gates.length) tag.title = gates.join(' · ');
+      list.append(tag);
+    }
+    section.append(list);
+    const transfer = task.transfer && typeof task.transfer === 'object' ? task.transfer : null;
+    if (transfer && transfer.target_task_id) {
+      const link = el('div', 'task-transfer-link');
+      link.append(el('span', '', t('转交目标') + '：'));
+      link.append(el('code', 'task-code', String(transfer.target_task_id)));
+      if (transfer.readable) {
+        if (typeof transfer.title === 'string' && transfer.title.trim()) {
+          link.append(el('strong', '', transfer.title.trim()));
+        }
+        link.append(makeButton(t('打开转交任务'), 'text-btn', () => {
+          selectTask(transfer.target_task_id);
+        }));
+      } else {
+        link.append(el('span', 'tag amber', t('目标不可读')));
+      }
+      section.append(link);
+    }
+    return section;
+  }
+
+  function renderPrioritySection(task) {
+    const section = detailSection('优先级与历史');
+    const current = el('div', 'task-dispatch-row');
+    const badge = priorityBadge(task);
+    if (badge) current.append(badge);
+    else current.append(el('span', 'tag', t('未设置优先级')));
+    section.append(current);
+    section.append(el('h5', '', t('优先级历史')));
+    const history = priorityHistoryOf(task);
+    if (!history.length) {
+      section.append(el('p', 'task-empty-inline muted', t('暂无优先级变更记录。')));
+      return section;
+    }
+    const list = el('div', 'task-priority-history');
+    list.setAttribute('role', 'list');
+    for (const entry of history) {
+      const row = el('div', 'task-priority-history-item');
+      row.setAttribute('role', 'listitem');
+      const main = el('div', 'task-priority-history-main');
+      main.append(
+        el('span', '', priorityLabelForCode(entry.from)),
+        el('span', 'task-priority-arrow', '→'),
+        el('span', '', priorityLabelForCode(entry.to)),
+      );
+      if (entry.reason) main.append(el('span', 'muted small', ' · ' + String(entry.reason)));
+      row.append(main);
+      if (entry.at) row.append(el('span', 'muted small', dateText(entry.at)));
+      list.append(row);
+    }
+    section.append(list);
+    return section;
+  }
+
+  function renderEvidenceSection(task) {
+    const section = detailSection('证据引用');
+    const refs = evidenceRefsOf(task);
+    if (!refs.length) {
+      section.append(el('p', 'task-empty-inline muted', t('暂无证据引用。')));
+    } else {
+      section.append(renderEvidenceList(refs, task));
+    }
+    return section;
+  }
+
+  function renderTaskInputSection(task) {
+    const type = taskTypeInfo(task);
+    const input = task.input;
+    const hasInput = input && typeof input === 'object' && !Array.isArray(input)
+      && Object.keys(input).length > 0;
+    if (!hasInput && !type.inputSchema.length) return null;
+    const section = detailSection('任务输入');
+    workflowContractBlock(
+      section,
+      '输入契约',
+      type.inputSchema,
+      hasInput ? input : {},
+      '未设置输入。',
+    );
+    return section;
+  }
+
+  function renderAssignmentSection(task) {
+    const section = detailSection('承接与执行');
+    const dispatch = dispatchInfo(dispatchOf(task));
+    const rows = [];
+    rows.push([t('派发模式'), dispatch.label]);
+    if (dispatch.claimState.state) {
+      const claimTag = el('span', 'tag task-claim-tag', dispatch.claimState.label);
+      claimTag.dataset.claimState = dispatch.claimState.state;
+      rows.push([t('认领'), claimTag]);
+    }
+    const assignee = assigneeText(task.assignee, task);
+    if (assignee) rows.push([t('承接者'), assignee]);
+    if (task.claim && typeof task.claim === 'object' && Object.keys(task.claim).length) {
+      rows.push([t('认领'), formatValue(task.claim)]);
+    }
+    if (typeof task.active_executions === 'number') {
+      rows.push([t('活跃执行'), fmtNumber(task.active_executions)]);
+    }
+    if (task.waiting_reason != null && task.waiting_reason !== '') {
+      rows.push([
+        t('等待原因'),
+        typeof task.waiting_reason === 'string' ? task.waiting_reason : formatValue(task.waiting_reason),
+      ]);
+    }
+    if (rows.length) section.append(kvList(rows));
+    if (dispatch.description) section.append(el('p', 'task-dispatch-desc muted', dispatch.description));
+    return section;
+  }
+
   function renderDetail(task) {
     if (!ui.refs) return;
     const body = el('div', 'task-detail-body');
+    const isContract = isContractTask(task);
     const basis = task.status_basis && typeof task.status_basis === 'object' ? task.status_basis : {};
     const normalizedValue = task.normalized_status ?? basis.normalized;
-    const status = statusInfo(normalizedValue);
+    const status = isContract ? lifecycleInfo(task) : statusInfo(normalizedValue);
     const dispatch = dispatchInfo(dispatchOf(task));
     const eligibility = eligibilityInfo(task.eligibility);
     const title = task.title != null && String(task.title).trim() ? String(task.title) : t('无标题');
@@ -1225,11 +2188,12 @@
     heading.id = 'task-detail-title';
     heading.tabIndex = -1;
     const statusTag = el('span', 'tag task-status-tag', status.label);
-    statusTag.dataset.status = status.code;
+    statusTag.dataset.status = isContract ? status.tone : status.code;
     titleRow.append(heading, statusTag);
     header.append(titleRow);
 
-    if (status.code === 'unknown' && task.raw_status != null && String(task.raw_status) !== '') {
+    if ((status.code === 'unknown' || (isContract && status.known === false))
+      && task.raw_status != null && String(task.raw_status) !== '') {
       header.append(el('p', 'task-detail-raw muted small', t('原始状态') + '：' + String(task.raw_status)));
     }
     if (task.summary != null && String(task.summary).trim()) {
@@ -1237,19 +2201,42 @@
     }
 
     const chips = el('div', 'task-chip-row');
-    if (task.kind_label) chips.append(el('span', 'tag', translate(String(task.kind_label))));
-    else if (task.kind) chips.append(el('span', 'tag', translate(String(task.kind))));
-    chips.append(el('span', 'tag', dispatch.label));
-    if (dispatch.claimState.state) {
-      const claimTag = el('span', 'tag task-claim-tag', dispatch.claimState.label);
-      claimTag.dataset.claimState = dispatch.claimState.state;
-      chips.append(claimTag);
+    if (isContract) {
+      const priorityTag = priorityBadge(task);
+      if (priorityTag) chips.append(priorityTag);
+      const typeInfo = taskTypeInfo(task);
+      if (typeInfo.title) chips.append(el('span', 'tag', typeInfo.title));
+      const stageText = contractStageText(task);
+      if (stageText) {
+        const stageChip = el('span', 'tag task-stage-tag', stageText);
+        stageChip.dataset.stage = stageInfo(task).id || '';
+        chips.append(stageChip);
+      }
+      const outcome = outcomeText(task);
+      if (outcome) chips.append(el('span', 'tag', t('结果') + '：' + outcome));
+      chips.append(el('span', 'tag', dispatch.label));
+      if (dispatch.claimState.state) {
+        const claimTag = el('span', 'tag task-claim-tag', dispatch.claimState.label);
+        claimTag.dataset.claimState = dispatch.claimState.state;
+        chips.append(claimTag);
+      }
+      for (const role of roleLabelsOf(task)) chips.append(el('span', 'tag', role));
+      if (task.task_id != null && String(task.task_id)) chips.append(el('code', 'task-code', String(task.task_id)));
+    } else {
+      if (task.kind_label) chips.append(el('span', 'tag', translate(String(task.kind_label))));
+      else if (task.kind) chips.append(el('span', 'tag', translate(String(task.kind))));
+      chips.append(el('span', 'tag', dispatch.label));
+      if (dispatch.claimState.state) {
+        const claimTag = el('span', 'tag task-claim-tag', dispatch.claimState.label);
+        claimTag.dataset.claimState = dispatch.claimState.state;
+        chips.append(claimTag);
+      }
+      const eligibilityTag = el('span', 'tag task-eligibility-tag', eligibility.label);
+      eligibilityTag.dataset.state = eligibility.state;
+      chips.append(eligibilityTag);
+      for (const role of roleLabelsOf(task)) chips.append(el('span', 'tag', role));
+      if (task.task_id != null && String(task.task_id)) chips.append(el('code', 'task-code', String(task.task_id)));
     }
-    const eligibilityTag = el('span', 'tag task-eligibility-tag', eligibility.label);
-    eligibilityTag.dataset.state = eligibility.state;
-    chips.append(eligibilityTag);
-    for (const role of roleLabelsOf(task)) chips.append(el('span', 'tag', role));
-    if (task.task_id != null && String(task.task_id)) chips.append(el('code', 'task-code', String(task.task_id)));
     header.append(chips);
 
     const metaBits = [];
@@ -1258,7 +2245,7 @@
     if (task.created_at) metaBits.push(t('创建时间') + '：' + dateText(task.created_at));
     if (task.updated_at) metaBits.push(t('更新时间') + '：' + dateText(task.updated_at));
     if (task.revision != null && task.revision !== '') metaBits.push(t('修订版本') + '：' + String(task.revision));
-    if (typeof task.occurrences_count === 'number') {
+    if (!isContract && typeof task.occurrences_count === 'number') {
       metaBits.push(t('发生项 {count}', {count: fmtNumber(task.occurrences_count)}));
     }
     if (typeof task.assignments_count === 'number') {
@@ -1276,6 +2263,127 @@
     if (metaBits.length) header.append(el('p', 'task-detail-meta muted small', metaBits.join(' · ')));
     body.append(header);
 
+    if (isContract) {
+      body.append(renderStageContractSection(task));
+      const inputSection = renderTaskInputSection(task);
+      if (inputSection) body.append(inputSection);
+      body.append(renderStageResultsSection(task));
+      body.append(renderStageRoutesSection(task));
+      body.append(renderPrioritySection(task));
+      body.append(renderEvidenceSection(task));
+    }
+
+    if (task.workflow && typeof task.workflow === 'object') {
+      const wf = task.workflow;
+      const wfSection = detailSection('工单流转');
+      const dl = el('dl', 'task-kv');
+      const addRow = (label, valueNode) => {
+        dl.append(el('dt', '', label));
+        const dd = el('dd');
+        if (typeof valueNode === 'string') dd.textContent = valueNode;
+        else dd.append(valueNode);
+        dl.append(dd);
+      };
+      const wfTitleText = typeof wf.title === 'string' && wf.title.trim()
+        ? wf.title.trim()
+        : wf.ticket_kind ? String(wf.ticket_kind) : '';
+      if (wfTitleText || wf.description) {
+        const contract = el('div');
+        if (wfTitleText) contract.append(el('strong', '', wfTitleText));
+        if (wf.description) contract.append(el('p', 'muted small', String(wf.description)));
+        addRow(t('任务契约'), contract);
+      }
+      if (typeof wf.guide === 'string' && wf.guide.trim()) {
+        addRow(t('用户 Guide'), el('p', 'task-wf-guide', wf.guide.trim()));
+      }
+      if (wf.ticket_kind) addRow(t('工单类型'), el('code', 'task-code', String(wf.ticket_kind)));
+      if (wf.assignee) addRow(t('承办角色'), roleLabelFor(wf.assignee, task));
+      if (wf.subject && typeof wf.subject === 'object') {
+        const sub = wf.subject;
+        const wrap = el('div', 'task-wf-subject-row');
+        const label = sub.readable && sub.title
+          ? String(sub.title)
+          : String(sub.material || '') + ' · ' + String(sub.record_id || '');
+        wrap.append(el('span', '', label));
+        if (sub.pinned_revision != null) {
+          wrap.append(el('span', 'tag', t('钉住版本 v{rev}', {rev: fmtNumber(sub.pinned_revision)})));
+        }
+        if (sub.stale) {
+          const staleText = sub.record_state !== 'active'
+            ? t('材料已作废')
+            : t('材料已更新至 v{rev}，需重新送交', {rev: fmtNumber(sub.current_revision)});
+          wrap.append(el('span', 'tag amber', staleText));
+        }
+        if (sub.readable && sub.show_in_web && typeof globalThis.openRecord === 'function') {
+          const openBtn = makeButton(t('打开标的记录'), 'text-btn', () => {
+            void globalThis.openRecord(sub.material, sub.record_id);
+          });
+          wrap.append(openBtn);
+        }
+        addRow(t('针对材料'), wrap);
+      }
+      const routeEntries = workflowRoutes(wf);
+      if (routeEntries.length) {
+        const routes = el('div', 'task-wf-routes');
+        routes.setAttribute('role', 'list');
+        routes.setAttribute('aria-label', t('结论去向'));
+        for (const route of routeEntries) {
+          const mapText = workflowMappingText(route.map);
+          const targetLabel = workflowRouteTargetLabel(route.target);
+          const text = route.outcome + ' → ' + targetLabel + (mapText ? ' · ' + mapText : '');
+          const tag = el('span', 'tag', text);
+          tag.setAttribute('role', 'listitem');
+          if (mapText) tag.title = t('字段映射') + '：' + mapText;
+          routes.append(tag);
+        }
+        addRow(t('结论去向'), routes);
+      }
+      const pins = Array.isArray(wf.input_pins)
+        ? wf.input_pins.filter(pin => pin && typeof pin === 'object')
+        : [];
+      if (pins.length) {
+        const pinList = el('div');
+        pinList.setAttribute('role', 'list');
+        pinList.setAttribute('aria-label', t('钉住引用'));
+        for (const pin of pins) pinList.append(workflowPinRow(pin));
+        addRow(t('钉住引用'), pinList);
+      }
+      wfSection.append(dl);
+
+      workflowContractBlock(wfSection, '任务输入', wf.input_schema, wf.input, '未设置输入。');
+      workflowContractBlock(wfSection, '任务输出', wf.output_schema, wf.output, '未设置输出。');
+
+      const chain = Array.isArray(task.workflow_chain) ? task.workflow_chain : [];
+      if (chain.length > 1) {
+        wfSection.append(el('h5', '', t('交接接力链（{count} 棒）', {count: fmtNumber(chain.length)})));
+        const chainList = el('div', 'task-wf-chain');
+        for (const step of chain) {
+          const btn = el('button', 'task-wf-chain-btn' + (step.is_current ? ' is-current' : ''));
+          btn.type = 'button';
+          const head = el('div', 'task-wf-chain-head');
+          head.append(el('strong', '', '#' + fmtNumber(step.chain_step) + ' · ' + String(step.ticket_kind || '')));
+          const st = statusInfo(step.normalized_status);
+          const tagText = step.outcome ? String(step.outcome) : st.label;
+          const stTag = el('span', 'tag task-status-tag', tagText);
+          stTag.dataset.status = st.code;
+          head.append(stTag);
+          const metaLine = el('div', 'task-wf-chain-meta');
+          metaLine.append(el('span', '', roleLabelFor(step.assignee, task)));
+          if (step.subject_revision != null) metaLine.append(el('span', '', 'v' + fmtNumber(step.subject_revision)));
+          if (step.is_current) metaLine.append(el('span', 'tag', t('当前查看')));
+          btn.append(head, metaLine);
+          const note = step.reason || step.summary;
+          if (note) btn.append(el('p', 'task-wf-chain-note', String(note)));
+          if (!step.is_current && step.task_id) {
+            btn.addEventListener('click', () => selectTask(step.task_id));
+          }
+          chainList.append(btn);
+        }
+        wfSection.append(chainList);
+      }
+      body.append(wfSection);
+    }
+
     const statusSection = detailSection('状态依据');
     const normalizedRaw = typeof normalizedValue === 'string' ? normalizedValue.trim() : '';
     const normalizedLabel = status.code === 'unknown' && normalizedRaw && normalizedRaw !== 'unknown'
@@ -1285,14 +2393,31 @@
     const recordState = basis.record_state ?? task.record_state;
     const reasonCode = basis.reason_code ?? task.status_reason_code;
     const reasonParams = basis.reason_params ?? task.status_reason_params;
-    statusSection.append(kvList([
-      [t('归一化状态'), normalizedLabel],
-      [t('原始状态'), rawStatus == null || rawStatus === '' ? '—' : String(rawStatus)],
-      [t('记录状态'), recordState == null || recordState === '' ? '—' : String(recordState)],
-      [t('原因代码'), reasonCode == null || reasonCode === '' ? '—' : String(reasonCode)],
-      [t('原因参数'), reasonParams == null || (typeof reasonParams === 'object' && !Array.isArray(reasonParams) && !Object.keys(reasonParams).length) ? null : formatValue(reasonParams)],
-      [t('确认时间'), basis.as_of ? dateText(basis.as_of) : null],
-    ]));
+    if (isContract) {
+      const lifecycle = lifecycleInfo(task);
+      const rawLifecycle = basis.lifecycle_status_raw ?? task.lifecycle_status_raw;
+      statusSection.append(kvList([
+        [t('生命周期状态'), lifecycle.label],
+        [t('原始生命周期'), rawLifecycle == null || rawLifecycle === '' ? '—' : String(rawLifecycle)],
+        [t('归一化状态'), statusInfo(normalizedValue).label],
+        [t('记录状态'), recordState == null || recordState === '' ? '—' : String(recordState)],
+        [t('原因代码'), reasonCode == null || reasonCode === '' ? '—' : String(reasonCode)],
+        [t('原因参数'), reasonParams == null || (typeof reasonParams === 'object' && !Array.isArray(reasonParams) && !Object.keys(reasonParams).length) ? null : formatValue(reasonParams)],
+        [t('等待原因'), task.waiting_reason == null || task.waiting_reason === ''
+          ? null
+          : (typeof task.waiting_reason === 'string' ? task.waiting_reason : formatValue(task.waiting_reason))],
+        [t('确认时间'), basis.as_of ? dateText(basis.as_of) : null],
+      ]));
+    } else {
+      statusSection.append(kvList([
+        [t('归一化状态'), normalizedLabel],
+        [t('原始状态'), rawStatus == null || rawStatus === '' ? '—' : String(rawStatus)],
+        [t('记录状态'), recordState == null || recordState === '' ? '—' : String(recordState)],
+        [t('原因代码'), reasonCode == null || reasonCode === '' ? '—' : String(reasonCode)],
+        [t('原因参数'), reasonParams == null || (typeof reasonParams === 'object' && !Array.isArray(reasonParams) && !Object.keys(reasonParams).length) ? null : formatValue(reasonParams)],
+        [t('确认时间'), basis.as_of ? dateText(basis.as_of) : null],
+      ]));
+    }
     body.append(statusSection);
 
     const dispatchSection = detailSection('派发模式');
@@ -1305,8 +2430,9 @@
     }
     dispatchSection.append(dispatchRow);
     if (dispatch.description) dispatchSection.append(el('p', 'task-dispatch-desc muted', dispatch.description));
-    body.append(dispatchSection);
+    if (!isContract) body.append(dispatchSection);
 
+    if (!isContract) {
     const eligibilitySection = detailSection('承接资格');
     const eligHeader = el('div', 'task-eligibility-summary');
     const eligStateTag = el('span', 'tag task-eligibility-tag', eligibility.label);
@@ -1354,6 +2480,7 @@
     }
     if (eligibility.candidates.length) {
       eligibilitySection.append(el('h5', '', t('候选实例组')));
+      eligibilitySection.append(eligibilityMatrix(eligibility.candidates, task, dispatch));
       const candidates = el('div', 'task-candidate-list');
       for (const candidate of eligibility.candidates) {
         if (candidate && typeof candidate === 'object') candidates.append(candidateCard(candidate, task));
@@ -1361,6 +2488,7 @@
       if (candidates.childElementCount) eligibilitySection.append(candidates);
     }
     body.append(eligibilitySection);
+    }
 
     const fieldsSection = detailSection('任务字段');
     const fields = Array.isArray(task.fields) ? task.fields : [];
@@ -1379,18 +2507,24 @@
     }
     body.append(fieldsSection);
 
-    const occurrencesSection = detailSection('任务发生项');
     const occurrences = Array.isArray(task.occurrences) ? task.occurrences : [];
-    if (!occurrences.length) {
-      occurrencesSection.append(el('p', 'task-empty-inline muted', t('暂无任务发生项。')));
-    } else {
-      const list = el('div', 'task-occurrence-list');
-      for (const occurrence of occurrences) {
-        if (occurrence && typeof occurrence === 'object') list.append(occurrenceCard(occurrence, task));
+    if (!isContract || occurrences.length) {
+      const occurrencesSection = detailSection('任务发生项');
+      if (!occurrences.length) {
+        occurrencesSection.append(el('p', 'task-empty-inline muted', t('暂无任务发生项。')));
+      } else {
+        const list = el('div', 'task-occurrence-list');
+        for (const occurrence of occurrences) {
+          if (occurrence && typeof occurrence === 'object') list.append(occurrenceCard(occurrence, task));
+        }
+        if (list.childElementCount) occurrencesSection.append(list);
       }
-      if (list.childElementCount) occurrencesSection.append(list);
+      body.append(occurrencesSection);
     }
-    body.append(occurrencesSection);
+
+    if (isContract) {
+      body.append(renderAssignmentSection(task));
+    }
 
     const executionsSection = detailSection('执行记录');
     const executions = Array.isArray(task.executions) ? task.executions : [];
@@ -1407,7 +2541,11 @@
 
     const actionsSection = detailSection('操作');
     const navActions = navigationActions(task.actions);
-    if (!navActions.length) {
+    const canManualTicket = Boolean(
+      task.workflow && typeof task.workflow === 'object'
+      && !(typeof localView !== 'undefined' && localView)
+    );
+    if (!navActions.length && !canManualTicket) {
       actionsSection.append(el('p', 'task-empty-inline muted', t('当前没有可执行的操作。')));
     } else {
       const row = el('div', 'task-action-row');
@@ -1428,6 +2566,14 @@
           button.addEventListener('click', () => void runNavigationAction(entry, task));
           item.append(button);
         }
+        row.append(item);
+      }
+      if (canManualTicket) {
+        const item = el('div', 'task-action-item');
+        const reopen = makeButton(t('重新送交 / 开工单'), 'secondary', () => {
+          openWorkflowTicketModal(task, ui.list.workflow || null);
+        });
+        item.append(reopen);
         row.append(item);
       }
       actionsSection.append(row);
@@ -1593,7 +2739,9 @@
   function clearFilters() {
     if (!ensureReady()) return;
     ui.refs.search.value = '';
-    changeFilters({status: '', kind: '', role: '', dispatch_mode: '', eligibility: '', q: ''});
+    const cleared = {};
+    for (const key of FILTER_KEYS) cleared[key] = '';
+    changeFilters(cleared);
     if (ui.refs.search) ui.refs.search.focus();
   }
 
@@ -1773,6 +2921,16 @@
       clear: document.getElementById('task-clear-filters'),
       statusChips: document.getElementById('task-status-chips'),
       kind: document.getElementById('task-kind'),
+      workflowKindWrap: document.getElementById('task-workflow-kind-wrap'),
+      workflowKind: document.getElementById('task-workflow-kind'),
+      taskTypeWrap: document.getElementById('task-type-wrap'),
+      taskType: document.getElementById('task-type'),
+      stageWrap: document.getElementById('task-stage-wrap'),
+      stage: document.getElementById('task-stage'),
+      priorityWrap: document.getElementById('task-priority-wrap'),
+      priority: document.getElementById('task-priority'),
+      latestOnlyWrap: document.getElementById('task-latest-only-wrap'),
+      latestOnly: document.getElementById('task-latest-only'),
       role: document.getElementById('task-role'),
       dispatch: document.getElementById('task-dispatch'),
       eligibility: document.getElementById('task-eligibility'),
@@ -1804,6 +2962,21 @@
       changeFilters({status: chip.dataset.status || ''}, {focusControl: chip});
     });
     refs.kind.addEventListener('change', () => changeFilters({kind: refs.kind.value}));
+    if (refs.workflowKind) {
+      refs.workflowKind.addEventListener('change', () => changeFilters({workflow_kind: refs.workflowKind.value}));
+    }
+    if (refs.taskType) {
+      refs.taskType.addEventListener('change', () => changeFilters({task_type: refs.taskType.value}));
+    }
+    if (refs.stage) {
+      refs.stage.addEventListener('change', () => changeFilters({stage: refs.stage.value}));
+    }
+    if (refs.priority) {
+      refs.priority.addEventListener('change', () => changeFilters({priority: refs.priority.value}));
+    }
+    if (refs.latestOnly) {
+      refs.latestOnly.addEventListener('change', () => changeFilters({latest_only: refs.latestOnly.checked ? 'true' : ''}));
+    }
     refs.role.addEventListener('change', () => changeFilters({role: refs.role.value}));
     refs.dispatch.addEventListener('change', () => changeFilters({dispatch_mode: refs.dispatch.value}));
     refs.eligibility.addEventListener('change', () => changeFilters({eligibility: refs.eligibility.value}));
@@ -1811,6 +2984,106 @@
     refs.detailBack.addEventListener('click', backToList);
     return true;
   }
+
+  let wfTicketWired = false;
+  let wfTicketMaterial = 'tasks';
+  function wireWorkflowTicketDialog() {
+    if (wfTicketWired || typeof document === 'undefined') return;
+    const dialog = document.getElementById('workflow-ticket-dialog');
+    const form = document.getElementById('workflow-ticket-form');
+    if (!dialog || !form) return;
+    wfTicketWired = true;
+    const closeBtn = document.getElementById('wf-ticket-close');
+    const cancelBtn = document.getElementById('wf-ticket-cancel');
+    if (closeBtn) closeBtn.addEventListener('click', () => dialog.close());
+    if (cancelBtn) cancelBtn.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      const kindEl = document.getElementById('wf-ticket-kind');
+      const matEl = document.getElementById('wf-ticket-subject-material');
+      const idEl = document.getElementById('wf-ticket-subject-id');
+      const sumEl = document.getElementById('wf-ticket-summary');
+      const fb = document.getElementById('wf-ticket-feedback');
+      const submit = document.getElementById('wf-ticket-submit');
+      if (!kindEl?.value) return;
+      const domain = {kind: kindEl.value};
+      const subMat = matEl?.value.trim() || '';
+      const subId = idEl?.value.trim() || '';
+      if ((subMat && !subId) || (!subMat && subId)) {
+        if (fb) { fb.textContent = t('标的物材料和记录编号需同时填写或同时留空。'); fb.classList.add('is-error'); }
+        return;
+      }
+      if (subMat && subId) domain.subject = {material: subMat, id: subId};
+      const summary = sumEl?.value.trim() || '';
+      if (summary) domain.summary = summary;
+      submit.disabled = true;
+      if (fb) { fb.textContent = t('正在开立工单…'); fb.classList.remove('is-error'); }
+      try {
+        const receipt = await stateAPI('append', {
+          material: wfTicketMaterial || 'tasks',
+          entry: {record_type: 'item', domain},
+        });
+        if (receipt?.status && receipt.status !== 'committed') {
+          throw Error(t('工单开立等待节点确认。'));
+        }
+        dialog.close();
+        if (typeof globalThis.notice === 'function') globalThis.notice(t('已开立新工单。'));
+        if (globalThis.taskCenter && typeof currentPage !== 'undefined' && currentPage === 'tasks') {
+          void globalThis.taskCenter.refresh();
+        }
+        if (globalThis.collaborationOverview && typeof currentPage !== 'undefined' && currentPage === 'collaboration') {
+          void globalThis.collaborationOverview.refresh();
+        }
+      } catch (error) {
+        if (fb) {
+          fb.textContent = error?.message || String(error);
+          fb.classList.add('is-error');
+        }
+      } finally {
+        submit.disabled = false;
+      }
+    });
+  }
+
+  function openWorkflowTicketModal(task, workflowSummary) {
+    if (typeof document === 'undefined') return;
+    wireWorkflowTicketDialog();
+    const dialog = document.getElementById('workflow-ticket-dialog');
+    const kindEl = document.getElementById('wf-ticket-kind');
+    const matEl = document.getElementById('wf-ticket-subject-material');
+    const idEl = document.getElementById('wf-ticket-subject-id');
+    const sumEl = document.getElementById('wf-ticket-summary');
+    const subEl = document.getElementById('wf-ticket-dialog-sub');
+    const fb = document.getElementById('wf-ticket-feedback');
+    if (!dialog || !kindEl) return;
+
+    const wf = task?.workflow && typeof task.workflow === 'object' ? task.workflow : {};
+    wfTicketMaterial = wf.material || workflowSummary?.material || 'tasks';
+    const kindOptions = [];
+    const seen = new Set();
+    for (const item of (workflowSummary?.tasks || [])) {
+      if (item?.kind && !seen.has(item.kind)) { seen.add(item.kind); kindOptions.push(item.kind); }
+    }
+    for (const item of (ui.list.facets?.workflow_kinds || [])) {
+      const k = typeof item === 'string' ? item : item?.id;
+      if (k && !seen.has(k)) { seen.add(k); kindOptions.push(k); }
+    }
+    if (wf.ticket_kind && !seen.has(wf.ticket_kind)) {
+      seen.add(wf.ticket_kind);
+      kindOptions.unshift(wf.ticket_kind);
+    }
+    kindEl.replaceChildren(...kindOptions.map(k => new Option(k, k)));
+    if (wf.ticket_kind && kindOptions.includes(wf.ticket_kind)) kindEl.value = wf.ticket_kind;
+
+    if (matEl) matEl.value = wf.subject?.material || '';
+    if (idEl) idEl.value = wf.subject?.record_id || '';
+    if (sumEl) sumEl.value = '';
+    if (subEl) subEl.textContent = t('向工单材料「{material}」写入一条新工单，框架会自动钉住当前版本。', {material: wfTicketMaterial});
+    if (fb) { fb.textContent = ''; fb.classList.remove('is-error'); }
+    if (!dialog.open) dialog.showModal();
+  }
+  globalThis.openWorkflowTicketModal = openWorkflowTicketModal;
 
   const taskCenter = {
     load,

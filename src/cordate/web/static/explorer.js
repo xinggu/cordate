@@ -207,6 +207,27 @@ function trend(rows,tone){
   bins.forEach((n,i)=>{if(n)plot.append(svg('rect',{x:1+i*6,y:28-23*n/max,width:4,height:23*n/max,rx:1}));});
   return plot;
 }
+function renderOverviewCollabBar(instOverview,taskOverview){
+  const bar=$('overview-collab-bar'),pills=$('overview-collab-pills');
+  if(!bar||!pills)return;
+  if(!instOverview&&!taskOverview){bar.hidden=true;return;}
+  pills.replaceChildren();
+  const addPill=(text,cls='')=>{pills.append(el('span','collab-kpi-pill'+(cls?' '+cls:''),text));};
+  if(instOverview){
+    const total=instOverview.total_instances||0, running=instOverview.running_instances||0;
+    addPill(cordateText('活跃实例 {total}（运行中 {running}）',{total:number(total),running:number(running)}),running>0?'is-active':'');
+  }
+  const byStatus=taskOverview?.summary?.by_status||{};
+  const openTasks=(byStatus.active||0)+(byStatus.pending||0)+(byStatus.waiting||0)+(byStatus.needs_attention||0);
+  if(taskOverview){
+    addPill(cordateText('进行中与待办任务 {count}',{count:number(openTasks)}));
+  }
+  const attentionCount=(instOverview?.blocked_instances||0)+(byStatus.needs_attention||0)+(byStatus.waiting||0);
+  if(attentionCount>0){
+    addPill(cordateText('{count} 项待关注',{count:number(attentionCount)}),'is-danger');
+  }
+  bar.hidden=!pills.childElementCount;
+}
 function metric(material,label,symbol,tone,description,target){
   const b=el('button','metric '+tone);b.type='button';
   const head=el('span','metric-label');head.append(icon(symbol),document.createTextNode(label));
@@ -237,10 +258,14 @@ function showTopic(problem){
 async function showOverview(){
   const req=++requestNumber;
   await describe();
-  const [summary,preview]=await Promise.all([
-    api('/api/workbench/overview'),graphMaterial?api('/api/workbench/graph?'+new URLSearchParams({material:graphMaterial})):null
+  const [summary,preview,instOverview,taskOverview]=await Promise.all([
+    api('/api/workbench/overview'),
+    graphMaterial?api('/api/workbench/graph?'+new URLSearchParams({material:graphMaterial})):null,
+    api('/api/workbench/instance-overview').catch(()=>null),
+    api('/api/workbench/tasks?limit=1').catch(()=>null),
   ]);
   if(req!==requestNumber||currentPage!=='overview')return;
+  renderOverviewCollabBar(instOverview,taskOverview);
   dataCache.clear();
   for(const {material} of schemas)if(summary.materials[material])dataCache.set(material,summary.materials[material]);
   showTopic(summary.problem?.trim()||'');

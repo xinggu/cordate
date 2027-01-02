@@ -9,14 +9,18 @@ tools:
 - state.get
 - state.query
 - state.append
-- state.set_status
+- task.reply
 permissions:
-  retrievals: {read: true, write: true}
-  sources: {read: true, write: true}
-  turn_tasks: {read: true, write: true}
-  turns: {read: true, write: true}
+  tasks:
+    read: true
+    write: true
+  retrievals:
+    read: true
+    write: true
+  sources:
+    read: true
+    write: true
+  turns:
+    read: true
+    write: true
 permission_limits: characters/permission-limits.json
-task_completion:
-  status_in:
-  - done
-  - cancelled

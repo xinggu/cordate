@@ -1,48 +1,69 @@
 # Danus 科研配置
 
-对照基准是原项目 [frenzymath/Danus](https://github.com/frenzymath/Danus/tree/6d92e8d415933ca2ef52fd1a4da73fdfcd418f1c)，固定提交 `6d92e8d415933ca2ef52fd1a4da73fdfcd418f1c`。原提示词、契约、技能、相关源码与 Apache-2.0 许可逐字归档，SHA-256 见 assets/upstream/manifest.json。运行稿保留原科学段落，替换存储、工具和交接方式；归档源码不执行。
+对照基准是原项目 [frenzymath/Danus](https://github.com/frenzymath/Danus/tree/6d92e8d415933ca2ef52fd1a4da73fdfcd418f1c)，固定提交 `6d92e8d415933ca2ef52fd1a4da73fdfcd418f1c`。原提示词、契约、技能、相关源码与 Apache-2.0 许可逐字归档，SHA-256 见 `assets/upstream/manifest.json`。运行稿保留原科学段落，替换存储、工具和交接方式；归档源码不执行。
+
+本配置使用**新任务协作模型**：`tasks` 是唯一协作对象，状态材料只保存数据与沟通内容。没有由材料变化触发的智能体，没有 watcher、`assignments`、`goal` 阶段对象或任务树。目标与路线组合由 main 在续接会话和私有 workspace 中内部维护。
+
+## 任务类型
+
+`agents.yaml` 的顶层 `tasks:` 定义五种任务；任务材料 `tasks` 由框架编译生成，不手写 `states/tasks.yaml`。
+
+| 类型 | 承办/派发 | 创建者 | 输入 → 结果 | 结论 |
+| --- | --- | --- | --- | --- |
+| `research` | worker，`assigned`，P2，可抢占；主控指派具体 worker/实例或留给常驻 worker 池 | main | 输入 `task`/`reason`/`refs`；结果 `summary`/`refs` | `done` / `blocked` → complete |
+| `helper` | helper，`dedicated`，P2，不可抢占；有界一次性辅助 | main | 输入 `question`/`purpose`；结果 `body`/`evidence_status=unverified`/`refs` | `done` / `blocked` → complete |
+| `review_fact` | verifier，`dedicated`，P1，不可抢占；每任务冷启动独立审核 | worker、main | 输入 `statement`/`proof`/`predecessors`/`definitions`/`glossary_refs`/`source_refs`/`intuition`；结果完整审核报告 | `accepted` / `needs_revision` / `rejected` |
+| `review_definition` | verifier，`dedicated`，P1，不可抢占 | worker、main | 输入 `symbol`/`definition`/`namespace`/`source_refs`；结果完整审核报告 | `accepted` / `needs_revision` / `rejected` |
+| `recheck` | verifier，`dedicated`，P1，不可抢占 | main、worker | 输入 `reason`/`source_ref`/`action`/`requested_status`/`affected_refs`；结果复查报告 | `done` / `blocked` → complete |
+
+任务记录字段包括 `status`（`pending`/`waiting`/`suspended`/`completed`/`failed`/`cancelled`，`claimed`/`active` 派生）、`domain.kind`、`domain.stage`、`domain.stage_attempt`、`domain.priority`（P0–P3）、`domain.stage_results`、`domain.outcome`、`domain.assignee`、`domain.dispatch`、`domain.preemptible`、`domain.target`、`domain.input`、`domain.pins`。`task.reply(result=..., output=..., reason?, evidence_refs?)` 只提交当前任务的阶段结果，不写业务材料。
 
 ## 科研流程
 
-1. main 围绕 project.yaml 的固定题面持续做高层数学思考、文献调查、路线比较和分配；从不自行提交新事实。assignments 按实例/组/* 保存具体问题和成功标准，研究者取最新适用项。
-2. worker 每轮新会话，读取方向、正式事实、共享发现、词表和反馈，按原九类方法自适应探索。粗稿在 instance_private local_memory；发现、反例与死路在 global_memory，不能当成已证前提。
-3. 完整候选直接 state.propose 到 facts（或独立定义到 glossary）。没有 proposals 包装列表，没有 target_material/candidate 嵌套。候选是 proposal/pending，不能直接作为正式前提。
-4. verifier 按 pending 触发，在新会话中只审绑定候选，读取必要正式前提、定义和出处；不注入主控偏好、普通用户消息或总课题题面，按本条自包含命题独立判断。先保存完整且含 proposal_revision 的 review_feedback，只有零 critical_errors 且零 gaps 才 state.set_status 晋升同 ID：事实到 verified、定义到 accepted。候选正文和作者保持，不能另复制一份事实。
-5. 接受事实后，verifier 将其 definitions（原 glossary_introduces）登记回 glossary，并以 source_refs 指向该事实。后续事实精确引用共享定义。新事实可直接引入定义，无须每次先另审词表；局部变量在正文定义。登记中断由 main 的恢复检查发现，经定义提案补齐。
-6. rejected/needs_revision 的候选由原作者用同 ID、当前 proposal_revision 和完整 entry 再提案；通用历史保留旧版本，旧审核不能接受新稿。共享反馈也让研究者吸收同伴失败教训。
-7. main 使用 `task.delegate` 安排有界辅助探索，先在 helper_tasks 登记任务，再按需启动 helper。助手保存 helper_results 后调用 `task.reply`，附上结果引用。助手意见保持 unverified，有用意见仍交 worker 证明。已有正式事实或定义的修正通过 recheck_tasks/recheck_reports 交给同一 verifier，显式处理依赖影响。
-8. 只有 main 在全部目标由当前有效事实及依赖支持、必要复查结束后写 project_status completion。任务结束和执行退出都不等于项目完成；论文写作、排版和对外发布未自动启用。
+1. **main 内部维护目标与路线。** main 续接自己的会话，读取固定题面、OPERATOR、普通用户消息、任务记录、正式事实与共享发现；在私有 workspace 中保存未完成架构思考。main 不写 facts/glossary，通过 `task.delegate` 创建 `research`、`helper`、`recheck`、`review_definition` 任务，并用 `task.set_priority`/`task.resume`/`task.cancel` 调整安排。任务平级、无父子树；任务完成不是项目完成。
+2. **worker 常驻自主循环。** 每轮新会话，同一实例继续使用私有 workspace：先看是否有绑定任务；有则先完成并用 `task.reply` 交付，然后回到自主循环。`assigned` 的 `research` 任务由运行器绑定给符合条件的常驻 worker；若配置了 `claimed` 池化任务，未绑定的 worker 可用 `task.available` 查看、`task.claim` 领取并结束本轮，下一轮执行。没有任务时按原九类方法自选最有力方向继续研究。粗稿写入 workspace，发现、反例、死路写入 `global_memory`。
+3. **候选通过审核任务提交。** worker 不调用 `state.propose`、不写 facts。完整候选通过 `task.delegate(rule="review_fact", fields={input:{statement,proof,predecessors,definitions,glossary_refs,source_refs,intuition}})` 创建平级审核任务；候选未通过前不得作为前提。独立定义通过 `review_definition` 任务提交。
+4. **verifier 冷启动独立审核。** 每个 `review_fact` / `review_definition` / `recheck` 任务分配一个独立 verifier，新会话只读绑定任务与正式 `facts`/`glossary`/`sources`；不读题面、OPERATOR、用户消息、global_memory 或其他任务，不注入主控偏好。审核报告写入任务阶段结果。
+5. **通过后如何入 facts。** 只有零 `critical_errors` 且零 `gaps` 时，verifier 先用通用 `state.append(material=facts)` 写入已验证事实，再用 `state.append(material=glossary)` 登记该事实的 `definitions`（`source_refs` 指向事实），最后调用 `task.reply(result="accepted", output=完整报告, evidence_refs=[事实引用...])`。`accepted` 的 route 要求真实已写入的证据。不通过时不写 facts/glossary，只 `task.reply(result="needs_revision"|"rejected", output=完整报告)`；worker 读报告后新建平级 `review_fact` 任务，不做同 ID `proposal_revision` 修订。
+6. **复查与失效处理。** 已有事实、定义或出处发生实质变化时，main/worker 创建 `recheck` 任务。verifier 用通用 `state.set_status`/`state.invalidate` 标记 `needs_review` 或作废受影响事实，必要时写入新记录，并在任务结果与 `evidence_refs` 中交回实际处置。`done` 表示复查请求已处理，不表示后继已自动重新证明；新证明仍须走新的 `review_fact`。
+7. **完成。** 只有全部目标由当前 active/verified 事实及有效依赖支持、且没有未完成的审核/复查任务时，main 才写 `project_status` 的 `completion` 记录并引用覆盖原题的 facts。系统没有 goal 阶段，也不再需要 goal.complete 回执；任务结束、执行退出与项目完成是三件事。论文写作、排版和对外发布未自动启用。
 
-Danus 全部角色每轮必读上游通用词表；main 必读 assets/project/GLOSSARY.json，非空种子逐条查重后提案，空 {} 合法。数学工作完全使用文本推理，所有角色和 helper 均禁止程序数学，包括小型检验。
+所有角色每轮必读上游通用词表；main 必读 `assets/project/GLOSSARY.json` 种子，非空时逐条查重并通过 `review_definition` 任务提交缺失定义，空 `{}` 合法。数学工作完全使用文本推理，所有角色和 helper 均禁止程序数学，包括小型检验。
 
-## 权限和状态映射
+## 状态材料（7 个）
 
-网页默认展示事实图谱（`facts`）、全局记忆（`global_memory`）和审核反馈（`review_feedback`），对应上游网页的 Fact Graph、Global Memory、verification 频道及审核统计。[原面板实现](https://github.com/frenzymath/Danus/blob/6d92e8d415933ca2ef52fd1a4da73fdfcd418f1c/danus/observability/static/app.js)
-
-| 原项目内容 | 原生配置 | 约束 |
+| 材料 | 用途 | 说明 |
 | --- | --- | --- |
-| fact_submit / fact graph | facts graph + propose + set_status | worker read/propose；verifier 按绑定提案取得正式写权，执行前核对模型 |
-| 项目 glossary / glossary_introduces | glossary + facts.definitions/glossary_refs | 审核后登记，后续精确引用，不覆写旧定义 |
-| gm_add/search/get | global_memory + state.append/query/get | 共享认知，判断状态可演变，不是真理 |
-| 本人工作笔记 | instance_private local_memory | 其它实例不可读 |
-| TASK.md / 方向指导 | assignments；Danus 另有 master_guidance | 最新适用项，不重写固定题面 |
-| speculative subagents | helper_tasks → helper → helper_results | 有界新会话，无事实写权/提案权，不嵌套派发 |
-| 审查报告 / verify logs | review_feedback | summary、critical_errors、gaps 必填，保留版本和位置 |
-| 外部出处与书目更正 | sources / corrects | 原文版本可追溯，纯书目修正不更换事实 ID |
-| 前提撤销与更正 | recheck_tasks / recheck_reports | 同一审查者检查完整依赖，无后台自动科学级联 |
-| 成果与完成 | project_status | 仅 main，引用有效事实且覆盖全部题面 |
+| `tasks` | 唯一协作对象 | 由顶层 `tasks:` 编译生成；任务中心展示，输入/阶段结果/终态与优先级 |
+| `facts` | 已验证事实图 | `initial_status: verified`，无 proposal；`verified`/`needs_review`，只有 verifier 可写 |
+| `glossary` | 已接受项目词表 | 只存 `accepted` 词条；`needs_review`/作废由 verifier 处理，无 proposal |
+| `global_memory` | 共享发现与指导 | `master_guidance`、`elaboration`、`macro_audit`、`verification` 等；不是事实，verifier 不读 |
+| `sources` | 真实出处与勘误 | 书目、版本、位置、已读片段与 `corrects`；不触发智能体 |
+| `project_status` | main 结项记录 | 只允许 main 提交 completion，`fact_refs` 引用 active/verified facts |
+| `user_messages` | 框架用户消息邮箱 | 普通消息只向 main 注入 |
 
-facts.predecessors 是完整依赖声明，graph_links 在网页从它派生 incoming 显示关系；state.query 的 relation 只遍历实际 edge。无需为了网页重复造边，科学影响检查用 predecessors contains 递归查询。查询失效影响仍检查引用字段及传递闭包，不能只信一个 verified 标签。
+旧材料 `assignments`、`goal`、`helper_tasks`、`helper_results`、`recheck_tasks`、`recheck_reports`、`review_feedback`、`local_memory` 已移除。私有草稿使用实例私有 workspace 文件（`workspace.list/read/write`），不再是状态材料。
+
+网页材料默认展示 `tasks`、`facts`、`global_memory`；任务也可通过「任务中心」查看，`tasks.domain.stage_results` 保存审核/复查/研究阶段结果，`domain.outcome` 保存终态结论。`glossary`、`sources`、`project_status`、`user_messages` 在网页材料列表中隐藏（`show_in_web: false` 或仅 main 读取）。
+
+## 权限和工具
+
+| 角色 | 主要读取 | 主要写入 | 工具 |
+| --- | --- | --- | --- |
+| main | tasks 全部、facts、glossary、sources、global_memory、project_status、user_messages | tasks append/update（管理未终局任务）、global_memory、sources、project_status | workspace.*、state.describe/get/query/append/set_status、task.delegate、task.set_priority、task.resume、task.cancel、custom.read_asset、search_arxiv_theorems |
+| worker | tasks（本人创建或当前绑定）、facts、glossary、sources、global_memory、project_status | tasks（新建审核/复查任务、提交绑定任务结果）、global_memory 本人、sources | workspace.*、state.describe/get/query/append/set_status、task.delegate、task.available、task.claim、task.reply、custom.read_asset、search_arxiv_theorems |
+| helper | 绑定 tasks、facts、glossary、sources、global_memory | 仅绑定任务结果 | state.describe/get/query、task.reply、custom.read_asset、search_arxiv_theorems |
+| verifier | 绑定 tasks、facts、glossary、sources | 绑定任务结果、facts、glossary、sources | state.describe/get/query/append/set_status/replace/invalidate、task.reply、custom.read_asset、search_arxiv_theorems |
+
+main 不写 facts/glossary，不拥有 `task.reply`；worker 对 facts/glossary 只读，无 `state.propose`；helper 无 `state.append`/`task.delegate`，不嵌套派发；verifier 无 workspace、不读 global_memory/题面/普通用户消息，冷启动独立审核。`characters/permission-limits.json` 给出角色的最大权限范围，角色授权是其子集。
 
 ## 工具与边界
 
-全部科研状态使用统一 state.*，deployment.extensions 为空。custom.read_asset 仅读取配置允许的原文/资料，不提供任意文件访问。保留脚本的必要性与副作用：
+全部科研状态使用统一 `state.*`，任务使用 `task.*`。没有 `deployment.extensions`，也没有项目专用控制器。`custom.read_asset` 仅读取配置允许的原文/资料，不提供任意文件访问。
 
-- tools/scripts/theorem_search.py：实际请求 Matlas 外部数学检索；状态材料不能自行发 HTTP。输入查询，输出真实服务结果，不写状态。未配置 MATLAS_URL 或请求失败明确返回错误，不能解释成没有定理。
-
-main 通过框架已有 session.resume 连续思考，worker/helper/verifier 仍用新会话。OPERATOR.md 和普通用户消息只提供给 main，必要指令通过分配或明确专家指导传递；审核者不接收主控的思路。
-
-没有移植上游数据库、CLI、BM25/seen 缓存、进程管理器、验证服务或时钟守护进程。main 每轮做控制复盘，恢复和重要变化时做宏观审计；不宣称严格复现 30 分钟/4 小时的唤醒时序。符号完整性、词表登记、科学审查与依赖闭包是明确角色职责；schema、权限、版本、同 ID 晋升和真实引用由程序强制。没有把受控测试说成真实数学推理复现。
+- `tools/scripts/theorem_search.py`：真实请求 Matlas 外部数学检索；输入查询，输出真实服务结果，不写状态。未配置 `MATLAS_URL` 或请求失败明确返回错误，不能解释成没有定理。论文正文的下载与阅读复用执行端原生能力。
+- 审核报告、辅助报告、复查报告都是对应任务记录的结果，不再有 `review_feedback`、`helper_results`、`recheck_reports` 材料。
+- 任务失败与恢复边界：verifier 若在写入事实后、`task.reply` 前中断，恢复时应复用已写入事实并补齐任务回执，不重复写入；未完成 `task.reply` 不视为任务完成。`needs_revision`/`rejected` 任务不写 facts/glossary。常驻 worker 完成绑定任务后继续自主循环。
 
 ## 使用与验证
 
@@ -56,12 +77,10 @@ python scripts/bootstrap.py
 .venv/bin/python -m cordate doctor workspace/danus
 ```
 
-配置执行端认证并填写 project.yaml 与 OPERATOR.md 后即可运行。课题采用后的完整方案位于 `agent-profiles/<方案标识>/`，研究状态位于 `research-state/<方案标识>/`；不要把新 schema 直接覆盖旧运行数据库。新建课题继承新默认模板，旧课题按 [上游行为核对与迁移](../../docs/upstream-profile-fidelity.md) 显式处理。
+配置执行端认证并填写 `project.yaml` 与 `OPERATOR.md` 后即可运行。课题采用后的完整方案位于 `agent-profiles/<方案标识>/`，研究状态位于 `research-state/<方案标识>/`；不要把新 schema 直接覆盖旧运行数据库。新建课题继承新默认模板，旧课题按 [上游行为核对与迁移](../../docs/upstream-profile-fidelity.md) 显式处理。
 
-tests/test_factgraph_profiles.py、test_research_state_repairs.py、test_upstream_profile_fidelity.py 使用真实 Node/Runtime/SQLite/工具权限，覆盖审核、版本修订、定义回流、跨实例复用、辅助任务、完成与隔离；科学决定是受控输入，未调用真实模型。
+默认有 7 个常驻 worker：`workers` 组 3 个 `high`，`workers_xhigh` 组 4 个 `xhigh`；主控 1 个且续接会话；verifier 通过 `verification` 组按任务冷启动，并绑定 `reviewer_models` 模型政策；helper 组 `max_concurrent: 2`。主控只允许在主节点执行。
 
-默认有 7 个常驻 worker，`workers` 组 3 个，思考程度为 `high`。`workers_xhigh` 组 4 个，思考程度为 `xhigh`。主控另有 1 个常驻实例，helper 的本机触发并发上限为 2。每条待审提案分配一个审核名额，不同提案可以并行审核。[上游审核服务](https://github.com/frenzymath/Danus/blob/6d92e8d415933ca2ef52fd1a4da73fdfcd418f1c/danus/verify/service.py#L44) main 在主节点，worker/verifier/helper 可在参与节点。[上游创建课题的默认人数与档位](assets/upstream/danus/docs/cli-and-tools.md)
+`examples/danus/danus-live-verification.json` 是早期 v0.21 实测的归档证据，记录的是旧提案/反馈/目标阶段结构，不代表新任务模型已实机复验。新模板的验证命令与当前状态以仓库测试和文档为准；科学决定在测试中使用受控输入，不调用真实模型。
 
-新课题默认通过 Pi 使用 `gpt-6.2-astra`。verifier 通过 Codex 独立绑定 `gpt-6.2-astra`；审核准入名单见 [agents.yaml](agents.yaml)。
-
-本模板采用目标阶段调度。协调岗位须先切到对应阶段再派发任务，在最终验收阶段保存本模板原有的结项记录；成功提交时，工作台同时确认 complete 并记录验收引用。各岗位与允许的退回路径见本目录的 states/goal.yaml、角色权限及[内置模板阶段表](../../docs/reference-profiles.md#内置模板的阶段退回与最终验收)。
+各岗位提示词与适配协议见 `prompts/native_*.md` 和 `assets/adapter/`；原 `prompts/main.md`、`worker.md`、`verifier.md`、`paper_writer.md`、`human_report.md` 与 `assets/upstream/` 保持逐字归档。

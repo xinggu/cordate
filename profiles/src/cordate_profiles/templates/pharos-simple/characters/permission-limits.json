@@ -1,108 +1,34 @@
 {
-  "helper": {
-    "read": {
-      "facts": {},
-      "global_memory": {},
-      "helper_tasks": {
-        "records": "bound_record"
-      },
-      "helper_results": {
-        "records": "own_authored"
-      },
-      "glossary": {},
-      "sources": {},
-      "computations": {},
-      "expert_guidance": {},
-      "checkpoints": {},
-      "route_board": {},
-      "worker_reports": {}
-    },
-    "write": {
-      "helper_results": {
-        "actions": [
-          "append"
-        ]
-      },
-      "helper_tasks": {
-        "actions": [
-          "set_status"
-        ],
-        "records": "bound_record"
-      },
-      "conjectures": {
-        "actions": [
-          "reply"
-        ]
-      }
-    }
-  },
   "main": {
     "read": {
+      "tasks": {},
       "facts": {},
+      "glossary": {},
       "global_memory": {},
-      "assignments": {},
+      "route_board": {},
+      "checkpoints": {},
+      "expert_guidance": {},
+      "computations": {},
+      "worker_reports": {},
+      "sources": {},
       "project_status": {},
       "user_messages": {},
-      "local_memory": {},
-      "review_feedback": {},
-      "route_board": {},
-      "worker_reports": {},
-      "helper_tasks": {},
-      "helper_results": {},
-      "glossary": {},
-      "sources": {},
-      "recheck_tasks": {},
-      "recheck_reports": {},
-      "computations": {},
-      "expert_guidance": {},
-      "checkpoints": {},
-      "goal": {}
+      "conjectures": {}
     },
     "write": {
+      "tasks": {
+        "actions": [
+          "append",
+          "update"
+        ]
+      },
       "global_memory": {
         "actions": [
           "append",
           "set_status"
         ]
       },
-      "assignments": {
-        "actions": [
-          "append"
-        ]
-      },
-      "project_status": {
-        "actions": [
-          "append"
-        ]
-      },
-      "local_memory": {
-        "actions": [
-          "append",
-          "replace",
-          "invalidate"
-        ]
-      },
       "route_board": {
-        "actions": [
-          "append"
-        ]
-      },
-      "helper_tasks": {
-        "actions": [
-          "append"
-        ]
-      },
-      "sources": {
-        "actions": [
-          "append"
-        ]
-      },
-      "recheck_tasks": {
-        "actions": [
-          "append"
-        ]
-      },
-      "expert_guidance": {
         "actions": [
           "append"
         ]
@@ -112,45 +38,19 @@
           "append"
         ]
       },
-      "goal": {
+      "expert_guidance": {
         "actions": [
-          "set_status"
-        ],
-        "transitions": [
-          {
-            "from": [
-              "多路探索与核验",
-              "路线复盘"
-            ],
-            "to": "路线规划"
-          },
-          {
-            "from": [
-              "路线规划",
-              "路线复盘",
-              "全项目验收"
-            ],
-            "to": "多路探索与核验"
-          },
-          {
-            "from": [
-              "多路探索与核验",
-              "全项目验收"
-            ],
-            "to": "路线复盘"
-          },
-          {
-            "from": [
-              "路线复盘"
-            ],
-            "to": "全项目验收"
-          },
-          {
-            "from": [
-              "全项目验收"
-            ],
-            "to": "complete"
-          }
+          "append"
+        ]
+      },
+      "sources": {
+        "actions": [
+          "append"
+        ]
+      },
+      "project_status": {
+        "actions": [
+          "append"
         ]
       },
       "conjectures": {
@@ -158,45 +58,119 @@
           "start_topic",
           "reply"
         ]
+      }
+    }
+  },
+  "worker": {
+    "read": {
+      "tasks": {
+        "records": "own_or_bound"
       },
-      "conjecture_tasks": {
+      "facts": {},
+      "glossary": {},
+      "global_memory": {},
+      "computations": {},
+      "sources": {},
+      "worker_reports": {
+        "records": "own_authored"
+      },
+      "expert_guidance": {},
+      "project_status": {},
+      "conjectures": {}
+    },
+    "write": {
+      "tasks": {
+        "records": "own_or_bound",
+        "actions": [
+          "append",
+          "set_status"
+        ]
+      },
+      "global_memory": {
+        "records": "own_authored",
+        "actions": [
+          "append",
+          "set_status"
+        ]
+      },
+      "computations": {
         "actions": [
           "append"
         ]
+      },
+      "sources": {
+        "actions": [
+          "append"
+        ]
+      },
+      "worker_reports": {
+        "actions": [
+          "start_topic",
+          "reply"
+        ]
+      },
+      "conjectures": {
+        "actions": [
+          "start_topic",
+          "reply"
+        ]
       }
+    }
+  },
+  "helper": {
+    "read": {
+      "tasks": {
+        "records": "bound_record"
+      },
+      "facts": {},
+      "glossary": {},
+      "global_memory": {},
+      "route_board": {},
+      "checkpoints": {},
+      "expert_guidance": {},
+      "computations": {},
+      "worker_reports": {},
+      "sources": {},
+      "conjectures": {}
     },
-    "propose": {
-      "glossary": {}
+    "write": {
+      "tasks": {
+        "records": "bound_record",
+        "actions": [
+          "set_status"
+        ]
+      },
+      "conjectures": {
+        "actions": [
+          "reply"
+        ]
+      }
     }
   },
   "verifier": {
     "read": {
-      "facts": {},
-      "review_feedback": {
-        "records": "own_authored"
+      "tasks": {
+        "records": "bound_record"
       },
+      "facts": {},
       "glossary": {},
       "sources": {},
-      "recheck_tasks": {
-        "records": "bound_record"
-      },
-      "recheck_reports": {},
       "expert_guidance": {},
-      "conjecture_tasks": {
-        "records": "bound_record"
-      }
+      "conjectures": {}
     },
     "write": {
+      "tasks": {
+        "records": "bound_record",
+        "actions": [
+          "set_status"
+        ]
+      },
       "facts": {
         "actions": [
+          "append",
           "set_status",
           "replace",
           "invalidate"
-        ]
-      },
-      "review_feedback": {
-        "actions": [
-          "append"
         ]
       },
       "glossary": {
@@ -212,95 +186,184 @@
           "append"
         ]
       },
-      "recheck_tasks": {
+      "conjectures": {
         "actions": [
+          "reply",
           "set_status"
-        ],
-        "records": "bound_record"
-      },
-      "recheck_reports": {
+        ]
+      }
+    }
+  },
+  "independent_researcher": {
+    "read": {
+      "tasks": {},
+      "conjectures": {},
+      "facts": {},
+      "glossary": {},
+      "computations": {}
+    },
+    "write": {
+      "tasks": {
         "actions": [
           "append"
         ]
       },
       "conjectures": {
         "actions": [
-          "reply",
-          "set_status"
-        ]
-      },
-      "conjecture_tasks": {
-        "actions": [
-          "set_status"
-        ],
-        "records": "bound_record"
-      }
-    }
-  },
-  "worker": {
-    "read": {
-      "facts": {},
-      "global_memory": {},
-      "assignments": {},
-      "project_status": {},
-      "local_memory": {},
-      "review_feedback": {},
-      "worker_reports": {
-        "records": "own_authored"
-      },
-      "glossary": {},
-      "sources": {},
-      "recheck_tasks": {},
-      "recheck_reports": {},
-      "computations": {},
-      "expert_guidance": {}
-    },
-    "write": {
-      "global_memory": {
-        "actions": [
-          "append",
-          "set_status"
-        ],
-        "records": "own_authored"
-      },
-      "local_memory": {
-        "actions": [
-          "append",
-          "replace",
-          "invalidate"
-        ]
-      },
-      "worker_reports": {
-        "actions": [
           "start_topic",
           "reply"
-        ]
-      },
-      "sources": {
-        "actions": [
-          "append"
-        ]
-      },
-      "recheck_tasks": {
-        "actions": [
-          "append"
         ]
       },
       "computations": {
         "actions": [
           "append"
         ]
+      }
+    }
+  },
+  "numeric_explorer": {
+    "read": {
+      "tasks": {
+        "records": "bound_record"
+      },
+      "conjectures": {},
+      "facts": {},
+      "glossary": {},
+      "computations": {}
+    },
+    "write": {
+      "tasks": {
+        "records": "bound_record",
+        "actions": [
+          "set_status"
+        ]
       },
       "conjectures": {
         "actions": [
           "start_topic",
           "reply"
         ]
+      },
+      "computations": {
+        "actions": [
+          "append"
+        ]
       }
-    },
-    "propose": {
+    }
+  },
+  "numeric_checker": {
+    "read": {
+      "tasks": {
+        "records": "bound_record"
+      },
+      "conjectures": {},
+      "facts": {},
       "glossary": {},
-      "facts": {}
+      "computations": {}
+    },
+    "write": {
+      "tasks": {
+        "records": "bound_record",
+        "actions": [
+          "set_status"
+        ]
+      },
+      "conjectures": {
+        "actions": [
+          "reply"
+        ]
+      },
+      "computations": {
+        "actions": [
+          "append"
+        ]
+      }
+    }
+  },
+  "conjecture_refuter": {
+    "read": {
+      "tasks": {
+        "records": "own_or_bound"
+      },
+      "conjectures": {},
+      "facts": {},
+      "glossary": {},
+      "computations": {},
+      "sources": {}
+    },
+    "write": {
+      "tasks": {
+        "records": "bound_record",
+        "actions": [
+          "append",
+          "set_status"
+        ]
+      },
+      "conjectures": {
+        "actions": [
+          "reply"
+        ]
+      },
+      "computations": {
+        "actions": [
+          "append"
+        ]
+      }
+    }
+  },
+  "conjecture_prover": {
+    "read": {
+      "tasks": {
+        "records": "own_or_bound"
+      },
+      "conjectures": {},
+      "facts": {},
+      "glossary": {},
+      "computations": {},
+      "sources": {}
+    },
+    "write": {
+      "tasks": {
+        "records": "bound_record",
+        "actions": [
+          "append",
+          "set_status"
+        ]
+      },
+      "conjectures": {
+        "actions": [
+          "reply"
+        ]
+      }
+    }
+  },
+  "subordinate_researcher": {
+    "read": {
+      "tasks": {
+        "records": "bound_record"
+      },
+      "conjectures": {},
+      "facts": {},
+      "glossary": {},
+      "computations": {}
+    },
+    "write": {
+      "tasks": {
+        "records": "bound_record",
+        "actions": [
+          "set_status"
+        ]
+      },
+      "conjectures": {
+        "actions": [
+          "reply"
+        ]
+      },
+      "computations": {
+        "actions": [
+          "append"
+        ]
+      }
     }
   }
 }

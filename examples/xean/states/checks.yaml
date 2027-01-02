@@ -40,7 +40,7 @@ domain_fields:
   task_ref:
     type: record_ref
     required: true
-    description: 对应的绑定科研检查任务。
+    description: 对应的绑定科研检查任务（tasks）；statement 的 READY 检查与 reconstruction 检查均指向该 blind_review 任务。
   proof_task_ref:
     type: record_ref
-    description: 命题提取或重构比较涉及的盲证任务。
+    description: 命题提取或重构比较涉及的盲证任务（tasks）；与 task_ref 指向同一条 blind_review 记录。

@@ -43,7 +43,7 @@
 
 `state.update` 只更改指定业务字段，保留记录编号和原创建者。必须有显式的 `update` 动作，普通的追加或替换权限不包含它。绑定当前任务时可直接提交 `{"material":"审核沟通","fields":{"审核结论":"退修","审核意见":"补充引理 2 的证明"}}`。可先 `state.get(include_revision=true)`，再用 `expected_revision` 防止旧意见覆盖新写入。字段可用 `requires: [审核意见]` 声明依赖；必要字段与取值一起原子校验。图上的正式事实、原生提案、文件和留言编辑继续沿用各自的版本及审核协议。
 
-任务与事件触发不会增加新的模型工具。触发规则在总配置中声明，来源记录仍使用普通 `append/set_status/replace` 等动作产生或更新；触发发生项和名额由可信底层维护，见 [triggers.md](triggers.md)。
+未迁移模板的任务与事件触发不会增加新的模型工具。触发规则在总配置中声明，来源记录仍使用普通 `append/set_status/replace` 等动作产生或更新；触发发生项和名额由可信底层维护，见 [triggers.md](triggers.md)。已迁移任务模板使用顶层 `tasks:`：`task.delegate` 创建任务、`task.reply` 提交阶段结果，`tasks` 材料不接受普通 `state.append/update/set_status/replace/invalidate` 绕过合同，见 [任务中心](task-center.md)。
 
 新增普通记录时可直接写业务字段，例如 `{"material":"notes","entry":{"body":"实验观察"}}`。既有 `entry.domain` 和替换时的 `replacement.domain` 仍然有效。与系统字段同名时用 `domain` 明确指定业务字段。模型应核对写入回执的 `status` 为 `committed`，后续引用使用回执中的实际记录编号。
 
@@ -138,7 +138,7 @@
 
 ## 4. 正式写动作与提案
 
-**提案。** 对声明 `proposal: {pending: pending, returned: [rejected, needs_revision]}` 的材料，state.propose(material,entry) 直接按目标 schema 校验候选，entry 不接受 status。记录为 proposal/pending；正式 initial_status 如 verified/accepted。作者修订自己的未晋升提案时提供 id、expected_revision=当前 proposal_revision 和完整 entry；同 ID 保留历史并重新触发审核。
+**提案。** 以下说明适用于声明 `proposal: {pending: pending, returned: [rejected, needs_revision]}` 的材料，主要是未迁移的核心模板或自定义配置；已迁移任务模板把候选放入任务输入，不使用 `state.propose`。`state.propose(material,entry)` 直接按目标 schema 校验候选，entry 不接受 status。记录为 proposal/pending；正式 initial_status 如 verified/accepted。作者修订自己的未晋升提案时提供 id、expected_revision=当前 proposal_revision 和完整 entry；同 ID 保留历史并重新触发审核。
 
 审核者先保存普通报告，再 state.set_status 到正式 initial_status，附 reason/evidence_refs。带 proposal_revision 的版本检查及当前触发版本约束防止旧审核晋升新稿；晋升原子保留原正文、作者和 ID。退回状态仍是 proposal，不进入正式查询；正式记录不能回到提案流程。此工具不审查数学正确性，不自动生成报告或词表记录。
 
@@ -190,6 +190,8 @@
 
 
 **作废。** `invalidate` 将 `record_state` 改为 `void`，可记录原因和证据。它不物理删除，也不自动把某项命题判成假。命题“被证伪”、候选“被驳回”和记录“被作废”应分别表达。
+
+**任务材料与任务命令。** 顶层 `tasks` 编译出的任务材料是受保护的协作记录：普通 `state.append/update/set_status/replace/invalidate/propose/board` 一律返回 `invalid_arguments`，只能通过任务动作和任务工具写入。内部状态动作包括 `state.task_create`（`task.delegate` 翻译）、`state.task_reply`（绑定执行通过 `task.reply` 翻译阶段 outcome + 阶段结果 + 理由/证据）、`state.task_set_priority`、`state.task_resume`、`state.task_cancel`；它们与其他状态写共用幂等操作、单事务提交、ACL 和引用校验。`task_reply` 校验当前阶段允许的 outcome、阶段 `result` 契约、`require_reason` / `require_evidence` / `evidence_must_be_written`，并把阶段结果、实际去向、优先级变化与状态更新原子写入同一任务记录；它不写任何业务材料。`claimed / active` 是绑定与执行派生状态，任务命令只写 `pending / waiting / suspended / completed / failed / cancelled`。证据引用中的记录必须对当前执行可读；需要证明“由本次执行写入或更新”时，核对其可信 `author.id` 或最近状态写入者实例。
 
 ## 5. 提交、重试和并发
 
@@ -254,6 +256,6 @@ worker 已退出时，框架继续追踪它已登记的原操作；工具 handle
 
 留言板上的引用字段可加 `same_topic: true`，仅允许引用同板同一主题的帖子。引用条件里的 `author.role_id` 可填写角色或角色列表，校验使用获权可见的原始作者。
 
-每个课题的系统目标状态供总览和执行提示词使用。有自定义阶段的方案由主节点建立唯一的 `project_goal` 记录。`state.describe` 的 `project_goal` 部分列出记录编号、阶段角色与允许的转换。用 `state.get` 读取当前阶段，获准角色用 `state.set_status` 切换，例如 `{"material":"goal","id":"project_goal","status":"开发","expected_status":"规划"}`。如需防止阶段切走再切回时误用旧界面，可用 `state.get(include_revision=true)` 取得版本，一并发送 `expected_revision`。重复追加、替换、作废及从 `complete` 返回均会被拒绝。
+未迁移的核心模板和自定义方案可使用系统目标状态：每个课题的系统目标状态供总览和执行提示词使用，有自定义阶段的方案由主节点建立唯一的 `project_goal` 记录。已迁移任务模板没有系统 `goal` 或 `project_goal` 记录，任务阶段保存在各自 `tasks` 记录的 `domain.stage`，不通过 `goal` 材料切换。`state.describe` 的 `project_goal` 部分列出记录编号、阶段角色与允许的转换。用 `state.get` 读取当前阶段，获准角色用 `state.set_status` 切换，例如 `{"material":"goal","id":"project_goal","status":"开发","expected_status":"规划"}`。如需防止阶段切走再切回时误用旧界面，可用 `state.get(include_revision=true)` 取得版本，一并发送 `expected_revision`。重复追加、替换、作废及从 `complete` 返回均会被拒绝。
 
-配置了 `project.completion.goal` 的方案以原验收材料的成功写入作为结项签收。同一次提交还会更新项目目标，其状态说明保留验收引用、授权作者及操作编号。直接切换目标到 complete 时，须提交符合原结项规则的已确认记录；配置了单独结案回执时须同时引用回执和其实际目标。
+配置了 `project.completion.goal` 的未迁移方案以原验收材料的成功写入作为结项签收。同一次提交还会更新项目目标，其状态说明保留验收引用、授权作者及操作编号。直接切换目标到 complete 时，须提交符合原结项规则的已确认记录；配置了单独结案回执时须同时引用回执和其实际目标。已迁移任务模板不设置 `project.completion.goal`，而由 `project.completion` 的 `where` 条件判定正式材料记录。

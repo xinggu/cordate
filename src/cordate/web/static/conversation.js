@@ -87,7 +87,10 @@ function renderInstanceRail() {
     button.type = 'button';
     button.dataset.instance = item.instance_id;
     button.setAttribute('aria-pressed',String(targetSelect.value===item.instance_id));
-    const mark = el('span','rail-avatar',roleLabel(item).slice(0,1));
+    const mark = el('span','rail-avatar');
+    const visual = globalThis.collaborationOverview?.roleVisual?.(item.role_id, roleLabel(item));
+    if (visual?.icon && typeof icon === 'function') mark.append(icon(visual.icon));
+    else mark.textContent = roleLabel(item).slice(0,1);
     const body = el('span','rail-copy');
     body.append(el('strong','',instanceLabel(item)),el('small','',stateLabel(item)));
     const dot = el('span','instance-dot '+(item.status==='closed'?'closed':item.status==='running'?'live':'waiting'));

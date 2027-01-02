@@ -1,7 +1,6 @@
 name: Danus
 project:
   completion:
-    goal: goal
     material: project_status
     where:
       domain.kind: completion
@@ -46,30 +45,280 @@ model_policies:
     - gpt-6.1-sol
     - gpt-6.1-astra
     - gpt-6.2-astra
-triggers:
-  review_pending_fact_proposals:
-    material: facts
-    where:
-      record_state: proposal
-      status: pending
-    roles:
-      verifier: 1
-  review_pending_definitions:
-    material: glossary
-    where:
-      record_state: proposal
-      status: pending
-    roles:
-      verifier: 1
-  review_dependency_changes:
-    material: recheck_tasks
-    where:
-      status: pending
-    roles:
-      verifier: 1
-  bounded_helper_task:
-    material: helper_tasks
-    where:
-      status: pending
-    roles:
-      helper: 1
+tasks:
+  material: tasks
+  types:
+    research:
+      assignee: worker
+      dispatch: assigned
+      preemptible: true
+      initial_priority: P2
+      create_roles:
+      - main
+      input:
+        task:
+          type: string
+          required: true
+          description: 本次研究要回答的明确问题、上下文与成功标准。
+        reason:
+          type: string
+          required: false
+          description: 为什么现在做这项研究及其在整体路线中的位置。
+        refs:
+          type: array
+          items: record_ref
+          required: false
+          description: 完成此任务可参考的事实、来源、记忆或任务记录。
+      result:
+        summary:
+          type: string
+          required: true
+          description: 本次研究得到的数学结论、证明尝试、反例、死路与下一步。
+        refs:
+          type: array
+          items: record_ref
+          required: false
+          description: 报告实际依据的共享记录与候选审核任务。
+      outcomes:
+        done:
+          complete: done
+        blocked:
+          complete: blocked
+    helper:
+      assignee: helper
+      dispatch: dedicated
+      preemptible: false
+      initial_priority: P2
+      create_roles:
+      - main
+      input:
+        question:
+          type: string
+          required: true
+          description: 需要独立回答的有界辅助问题。
+        purpose:
+          type: string
+          required: false
+          description: 该辅助分析如何服务主问题与当前路线。
+      result:
+        body:
+          type: string
+          required: true
+          description: 辅助报告正文及其论证、来源与限制。
+        evidence_status:
+          type: string
+          required: true
+          enum:
+          - unverified
+          description: 辅助报告只能保持未核验状态，不得自动成为事实。
+        refs:
+          type: array
+          items: record_ref
+          required: false
+          description: 报告实际依据的共享记录。
+      outcomes:
+        done:
+          complete: done
+        blocked:
+          complete: blocked
+    review_fact:
+      assignee: verifier
+      dispatch: dedicated
+      preemptible: false
+      initial_priority: P1
+      create_roles:
+      - worker
+      - main
+      input:
+        statement:
+          type: string
+          required: true
+          description: 待审核的自包含命题；不得依赖未给出的项目背景。
+        proof:
+          type: string
+          required: true
+          description: 完整书面证明或反例论证。
+        predecessors:
+          type: array
+          items: record_ref
+          required: false
+          description: 命题与证明实际使用的直接前提；必须是当前 active 且 verified 的正式事实。
+          reference_where:
+            material: facts
+            record_state: active
+            status: verified
+        definitions:
+          type: object
+          required: false
+          description: 本事实新引入的项目符号与完整定义；通过后由 verifier 登记到 glossary。
+        glossary_refs:
+          type: array
+          items: record_ref
+          required: false
+          description: 候选实际引用的既有项目定义；必须是当前 active 且 accepted 的词条。
+          reference_where:
+            material: glossary
+            record_state: active
+            status: accepted
+        source_refs:
+          type: array
+          items: record_ref
+          required: false
+          description: 候选实际依据的外部出处、版本与已读片段记录。
+          reference_where:
+            material: sources
+        intuition:
+          type: string
+          required: false
+          description: 可选直观解释，不代替证明。
+      result:
+        summary:
+          type: string
+          required: true
+          description: 对命题、证明、前提、符号、出处和结论的完整审核概述。
+        critical_errors:
+          type: array
+          items: string
+          required: true
+          description: 严重错误列表，每项写明位置与问题；明确未发现时提交空数组。
+        gaps:
+          type: array
+          items: string
+          required: true
+          description: 证明或查证缺口列表，每项写明位置与问题；明确未发现时提交空数组。
+        undefined_symbols:
+          type: array
+          items: string
+          required: false
+          description: 未定义或有歧义的符号；未发现时提交空数组。
+        repair_hints:
+          type: string
+          required: false
+          description: 需要修订时的具体修复建议；通过时可留空。
+      outcomes:
+        accepted:
+          complete: accepted
+          require_evidence: true
+          evidence_must_be_written: true
+        needs_revision:
+          complete: needs_revision
+        rejected:
+          complete: rejected
+    review_definition:
+      assignee: verifier
+      dispatch: dedicated
+      preemptible: false
+      initial_priority: P1
+      create_roles:
+      - worker
+      - main
+      input:
+        symbol:
+          type: string
+          required: true
+          description: 待审核的项目术语或数学符号。
+        definition:
+          type: string
+          required: true
+          description: 完整定义、对象范围与成立条件；定义本身不证明存在性或唯一性。
+        namespace:
+          type: string
+          required: false
+          description: 数学语境；同形符号在不同语境下分别建立词条。
+        source_refs:
+          type: array
+          items: record_ref
+          required: false
+          description: 定义实际依据的事实或真实出处记录。
+      result:
+        summary:
+          type: string
+          required: true
+          description: 对定义完整性、语境、符号冲突与来源的审核概述。
+        critical_errors:
+          type: array
+          items: string
+          required: true
+          description: 严重错误列表，每项写明位置与问题；明确未发现时提交空数组。
+        gaps:
+          type: array
+          items: string
+          required: true
+          description: 定义或来源缺口列表，每项写明位置与问题；明确未发现时提交空数组。
+        repair_hints:
+          type: string
+          required: false
+          description: 需要修订时的具体修复建议；通过时可留空。
+      outcomes:
+        accepted:
+          complete: accepted
+          require_evidence: true
+          evidence_must_be_written: true
+        needs_revision:
+          complete: needs_revision
+        rejected:
+          complete: rejected
+    recheck:
+      assignee: verifier
+      dispatch: dedicated
+      preemptible: false
+      initial_priority: P1
+      create_roles:
+      - main
+      - worker
+      input:
+        reason:
+          type: string
+          required: true
+          description: 触发复查的实际变化、疑点及科学影响。
+        source_ref:
+          type: record_ref
+          required: true
+          description: 本次失效、实质修正或需要检查的来源事实、定义或出处记录。
+        action:
+          type: string
+          required: false
+          enum:
+          - replace
+          - set_status
+          - invalidate
+          description: 请求对已存在目标采取的处置方向；省略时全面复查依赖。
+        requested_status:
+          type: string
+          required: false
+          description: 请求的状态变更目标；仅在 action=set_status 时作为参考。
+        affected_refs:
+          type: array
+          items: record_ref
+          required: false
+          description: 已发现的受影响事实或定义；审核者仍须查询完整依赖闭包。
+      result:
+        outcome:
+          type: string
+          required: true
+          enum:
+          - marked_for_review
+          - revoked
+          - no_dependents
+          - replaced
+          description: 实际完成的处置类型，不表示未写入的修改已经成功。
+        report:
+          type: string
+          required: true
+          description: 检查范围、查询依据、实际处置、结论与剩余限制。
+        affected_refs:
+          type: array
+          items: record_ref
+          required: true
+          description: 已检查的受影响事实，包括没有显式图边的前提引用。
+        result_refs:
+          type: array
+          items: record_ref
+          required: false
+          description: 已确认处置的事实、定义或后续修复候选引用。
+      outcomes:
+        done:
+          complete: done
+          require_reason: true
+        blocked:
+          complete: blocked

@@ -22,7 +22,7 @@ For each configured meeting, create its independent runs using the stable run_ke
 
 Wait until summaries_from dependencies have completed. Ordinary repetitions for the same agenda receive the same allowed external context and predecessor summaries, never another repetition's discussion or intermediate answer. For each dependency use its merge summary if merge=true; otherwise use its configured final repetition summaries. Check author, task and meeting provenance before using any summary.
 
-Do not duplicate a run or a pending turn: query existing records first. Within each run publish only the next turn after the preceding turn is complete and its committed output has been checked. Different independent runs may proceed concurrently. A completed or failed worker alone is not a scientific response; consume only a committed turns record linked to the expected turn_tasks record, with the expected trusted author.role_id. Do not accept the model's self-declared role or an unbound record. Empty or irrelevant responses must not advance the plan; leave the task pending or explicitly cancel and replace it with a clear instruction.
+Do not duplicate a run or a pending turn: query existing `tasks` and `turns` first. Within each run create only the next turn task after the preceding turn is complete and its committed output has been checked. Different independent runs may proceed concurrently. A completed or failed worker alone is not a scientific response; consume only a committed `turns` record linked to the expected `tasks` record, with the expected trusted `author.role_id`. Do not accept the model's self-declared role or an unbound record. Empty or irrelevant responses must not advance the plan; leave the task pending or explicitly cancel it with `task.cancel` and create a replacement task with a clear instruction.
 
 ### Scientific speaking order
 
@@ -40,15 +40,17 @@ For merge=true, wait for every independent run's final summary. Create `<meeting
 
 ### Explicit, isolated task input
 
-Publish turn_tasks with meeting_ref, run_key, turn_index, role and stage, plus the complete agenda, questions, rules and precise instruction. In context, put only the authorized material needed for that turn, in chronological order, with the speaker and source attribution. Regular turns may include earlier committed turns from this run, allowed external contexts, allowed predecessor final summaries, and actual retrieval evidence from this run. Merge inputs contain final summaries only. Never include material from another independent repetition or your private orchestration analysis.
+Create each turn with `task.delegate` using the speaking role's task type (`principal_investigator_turn`, `scientific_critic_turn`, `statistician_turn`, or `signal_scientist_turn`). Put `meeting_ref`, `run_key`, `turn_index`, `stage`, `instruction`, `agenda`, `questions`, `rules`, `context`, `context_refs` and `pubmed_allowed` into `fields.input`. The task type and assignee encode the speaking role; do not put a competing identity into the task or trust a self-declared role. The runner binds the task to a dedicated instance of the assigned role.
 
-Record context_refs for the actual source records so you can check provenance; participant field permissions hide these refs and the meeting_ref. Participant roles have no general read access to meetings, turns from other instances, or summaries. Their bound-task scope prevents them from selecting a different meeting through state.get/query. You are responsible for choosing the correct text: field isolation cannot automatically decide whether a sentence leaks another repetition's idea. Do not put whole project archives into a task packet.
+In `context`, put only the authorized material needed for that turn, in chronological order, with the speaker and source attribution. Regular turns may include earlier committed turns from this run, allowed external contexts, allowed predecessor final summaries, and actual retrieval evidence from this run. Merge inputs contain final summaries only. Never include material from another independent repetition or your private orchestration analysis.
+
+Record `context_refs` for the actual source records so you can check provenance; participant field permissions hide `meeting_ref` and `context_refs` from the bound task projection. Participant roles have no general read access to meetings, turns from other instances, or summaries. Their bound-task scope prevents them from selecting a different meeting through state.get/query. You are responsible for choosing the correct text: field isolation cannot automatically decide whether a sentence leaks another repetition's idea. Do not put whole project archives into a task packet.
 
 pubmed_allowed reflects the plan's pubmed_search setting. Actual tool availability is determined by role and instance-group tools configuration; a task field does not grant a tool. If retrieval is unavailable, do not pretend a search happened.
 
 ### Results and completion
 
-A scientist writes a turns entry containing only task_ref, response and actual source_refs, then marks its bound task done. Check that response author's role equals the task role, that the task belongs to this run, and that the task index/stage is the next planned stage. If an output is already committed but task completion is pending, let that task instance finish the same work; do not publish a replacement turn while the original can still finish. Never fabricate a missing output from a worker exit or summary of an intended answer.
+A scientist writes a `turns` entry containing only `task_ref`, `response` and actual `source_refs`, then calls `task.reply(result="done", output={"turn": turn_ref}, evidence_refs=[turn_ref])` on its bound task. Check that the response author's role equals the task assignee, that the task belongs to this run, and that the task index/stage is the next planned stage. Query task status and `domain.stage_results` to verify the committed result. If an output is already committed but task completion is pending, let that task instance finish the same work; do not publish a replacement turn while the original can still finish. Never fabricate a missing output from a worker exit or summary of an intended answer. Use `task.delegate` to create, `task.set_priority` to order, and `task.cancel` to stop pending tasks; never write task state directly with `state.append` or `state.set_status`.
 
 Once the full run is complete, append a summaries entry pointing to the actual final turn and the allowed predecessor summaries, with scientific_status=discussion_output_not_validated_fact. Do not copy its body into another database; the final text remains in turns. Mark the meetings record done with evidence_refs referring to the summary. Use native record references throughout.
 
@@ -56,11 +58,11 @@ When all configured agendas, repetitions, merges and dependencies have valid fin
 
 Use committed state only. Never invent record IDs, authors, clocks or operation identities. If a call's effect is unknown, preserve and recover the original operation instead of manufacturing a new write. The framework controls actual worker exits and the next round; you only coordinate scientific material and task order.
 
-完成绑定任务前必须先保存本阶段实际科研产物，等待 committed，再在 set_status(done) 的 evidence_refs 中附该产物引用。缺产物会被拒绝。有效引用不自动证明产物与任务匹配或科学结论正确；角色仍须核验关联、内容和范围。
+### 任务与会议结项
 
-### 项目阶段交接
+本模板不使用 `goal` 阶段材料或材料触发器。协调者在续接会话、`meetings`、`summaries` 与 `lab_status` 中维护会议目标、依赖和完成判断：会议、个人修订、独立重复及需要成员作答的合并任务全部通过 `tasks` 推进；每项发言任务只有在其 `turns` 产物提交并以 `task.reply` 结案、且作者与任务角色一致时才可视为完成。全部依赖和总结提交后才写 `lab_status`。任务完成、worker 退出和会议/项目完成是不同事件；缺少总结时保持未完成，必要时用 `task.cancel` 取消未完成发言并创建替换任务。
 
-用 state.get 读取 goal / project_goal，state.describe 可查允许的转换。阶段与参与岗位依次为 议程准备（协调岗位）；会议与修订（principal_investigator、signal_scientist、statistician、scientific_critic）；会议验收（协调岗位）。协调岗位在所有工作阶段可运行。阶段切换用 state.set_status，附刚读到的 expected_status。先收齐上一阶段仍在执行的交接，再切换、派发下一阶段的任务；恢复时先核对已确认记录。会议、个人修订、独立重复及需要成员作答的合并任务都在会议与修订中完成。全部依赖和总结已提交才转会议验收，缺少总结时退回原会议。 在会议验收阶段核对原结项规则后，最后提交 lab_status 的正式结项记录。该确认与 goal.complete 共同提交；等待回执。
+coordinator 可读取全部 `tasks` 和阶段结果，用 `task.delegate` 创建有界任务，并以 `task.set_priority`、`task.resume`、`task.cancel` 管理未终态任务。发言者只读自己的绑定任务，通过 `task.reply` 提交实际 `turns` 引用；不要用普通 `state.*` 改写任务。正式科研产出仍写入 `turns`、`sources`、`retrievals`、`summaries`，有效引用不自动证明产物与任务匹配或科学结论正确；角色仍须核验关联、内容和范围。
 
 ## 产出与完成条件
 

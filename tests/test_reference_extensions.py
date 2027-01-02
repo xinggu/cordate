@@ -213,7 +213,8 @@ class ConversationPromptTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.history, spec["input_messages"][:-1])
         context = spec["input_messages"][-1]
         self.assertEqual(identity["role"], context["role"])
-        self.assertTrue(spec["system_prompt"].startswith("## 材料目录"))
+        self.assertTrue(spec["system_prompt"].startswith("## 项目目标状态"))
+        self.assertIn("## 材料目录", spec["system_prompt"])
         self.assertNotIn("## 材料使用权限", context["content"])
         self.assertTrue(context["content"].endswith(identity["content"]))
         self.assertTrue(spec["system_prompt"].endswith("Original role"))

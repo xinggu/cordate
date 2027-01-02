@@ -110,6 +110,9 @@
 .node-state.online::before {background:var(--accent)}
 .node-path {order:1;flex-basis:100%;color:var(--muted);text-align:right;overflow-wrap:anywhere}
 .project-summary .node-path {display:block;margin-top:4px;text-align:left}
+.project-meta-badges {display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+.home-meta-pill {display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:550;color:var(--muted);background:var(--soft);border:1px solid var(--line)}
+.home-meta-pill.is-accent {color:var(--accent-hover);background:var(--selected);border-color:color-mix(in srgb,var(--accent) 26%,var(--line))}
 .projects-empty {padding:40px 16px;text-align:center}
 .projects-empty strong {font-size:16px}
 .projects-empty p,.tool-list small {margin-top:4px;color:var(--muted);font-size:13px}

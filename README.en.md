@@ -15,10 +15,12 @@ Current version: **v0.21.0**. For logos, icons, and usage guidelines, see [brand
 | Capability | What it provides |
 | --- | --- |
 | Configuration as workflow | Define materials, roles, permissions, prompts, Flows, and triggers in YAML; web forms and YAML files share the same validation |
-| Work items and handoff cards | Optional `workflow` authoring layer: write handoffs as work items, handoff cards, and watchers, compiled at load time into native materials, trigger rules, role grants, and completion conditions; configurations that use only native `triggers` are unchanged |
+| Work items and handoff cards | Optional `workflow` authoring layer: write handoffs as work items, handoff cards, and watchers, with `title` / `description`, custom `input` / `output` task contracts, an operator-authored user `guide`, input-reference `pin`, and `on_result` object `map` handoffs; compiled at load time into native materials, trigger rules, role grants, and completion conditions, while configurations that use only native `triggers` are unchanged |
+| Flat task collaboration | Optional top-level `tasks` contracts: one task material carries task types, finite business stages with independent per-stage result schemas and routes (next / return / complete / wait / transfer), separate system lifecycle and business stages, mutable priorities with history, `dedicated` / `assigned` / `claimed` dispatch, and resident instances that resume autonomous loops after a task; no material triggers or task trees are compiled, and tasks reference evidence without mutating domain materials |
 | Native research state | Built-in graph, list, and message-board materials accessed via unified `state.*` tools, with field-level permissions, proposal review, cross-references, and revision history |
 | Task Center and eligibility dispatch | Project task materials, trigger slots, and execution receipts into a unified task view, with capability tags, allowed roles/models/executors, task-level eligibility filtering, and controlled Coordinator dispatch; instance groups configure passive claimability with `claimable`, tasks cap concurrent live claims with `max_claims`, and resident `count` groups plus opted-in `max_concurrent` groups claim `passive_claim` tasks via `task.available`/`task.claim` |
 | Reliable long-running execution | Pre-call model and capability admission, budgets and limits, session resume, Flow feedback waits, confirmed worker exit, and failure recovery |
+| Host shared work directories | Node-local `deployment.shared_folders` grants host instance groups real shared engineering directories for software development, builds, tests, and Git; paths, modes, and `CORDATE_SHARED_*` environment variables are injected into the prompt and execution environment while keeping the private instance workspace and using `shared_files` for attachments and deliverables; host grants are a collaboration convention, not a sandbox |
 | Multi-node collaboration | Shared-state sync over iroh direct connections or relays, with invite onboarding, signed logs, checkpoint recovery, and offline drafts |
 | Pluggable executors | Built-in support for Codex, Pi, Claude Code, and DeepSeek Harness, plus a trusted-host mode for external controllers |
 | Reusable templates | Bundled research reference configurations and team templates you can use directly or fork in the configuration library |
@@ -203,27 +205,27 @@ Cost, elapsed execution time, and hard limits depend on what the chosen backend 
 
 ## 4. Reference configurations and team templates
 
-Every reference research case is built exclusively with native state materials, roles, permissions, and triggers, requiring no dedicated runtime extension. Original prompts, research methods, and licenses are archived alongside each template, while runnable prompts are adapted to the current `state.*` interface. For the full mapping of every case, see the [reference configuration guide](docs/reference-profiles.md).
+Every reference research case is built exclusively with native state materials, roles, permissions, tasks, and prompts, requiring no dedicated runtime extension. The reference templates now use the top-level `tasks:` collaboration model; the general `research` and `api` templates still demonstrate proposals, Flows, and triggers. Original prompts, research methods, and licenses are archived alongside each template, while runnable prompts are adapted to the current `state.*` and task-tool interfaces. For the full mapping of every case, see the [reference configuration guide](docs/reference-profiles.md).
 
 | Template | Focus |
 | --- | --- |
-| `pharos` | Mathematical research: fact graph, proposal review, route planning, and full checkpoints |
-| `pharos-simple` | Pharos derivative with concise task-list prompts, a conjecture message board, and multi-route verification roles |
+| `pharos` | Task-driven mathematical research: fact-review tasks, route planning, bounded helper exploration, round reports, and full checkpoints |
+| `pharos-simple` | Pharos derivative adding a conjecture message board, ten research roles, and conjecture task types |
 | `danus` | Fact-graph review and long-running research emphasizing independent review and a revision loop |
-| `xean` | Blind proofs alternating with exploration and verification, separating source, correctness, requirements, statement, and reconstruction checks |
-| `virtual_lab` | Team and individual scientist meetings where talks, summaries, and merges are native materials |
-| `storm` | Multi-perspective survey: interviews and retrieval, outline drafting, section writing, and evidence verification |
-| `sciagents` | Knowledge-graph-driven scientific hypothesis generation, critique, modeling, and experimental suggestions |
-| `aletheia` | Mathematical proof generation, independent verification, and revision with an attempt cap |
-| `paper-simplification` | Section-by-section simplification of a mathematical paper with independent review |
-| `paper-handoffs` | The same flow written with work items and handoff cards; the manuscript no longer carries routing fields |
+| `xean` | Blind proofs alternating with exploration and verification: exploration, four review checks, and the three `blind_review` stages (statement, blind proof, reconstruction) are task-driven |
+| `virtual_lab` | Team and individual scientist meetings where talks, summaries, and merges are native materials, coordinated through speaking tasks |
+| `storm` | Multi-perspective survey: interviews and retrieval, outline drafting, section writing, and evidence verification through eleven research task types |
+| `sciagents` | Knowledge-graph-driven scientific hypothesis generation, critique, modeling, and experimental suggestions across six task types covering twelve scientific stages |
+| `aletheia` | Mathematical proof generation, independent verification, and revision with an attempt cap, driven by three tasks in a generate–verify–revise loop |
+| `paper-simplification` | Section-by-section simplification of a mathematical paper with independent review: one task moves between simplify and review stages, and the reviewer reads only manuscript text |
+| `paper-handoffs` | The same flow as task handoffs: the manuscript no longer carries routing fields, a coordinator opens simplify and review tasks, and pinned task inputs reject stale reviews |
 | `software_team` | Software development team: requirements, architecture, implementation, integration, and acceptance |
 | `film_crew` | Short-film production team: script, storyboard, frames, editing, and acceptance |
 | `public_opinion` | Public-opinion analysis team: parallel investigation, evidence follow-up, editing, and report acceptance |
 | `api` | General API example for learning state, proposals, review, and Flows |
 | `research` | General research template illustrating bounded rounds and limits |
 
-The `software_team`, `film_crew`, and `public_opinion` templates include stage, return, and acceptance permissions. Required external tools and dependencies are listed in each template's README and in the [reference configuration guide](docs/reference-profiles.md#工作台团队模板).
+The `software_team`, `film_crew`, and `public_opinion` templates all use the unified `tasks` system with dispatch, rework, and `delivery` acceptance permissions. Required external tools and dependencies are listed in each template's README and in the [reference configuration guide](docs/reference-profiles.md#工作台团队模板).
 
 ## 5. Networked collaboration and host integration
 
@@ -279,6 +281,7 @@ Most detailed guides under `docs/` are currently written in Simplified Chinese, 
 | Installation, templates, and commands | [CLI and project creation](docs/cli.md) |
 | Configuration, roles, handoffs, Flows, and directories | [Configuration guide](docs/configuration.md) |
 | Work items, handoff cards, and watchers | [Workflow: work items and handoff cards](docs/workflow.md#english) |
+| Flat task contracts, stages, and priorities | [Configuration guide](docs/configuration.md), [Task Center and eligibility dispatch](docs/task-center.md) |
 | Material API and queries | [State API](docs/state-api.md) |
 | Permissions, proposals, and message boards | [Permissions](docs/permissions.md), [proposals inside materials](docs/material-proposals.md) |
 | Triggers, execution, and completion | [Tasks and event triggers](docs/triggers.md), [runtime rules](docs/runtime.md), [execution admission](docs/execution-admission.md) |

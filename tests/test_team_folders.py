@@ -35,12 +35,18 @@ class TeamWorkflows(unittest.IsolatedAsyncioTestCase):
         self.addAsyncCleanup(node.close)
         return node
 
-    async def begin(self, n, role):
+    async def begin(self, n, role, task=None):
         await phase_driver.enter(n, role=role)
         await n.runtime.reconcile()
-        instance = next(
-            i for i in n.runtime.list_instances() if i["role_id"] == role and i["status"] == "idle"
-        )
+        candidates = [
+            i
+            for i in n.runtime.list_instances()
+            if i["role_id"] == role
+            and i["status"] == "idle"
+            and (task is None or i.get("task_ref") == task)
+        ]
+        self.assertTrue(candidates, candidates)
+        instance = candidates[0]
         caps = {**CAPS, "model": n.config.deployment["defaults"]["model"]}
         caps["model_admission"] = {**CAPS["model_admission"], "model": caps["model"]}
         run = await n.runtime.prepare_execution(instance["instance_id"], capabilities=caps)
@@ -50,6 +56,41 @@ class TeamWorkflows(unittest.IsolatedAsyncioTestCase):
             eid, {"kind": "started", "report_seq": 1, "handle": "fixture:" + eid}
         )
         return eid
+
+    async def delegate(self, n, eid, role, *, goal, inputs=None, topic=None):
+        data = {"goal": goal}
+        if inputs is not None:
+            data["inputs"] = list(inputs)
+        if topic is not None:
+            data["topic"] = topic
+        result = await self.call(
+            n,
+            eid,
+            "task.delegate",
+            {"rule": role, "fields": {"input": data}},
+        )
+        self.assertEqual("committed", result["status"], result)
+        return {"material": "tasks", "id": result["result"]["record_ids"][0]}
+
+    async def finish_task(
+        self,
+        n,
+        eid,
+        *,
+        summary="受控交付摘要",
+        refs=None,
+        evidence_refs=None,
+        result="done",
+        reason="受控任务完成",
+    ):
+        arguments = {
+            "result": result,
+            "reason": reason,
+            "output": {"summary": summary, "refs": list(refs or [])},
+        }
+        if evidence_refs is not None:
+            arguments["evidence_refs"] = list(evidence_refs)
+        return await self.call(n, eid, "task.reply", arguments)
 
     async def call(self, n, eid, tool, args):
         self.calls += 1
@@ -223,10 +264,15 @@ class TeamWorkflows(unittest.IsolatedAsyncioTestCase):
                 topic = await self.append(
                     n, lead, "discussion", {"body": "交接标准"}, topic_title="第一阶段"
                 )
-                task = await self.append(
-                    n, lead, "tasks", {"goal": "交付首阶段", "stage": stage, "topic": topic, "inputs": [topic]}
+                task = await self.delegate(
+                    n, lead, stage, goal="交付首阶段", topic=topic, inputs=[topic]
                 )
-                worker = await self.begin(n, stage)
+                stored_task = (await self.call(n, lead, "state.get", task))["record"]
+                self.assertEqual(stage, stored_task["domain"]["kind"])
+                self.assertEqual("交付首阶段", stored_task["domain"]["input"]["goal"])
+                self.assertEqual(topic, stored_task["domain"]["input"]["topic"])
+                self.assertEqual([topic], stored_task["domain"]["input"]["inputs"])
+                worker = await self.begin(n, stage, task)
                 file = await self.call(
                     n, worker, "shared.write", {"path": "sources/input.txt", "text": "输出版本"}
                 )
@@ -252,10 +298,32 @@ class TeamWorkflows(unittest.IsolatedAsyncioTestCase):
                     thread_ref=topic,
                     reply_to=topic,
                 )
-                bad = await self.call(n, worker, "state.set_status", {**task, "status": "done"})
+                bad = await self.call(
+                    n,
+                    worker,
+                    "task.reply",
+                    {
+                        "result": "done",
+                        "reason": "受控交付",
+                        "output": {"summary": "初稿", "refs": [result]},
+                    },
+                )
                 self.assertEqual("rejected", bad["status"])
-                done = await self.call(
-                    n, worker, "state.set_status", {**task, "status": "done", "evidence_refs": [result]}
+                self.assertEqual("invalid_arguments", bad["error"]["code"])
+                no_reason = await self.call(
+                    n,
+                    worker,
+                    "task.reply",
+                    {"result": "blocked", "output": {"summary": "缺少条件"}},
+                )
+                self.assertEqual("rejected", no_reason["status"])
+                self.assertEqual("invalid_arguments", no_reason["error"]["code"])
+                done = await self.finish_task(
+                    n,
+                    worker,
+                    summary="初稿",
+                    refs=[result],
+                    evidence_refs=[result],
                 )
                 self.assertEqual("committed", done["status"], done)
                 await n.shared_folder.sync()
@@ -265,8 +333,8 @@ class TeamWorkflows(unittest.IsolatedAsyncioTestCase):
     async def test_parallel_git_branches_merge_and_conflict(self):
         n = await self.start("software_team")
         lead = await self.begin(n, "lead")
-        await self.append(n, lead, "tasks", {"goal": "架构", "stage": "architect"})
-        architect = await self.begin(n, "architect")
+        architect_task = await self.delegate(n, lead, "architect", goal="架构")
+        architect = await self.begin(n, "architect", architect_task)
         await self.call(n, architect, "shared.write", {"path": "spec.txt", "text": "v1"})
         base = await self.call(
             n,
@@ -278,8 +346,8 @@ class TeamWorkflows(unittest.IsolatedAsyncioTestCase):
                 "files": [{"path": "spec.txt", "source": "spec.txt"}],
             },
         )
-        await self.append(n, lead, "tasks", {"goal": "模块", "stage": "developer"})
-        developer = await self.begin(n, "developer")
+        developer_task = await self.delegate(n, lead, "developer", goal="模块")
+        developer = await self.begin(n, "developer", developer_task)
         for name in ("a", "b", "conflict"):
             path = name + ".py"
             await self.call(n, developer, "shared.write", {"path": path, "text": name})
@@ -290,8 +358,8 @@ class TeamWorkflows(unittest.IsolatedAsyncioTestCase):
                 "files": [{"source": path, "path": "a.py" if name == "conflict" else path}],
             }
             self.assertEqual("committed", (await self.call(n, developer, "git_version", args))["status"])
-        await self.append(n, lead, "tasks", {"goal": "集成", "stage": "integrator"})
-        integrator = await self.begin(n, "integrator")
+        integrator_task = await self.delegate(n, lead, "integrator", goal="集成")
+        integrator = await self.begin(n, "integrator", integrator_task)
         merge = {
             "base": "git/a.bundle",
             "merge": ["git/b.bundle"],
@@ -323,10 +391,15 @@ class TeamWorkflows(unittest.IsolatedAsyncioTestCase):
         )
         sources = []
         for stage in ("news", "media", "insight"):
-            task = await self.append(
-                n, lead, "tasks", {"stage": stage, "goal": "核对该渠道样本", "topic": topic, "inputs": [topic]}
+            task = await self.delegate(
+                n,
+                lead,
+                stage,
+                goal="核对该渠道样本",
+                topic=topic,
+                inputs=[topic],
             )
-            actor = await self.begin(n, stage)
+            actor = await self.begin(n, stage, task)
             evidence = await self.append(
                 n,
                 actor,
@@ -342,13 +415,18 @@ class TeamWorkflows(unittest.IsolatedAsyncioTestCase):
             await self.append(
                 n, actor, "discussion", {"body": "来源与局限已登记", "refs": [evidence]}, thread_ref=topic
             )
-            await self.call(
-                n, actor, "state.set_status", {**task, "status": "done", "evidence_refs": [evidence]}
+            done = await self.finish_task(
+                n,
+                actor,
+                summary="渠道核对完成",
+                refs=[evidence],
+                evidence_refs=[evidence],
             )
-        await self.append(
-            n, lead, "tasks", {"stage": "reporter", "goal": "汇总来源和分歧", "inputs": [topic, *sources]}
+            self.assertEqual("committed", done["status"], done)
+        reporter_task = await self.delegate(
+            n, lead, "reporter", goal="汇总来源和分歧", inputs=[topic, *sources]
         )
-        reporter = await self.begin(n, "reporter")
+        reporter = await self.begin(n, "reporter", reporter_task)
         posts = await self.call(
             n, reporter, "state.query", {"material": "discussion", "thread_ref": topic}
         )
@@ -367,13 +445,13 @@ class TeamWorkflows(unittest.IsolatedAsyncioTestCase):
                 "files": [{"material": "shared_files", "id": f["id"]}],
             },
         )
-        await phase_driver.final_review(n)
         delivery = await self.append(n, lead, "delivery", {"summary": "三路材料齐全", "review": review})
         await self.call(
             n, lead, "state.set_status", {**delivery, "status": "accepted", "evidence_refs": [review]}
         )
         self.assertTrue(n.state.project_complete())
-        phase_driver.verify_archived_goal(n)
+        self.assertNotIn("goal", n.config.states)
+        self.assertEqual({}, n.config.triggers)
 
     async def test_external_shot_uses_existing_job_when_polled(self):
         import httpx
@@ -381,8 +459,8 @@ class TeamWorkflows(unittest.IsolatedAsyncioTestCase):
 
         n = await self.start("film_crew")
         lead = await self.begin(n, "lead")
-        await self.append(n, lead, "tasks", {"goal": "制作动态镜头", "stage": "artist"})
-        artist = await self.begin(n, "artist")
+        artist_task = await self.delegate(n, lead, "artist", goal="制作动态镜头")
+        artist = await self.begin(n, "artist", artist_task)
         calls = []
 
         def provider(request):
@@ -418,15 +496,15 @@ class TeamWorkflows(unittest.IsolatedAsyncioTestCase):
     async def test_two_rendered_shots_produce_movie_and_completion(self):
         n = await self.start("film_crew")
         lead = await self.begin(n, "lead")
-        await self.append(n, lead, "tasks", {"goal": "绘制镜头", "stage": "artist"})
-        artist = await self.begin(n, "artist")
+        artist_task = await self.delegate(n, lead, "artist", goal="绘制镜头")
+        artist = await self.begin(n, "artist", artist_task)
         shots = []
         for i, color in enumerate(["red", "blue"]):
             path = f"shots/{i}.png"
             await self.call(n, artist, "draw_frame", {"output": path, "background": color, "layers": []})
             shots.append({"path": path, "seconds": 0.5})
-        await self.append(n, lead, "tasks", {"goal": "合成成片", "stage": "editor"})
-        editor = await self.begin(n, "editor")
+        editor_task = await self.delegate(n, lead, "editor", goal="合成成片")
+        editor = await self.begin(n, "editor", editor_task)
         r = await self.call(n, editor, "render_movie", {"output": "exports/test.mp4", "shots": shots})
         review = await self.append(
             n,
@@ -439,7 +517,6 @@ class TeamWorkflows(unittest.IsolatedAsyncioTestCase):
                 "movie": {"material": "shared_files", "id": r["file"]["id"]},
             },
         )
-        await phase_driver.final_review(n)
         finish = await self.append(n, lead, "delivery", {"summary": "成片与输入复核", "review": review})
         self.assertEqual(
             "committed",
@@ -455,4 +532,4 @@ class TeamWorkflows(unittest.IsolatedAsyncioTestCase):
         await n.shared_folder.sync()
         self.assertIn(b"ftyp", (n.shared_folder.root / "exports/test.mp4").read_bytes()[:64])
         self.assertTrue(n.state.project_complete())
-        phase_driver.verify_archived_goal(n)
+        self.assertNotIn("goal", n.config.states)

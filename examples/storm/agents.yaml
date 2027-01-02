@@ -1,7 +1,6 @@
 name: STORM
 project:
   completion:
-    goal: goal
     material: campaign
     where:
       status: completed
@@ -52,81 +51,699 @@ deployment:
       max_concurrent: 4
   defaults:
     model: YOUR_MODEL_ID
-triggers:
-  storm_expert:
-    material: work_items
-    where:
-      domain.role: expert
-      status: pending
-    roles:
-      expert: 1
-  storm_interviewer:
-    material: work_items
-    where:
-      domain.role: interviewer
-      status: pending
-    roles:
-      interviewer: 1
-  storm_lead_writer:
-    material: work_items
-    where:
-      domain.role: lead_writer
-      status: pending
-    roles:
-      lead_writer: 1
-  storm_outline_drafter:
-    material: work_items
-    where:
-      domain.role: outline_drafter
-      status: pending
-    roles:
-      outline_drafter: 1
-  storm_outline_refiner:
-    material: work_items
-    where:
-      domain.role: outline_refiner
-      status: pending
-    roles:
-      outline_refiner: 1
-  storm_perspectives:
-    material: work_items
-    where:
-      domain.role: perspectives
-      status: pending
-    roles:
-      perspectives: 1
-  storm_polisher:
-    material: work_items
-    where:
-      domain.role: polisher
-      status: pending
-    roles:
-      polisher: 1
-  storm_query_writer:
-    material: work_items
-    where:
-      domain.role: query_writer
-      status: pending
-    roles:
-      query_writer: 1
-  storm_related_topics:
-    material: work_items
-    where:
-      domain.role: related_topics
-      status: pending
-    roles:
-      related_topics: 1
-  storm_section_writer:
-    material: work_items
-    where:
-      domain.role: section_writer
-      status: pending
-    roles:
-      section_writer: 1
-  storm_interviewer_plain:
-    material: work_items
-    where:
-      domain.role: interviewer_plain
-      status: pending
-    roles:
-      interviewer_plain: 1
+tasks:
+  material: tasks
+  types:
+    related_topics:
+      title: 相关主题建议
+      description: STORM 科研阶段任务：相关主题建议；由协调者按研究边界准备输入，承办角色保存结果并提交任务阶段结论。
+      assignee: related_topics
+      dispatch: dedicated
+      preemptible: false
+      initial_priority: P2
+      create_roles:
+      - coordinator
+      input:
+        instruction:
+          type: string
+          required: true
+          description: 目标、适用的限制、缺失信息及要求的结果；不赋予额外权限。
+        topic:
+          type: string
+          required: true
+          description: 固定研究主题。
+        perspective:
+          type: string
+          required: true
+          description: 本任务的研究视角；通用步骤可为空。
+        turn:
+          type: integer
+          required: true
+          minimum: 0
+          description: 该视角内轮次；非访谈步骤使用 0。
+        input_text:
+          type: string
+          required: true
+          description: 协调者从 input_refs 忠实选取的必要前序文本；新视角不得混入其它视角或下游稿件。
+        evidence_text:
+          type: string
+          required: true
+          description: 按 source_refs 同序复制本步骤实际选定的来源摘录、标题、URL、版本与限制；无来源时为空。
+        input_refs:
+          type: array
+          items: record_ref
+          required: true
+          description: 本步需要的原生前序结果引用；不能把摘要替代需要核验的原文。
+        source_refs:
+          type: array
+          items: record_ref
+          required: true
+          description: 本步实际选取的 sources 记录；顺序即本稿局部引用编号，编号不产生证据。
+      result:
+        summary:
+          type: string
+          required: true
+          description: 本次任务完成或阻塞的摘要；完整科研产物仍保存在 results 记录中。
+        result_refs:
+          type: array
+          items: record_ref
+          required: false
+          description: 本执行写入或实际依据的 results 记录引用；blocked 时可省略。
+      outcomes:
+        done:
+          complete: done
+          require_evidence: true
+          evidence_must_be_written: true
+        blocked:
+          complete: blocked
+          require_reason: true
+    perspectives:
+      title: 研究视角生成
+      description: STORM 科研阶段任务：研究视角生成；由协调者按研究边界准备输入，承办角色保存结果并提交任务阶段结论。
+      assignee: perspectives
+      dispatch: dedicated
+      preemptible: false
+      initial_priority: P2
+      create_roles:
+      - coordinator
+      input:
+        instruction:
+          type: string
+          required: true
+          description: 目标、适用的限制、缺失信息及要求的结果；不赋予额外权限。
+        topic:
+          type: string
+          required: true
+          description: 固定研究主题。
+        perspective:
+          type: string
+          required: true
+          description: 本任务的研究视角；通用步骤可为空。
+        turn:
+          type: integer
+          required: true
+          minimum: 0
+          description: 该视角内轮次；非访谈步骤使用 0。
+        input_text:
+          type: string
+          required: true
+          description: 协调者从 input_refs 忠实选取的必要前序文本；新视角不得混入其它视角或下游稿件。
+        evidence_text:
+          type: string
+          required: true
+          description: 按 source_refs 同序复制本步骤实际选定的来源摘录、标题、URL、版本与限制；无来源时为空。
+        input_refs:
+          type: array
+          items: record_ref
+          required: true
+          description: 本步需要的原生前序结果引用；不能把摘要替代需要核验的原文。
+        source_refs:
+          type: array
+          items: record_ref
+          required: true
+          description: 本步实际选取的 sources 记录；顺序即本稿局部引用编号，编号不产生证据。
+      result:
+        summary:
+          type: string
+          required: true
+          description: 本次任务完成或阻塞的摘要；完整科研产物仍保存在 results 记录中。
+        result_refs:
+          type: array
+          items: record_ref
+          required: false
+          description: 本执行写入或实际依据的 results 记录引用；blocked 时可省略。
+      outcomes:
+        done:
+          complete: done
+          require_evidence: true
+          evidence_must_be_written: true
+        blocked:
+          complete: blocked
+          require_reason: true
+    interviewer:
+      title: 视角访谈提问
+      description: STORM 科研阶段任务：视角访谈提问；由协调者按研究边界准备输入，承办角色保存结果并提交任务阶段结论。
+      assignee: interviewer
+      dispatch: dedicated
+      preemptible: false
+      initial_priority: P2
+      create_roles:
+      - coordinator
+      input:
+        instruction:
+          type: string
+          required: true
+          description: 目标、适用的限制、缺失信息及要求的结果；不赋予额外权限。
+        topic:
+          type: string
+          required: true
+          description: 固定研究主题。
+        perspective:
+          type: string
+          required: true
+          description: 本任务的研究视角；通用步骤可为空。
+        turn:
+          type: integer
+          required: true
+          minimum: 0
+          description: 该视角内轮次；非访谈步骤使用 0。
+        input_text:
+          type: string
+          required: true
+          description: 协调者从 input_refs 忠实选取的必要前序文本；新视角不得混入其它视角或下游稿件。
+        evidence_text:
+          type: string
+          required: true
+          description: 按 source_refs 同序复制本步骤实际选定的来源摘录、标题、URL、版本与限制；无来源时为空。
+        input_refs:
+          type: array
+          items: record_ref
+          required: true
+          description: 本步需要的原生前序结果引用；不能把摘要替代需要核验的原文。
+        source_refs:
+          type: array
+          items: record_ref
+          required: true
+          description: 本步实际选取的 sources 记录；顺序即本稿局部引用编号，编号不产生证据。
+      result:
+        summary:
+          type: string
+          required: true
+          description: 本次任务完成或阻塞的摘要；完整科研产物仍保存在 results 记录中。
+        result_refs:
+          type: array
+          items: record_ref
+          required: false
+          description: 本执行写入或实际依据的 results 记录引用；blocked 时可省略。
+      outcomes:
+        done:
+          complete: done
+          require_evidence: true
+          evidence_must_be_written: true
+        blocked:
+          complete: blocked
+          require_reason: true
+    interviewer_plain:
+      title: 无视角访谈提问
+      description: STORM 科研阶段任务：无视角访谈提问；由协调者按研究边界准备输入，承办角色保存结果并提交任务阶段结论。
+      assignee: interviewer_plain
+      dispatch: dedicated
+      preemptible: false
+      initial_priority: P2
+      create_roles:
+      - coordinator
+      input:
+        instruction:
+          type: string
+          required: true
+          description: 目标、适用的限制、缺失信息及要求的结果；不赋予额外权限。
+        topic:
+          type: string
+          required: true
+          description: 固定研究主题。
+        perspective:
+          type: string
+          required: true
+          description: 本任务的研究视角；通用步骤可为空。
+        turn:
+          type: integer
+          required: true
+          minimum: 0
+          description: 该视角内轮次；非访谈步骤使用 0。
+        input_text:
+          type: string
+          required: true
+          description: 协调者从 input_refs 忠实选取的必要前序文本；新视角不得混入其它视角或下游稿件。
+        evidence_text:
+          type: string
+          required: true
+          description: 按 source_refs 同序复制本步骤实际选定的来源摘录、标题、URL、版本与限制；无来源时为空。
+        input_refs:
+          type: array
+          items: record_ref
+          required: true
+          description: 本步需要的原生前序结果引用；不能把摘要替代需要核验的原文。
+        source_refs:
+          type: array
+          items: record_ref
+          required: true
+          description: 本步实际选取的 sources 记录；顺序即本稿局部引用编号，编号不产生证据。
+      result:
+        summary:
+          type: string
+          required: true
+          description: 本次任务完成或阻塞的摘要；完整科研产物仍保存在 results 记录中。
+        result_refs:
+          type: array
+          items: record_ref
+          required: false
+          description: 本执行写入或实际依据的 results 记录引用；blocked 时可省略。
+      outcomes:
+        done:
+          complete: done
+          require_evidence: true
+          evidence_must_be_written: true
+        blocked:
+          complete: blocked
+          require_reason: true
+    query_writer:
+      title: 检索词生成
+      description: STORM 科研阶段任务：检索词生成；由协调者按研究边界准备输入，承办角色保存结果并提交任务阶段结论。
+      assignee: query_writer
+      dispatch: dedicated
+      preemptible: false
+      initial_priority: P2
+      create_roles:
+      - coordinator
+      input:
+        instruction:
+          type: string
+          required: true
+          description: 目标、适用的限制、缺失信息及要求的结果；不赋予额外权限。
+        topic:
+          type: string
+          required: true
+          description: 固定研究主题。
+        perspective:
+          type: string
+          required: true
+          description: 本任务的研究视角；通用步骤可为空。
+        turn:
+          type: integer
+          required: true
+          minimum: 0
+          description: 该视角内轮次；非访谈步骤使用 0。
+        input_text:
+          type: string
+          required: true
+          description: 协调者从 input_refs 忠实选取的必要前序文本；新视角不得混入其它视角或下游稿件。
+        evidence_text:
+          type: string
+          required: true
+          description: 按 source_refs 同序复制本步骤实际选定的来源摘录、标题、URL、版本与限制；无来源时为空。
+        input_refs:
+          type: array
+          items: record_ref
+          required: true
+          description: 本步需要的原生前序结果引用；不能把摘要替代需要核验的原文。
+        source_refs:
+          type: array
+          items: record_ref
+          required: true
+          description: 本步实际选取的 sources 记录；顺序即本稿局部引用编号，编号不产生证据。
+      result:
+        summary:
+          type: string
+          required: true
+          description: 本次任务完成或阻塞的摘要；完整科研产物仍保存在 results 记录中。
+        result_refs:
+          type: array
+          items: record_ref
+          required: false
+          description: 本执行写入或实际依据的 results 记录引用；blocked 时可省略。
+      outcomes:
+        done:
+          complete: done
+          require_evidence: true
+          evidence_must_be_written: true
+        blocked:
+          complete: blocked
+          require_reason: true
+    expert:
+      title: 基于证据回答
+      description: STORM 科研阶段任务：基于证据回答；由协调者按研究边界准备输入，承办角色保存结果并提交任务阶段结论。
+      assignee: expert
+      dispatch: dedicated
+      preemptible: false
+      initial_priority: P2
+      create_roles:
+      - coordinator
+      input:
+        instruction:
+          type: string
+          required: true
+          description: 目标、适用的限制、缺失信息及要求的结果；不赋予额外权限。
+        topic:
+          type: string
+          required: true
+          description: 固定研究主题。
+        perspective:
+          type: string
+          required: true
+          description: 本任务的研究视角；通用步骤可为空。
+        turn:
+          type: integer
+          required: true
+          minimum: 0
+          description: 该视角内轮次；非访谈步骤使用 0。
+        input_text:
+          type: string
+          required: true
+          description: 协调者从 input_refs 忠实选取的必要前序文本；新视角不得混入其它视角或下游稿件。
+        evidence_text:
+          type: string
+          required: true
+          description: 按 source_refs 同序复制本步骤实际选定的来源摘录、标题、URL、版本与限制；无来源时为空。
+        input_refs:
+          type: array
+          items: record_ref
+          required: true
+          description: 本步需要的原生前序结果引用；不能把摘要替代需要核验的原文。
+        source_refs:
+          type: array
+          items: record_ref
+          required: true
+          description: 本步实际选取的 sources 记录；顺序即本稿局部引用编号，编号不产生证据。
+      result:
+        summary:
+          type: string
+          required: true
+          description: 本次任务完成或阻塞的摘要；完整科研产物仍保存在 results 记录中。
+        result_refs:
+          type: array
+          items: record_ref
+          required: false
+          description: 本执行写入或实际依据的 results 记录引用；blocked 时可省略。
+      outcomes:
+        done:
+          complete: done
+          require_evidence: true
+          evidence_must_be_written: true
+        blocked:
+          complete: blocked
+          require_reason: true
+    outline_drafter:
+      title: 初步提纲
+      description: STORM 科研阶段任务：初步提纲；由协调者按研究边界准备输入，承办角色保存结果并提交任务阶段结论。
+      assignee: outline_drafter
+      dispatch: dedicated
+      preemptible: false
+      initial_priority: P2
+      create_roles:
+      - coordinator
+      input:
+        instruction:
+          type: string
+          required: true
+          description: 目标、适用的限制、缺失信息及要求的结果；不赋予额外权限。
+        topic:
+          type: string
+          required: true
+          description: 固定研究主题。
+        perspective:
+          type: string
+          required: true
+          description: 本任务的研究视角；通用步骤可为空。
+        turn:
+          type: integer
+          required: true
+          minimum: 0
+          description: 该视角内轮次；非访谈步骤使用 0。
+        input_text:
+          type: string
+          required: true
+          description: 协调者从 input_refs 忠实选取的必要前序文本；新视角不得混入其它视角或下游稿件。
+        evidence_text:
+          type: string
+          required: true
+          description: 按 source_refs 同序复制本步骤实际选定的来源摘录、标题、URL、版本与限制；无来源时为空。
+        input_refs:
+          type: array
+          items: record_ref
+          required: true
+          description: 本步需要的原生前序结果引用；不能把摘要替代需要核验的原文。
+        source_refs:
+          type: array
+          items: record_ref
+          required: true
+          description: 本步实际选取的 sources 记录；顺序即本稿局部引用编号，编号不产生证据。
+      result:
+        summary:
+          type: string
+          required: true
+          description: 本次任务完成或阻塞的摘要；完整科研产物仍保存在 results 记录中。
+        result_refs:
+          type: array
+          items: record_ref
+          required: false
+          description: 本执行写入或实际依据的 results 记录引用；blocked 时可省略。
+      outcomes:
+        done:
+          complete: done
+          require_evidence: true
+          evidence_must_be_written: true
+        blocked:
+          complete: blocked
+          require_reason: true
+    outline_refiner:
+      title: 访谈后提纲修订
+      description: STORM 科研阶段任务：访谈后提纲修订；由协调者按研究边界准备输入，承办角色保存结果并提交任务阶段结论。
+      assignee: outline_refiner
+      dispatch: dedicated
+      preemptible: false
+      initial_priority: P2
+      create_roles:
+      - coordinator
+      input:
+        instruction:
+          type: string
+          required: true
+          description: 目标、适用的限制、缺失信息及要求的结果；不赋予额外权限。
+        topic:
+          type: string
+          required: true
+          description: 固定研究主题。
+        perspective:
+          type: string
+          required: true
+          description: 本任务的研究视角；通用步骤可为空。
+        turn:
+          type: integer
+          required: true
+          minimum: 0
+          description: 该视角内轮次；非访谈步骤使用 0。
+        input_text:
+          type: string
+          required: true
+          description: 协调者从 input_refs 忠实选取的必要前序文本；新视角不得混入其它视角或下游稿件。
+        evidence_text:
+          type: string
+          required: true
+          description: 按 source_refs 同序复制本步骤实际选定的来源摘录、标题、URL、版本与限制；无来源时为空。
+        input_refs:
+          type: array
+          items: record_ref
+          required: true
+          description: 本步需要的原生前序结果引用；不能把摘要替代需要核验的原文。
+        source_refs:
+          type: array
+          items: record_ref
+          required: true
+          description: 本步实际选取的 sources 记录；顺序即本稿局部引用编号，编号不产生证据。
+      result:
+        summary:
+          type: string
+          required: true
+          description: 本次任务完成或阻塞的摘要；完整科研产物仍保存在 results 记录中。
+        result_refs:
+          type: array
+          items: record_ref
+          required: false
+          description: 本执行写入或实际依据的 results 记录引用；blocked 时可省略。
+      outcomes:
+        done:
+          complete: done
+          require_evidence: true
+          evidence_must_be_written: true
+        blocked:
+          complete: blocked
+          require_reason: true
+    section_writer:
+      title: 分节写作
+      description: STORM 科研阶段任务：分节写作；由协调者按研究边界准备输入，承办角色保存结果并提交任务阶段结论。
+      assignee: section_writer
+      dispatch: dedicated
+      preemptible: false
+      initial_priority: P2
+      create_roles:
+      - coordinator
+      input:
+        instruction:
+          type: string
+          required: true
+          description: 目标、适用的限制、缺失信息及要求的结果；不赋予额外权限。
+        topic:
+          type: string
+          required: true
+          description: 固定研究主题。
+        perspective:
+          type: string
+          required: true
+          description: 本任务的研究视角；通用步骤可为空。
+        turn:
+          type: integer
+          required: true
+          minimum: 0
+          description: 该视角内轮次；非访谈步骤使用 0。
+        input_text:
+          type: string
+          required: true
+          description: 协调者从 input_refs 忠实选取的必要前序文本；新视角不得混入其它视角或下游稿件。
+        evidence_text:
+          type: string
+          required: true
+          description: 按 source_refs 同序复制本步骤实际选定的来源摘录、标题、URL、版本与限制；无来源时为空。
+        input_refs:
+          type: array
+          items: record_ref
+          required: true
+          description: 本步需要的原生前序结果引用；不能把摘要替代需要核验的原文。
+        source_refs:
+          type: array
+          items: record_ref
+          required: true
+          description: 本步实际选取的 sources 记录；顺序即本稿局部引用编号，编号不产生证据。
+      result:
+        summary:
+          type: string
+          required: true
+          description: 本次任务完成或阻塞的摘要；完整科研产物仍保存在 results 记录中。
+        result_refs:
+          type: array
+          items: record_ref
+          required: false
+          description: 本执行写入或实际依据的 results 记录引用；blocked 时可省略。
+      outcomes:
+        done:
+          complete: done
+          require_evidence: true
+          evidence_must_be_written: true
+        blocked:
+          complete: blocked
+          require_reason: true
+    lead_writer:
+      title: 导言写作
+      description: STORM 科研阶段任务：导言写作；由协调者按研究边界准备输入，承办角色保存结果并提交任务阶段结论。
+      assignee: lead_writer
+      dispatch: dedicated
+      preemptible: false
+      initial_priority: P2
+      create_roles:
+      - coordinator
+      input:
+        instruction:
+          type: string
+          required: true
+          description: 目标、适用的限制、缺失信息及要求的结果；不赋予额外权限。
+        topic:
+          type: string
+          required: true
+          description: 固定研究主题。
+        perspective:
+          type: string
+          required: true
+          description: 本任务的研究视角；通用步骤可为空。
+        turn:
+          type: integer
+          required: true
+          minimum: 0
+          description: 该视角内轮次；非访谈步骤使用 0。
+        input_text:
+          type: string
+          required: true
+          description: 协调者从 input_refs 忠实选取的必要前序文本；新视角不得混入其它视角或下游稿件。
+        evidence_text:
+          type: string
+          required: true
+          description: 按 source_refs 同序复制本步骤实际选定的来源摘录、标题、URL、版本与限制；无来源时为空。
+        input_refs:
+          type: array
+          items: record_ref
+          required: true
+          description: 本步需要的原生前序结果引用；不能把摘要替代需要核验的原文。
+        source_refs:
+          type: array
+          items: record_ref
+          required: true
+          description: 本步实际选取的 sources 记录；顺序即本稿局部引用编号，编号不产生证据。
+      result:
+        summary:
+          type: string
+          required: true
+          description: 本次任务完成或阻塞的摘要；完整科研产物仍保存在 results 记录中。
+        result_refs:
+          type: array
+          items: record_ref
+          required: false
+          description: 本执行写入或实际依据的 results 记录引用；blocked 时可省略。
+      outcomes:
+        done:
+          complete: done
+          require_evidence: true
+          evidence_must_be_written: true
+        blocked:
+          complete: blocked
+          require_reason: true
+    polisher:
+      title: 去重润色
+      description: STORM 科研阶段任务：去重润色；由协调者按研究边界准备输入，承办角色保存结果并提交任务阶段结论。
+      assignee: polisher
+      dispatch: dedicated
+      preemptible: false
+      initial_priority: P2
+      create_roles:
+      - coordinator
+      input:
+        instruction:
+          type: string
+          required: true
+          description: 目标、适用的限制、缺失信息及要求的结果；不赋予额外权限。
+        topic:
+          type: string
+          required: true
+          description: 固定研究主题。
+        perspective:
+          type: string
+          required: true
+          description: 本任务的研究视角；通用步骤可为空。
+        turn:
+          type: integer
+          required: true
+          minimum: 0
+          description: 该视角内轮次；非访谈步骤使用 0。
+        input_text:
+          type: string
+          required: true
+          description: 协调者从 input_refs 忠实选取的必要前序文本；新视角不得混入其它视角或下游稿件。
+        evidence_text:
+          type: string
+          required: true
+          description: 按 source_refs 同序复制本步骤实际选定的来源摘录、标题、URL、版本与限制；无来源时为空。
+        input_refs:
+          type: array
+          items: record_ref
+          required: true
+          description: 本步需要的原生前序结果引用；不能把摘要替代需要核验的原文。
+        source_refs:
+          type: array
+          items: record_ref
+          required: true
+          description: 本步实际选取的 sources 记录；顺序即本稿局部引用编号，编号不产生证据。
+      result:
+        summary:
+          type: string
+          required: true
+          description: 本次任务完成或阻塞的摘要；完整科研产物仍保存在 results 记录中。
+        result_refs:
+          type: array
+          items: record_ref
+          required: false
+          description: 本执行写入或实际依据的 results 记录引用；blocked 时可省略。
+      outcomes:
+        done:
+          complete: done
+          require_evidence: true
+          evidence_must_be_written: true
+        blocked:
+          complete: blocked
+          require_reason: true

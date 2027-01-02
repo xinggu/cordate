@@ -13,6 +13,7 @@ domain_fields:
     minItems: 1
     reference_where:
       material: facts
+      record_type: node
       record_state: active
       status: verified
   kind:

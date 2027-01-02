@@ -35,7 +35,7 @@ domain_fields:
     - dependency
   task_ref:
     type: record_ref
-    description: 产生该笔记的科学探索任务；外部输入的笔记可省略。
+    description: 产生该笔记的绑定 tasks 探索任务；外部输入的笔记可省略。
   detailed_summary:
     type: string
     description: 上游 detailedSummary：需要更多适用条件时读取的详细索引，保留全部限制。

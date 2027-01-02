@@ -115,6 +115,38 @@ def bound_topic(service, acl, material):
         visible = acl.read(task["material"], row)
         fields = acl.definition(task["material"])["domain_fields"]
         domain = visible.get("domain", {})
+        # Task-system records carry their contract inputs under domain.input.
+        # If the task type declares a record reference to this board, that
+        # input is the execution's single assigned topic.
+        task_spec = getattr(service.config, "tasks", None)
+        if (
+            isinstance(task_spec, dict)
+            and task_spec.get("material") == task["material"]
+        ):
+            type_def = (task_spec.get("types") or {}).get(domain.get("kind"))
+            contract = type_def.get("input") if isinstance(type_def, dict) else None
+            supplied = domain.get("input")
+            if isinstance(contract, dict) and isinstance(supplied, dict):
+                candidates = []
+                for name, field in contract.items():
+                    where = field.get("reference_where") if isinstance(field, dict) else None
+                    ref = supplied.get(name)
+                    if (
+                        isinstance(field, dict)
+                        and field.get("type") == "record_ref"
+                        and isinstance(where, dict)
+                        and where.get("material") == material
+                        and isinstance(ref, dict)
+                        and ref.get("material") == material
+                        and isinstance(ref.get("id"), str)
+                    ):
+                        candidates.append((name, ref))
+                chosen = next(
+                    (ref for name, ref in candidates if name == "topic"),
+                    candidates[0][1] if len(candidates) == 1 else None,
+                )
+                if chosen is not None:
+                    return canonical(service, acl, material, chosen)
         if row.get("_board_assignment") or "topic" in row.get("domain", {}):
             ref = domain.get("topic")
             if (

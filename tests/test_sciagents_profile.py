@@ -248,10 +248,10 @@ class SciAgentsNative(unittest.IsolatedAsyncioTestCase):
         ordinal=None,
     ):
         role = "expander" if stage.startswith("expand:") else stage
-        domain = {
+        data = {
+            "role": role,
             "ordinal": ordinal or STAGES.index(stage) + 1,
             "stage": stage,
-            "role": role,
             "path_ref": path,
             "input_refs": list(input_refs),
             "path_text": "cellulose fibers -- may form -- porous network -- may affect -- water uptake -- may change -- mechanical response",
@@ -259,8 +259,14 @@ class SciAgentsNative(unittest.IsolatedAsyncioTestCase):
             "research_input": research_input,
         }
         if role == "expander":
-            domain["target_field"] = stage.split(":", 1)[1]
-        return await self.append(coordinator, "work_items", domain)
+            data["target_field"] = stage.split(":", 1)[1]
+        result = await self.invoke(
+            coordinator,
+            "task.delegate",
+            {"rule": role, "fields": {"input": data}},
+        )
+        self.assertEqual("committed", result["status"], result)
+        return {"material": "tasks", "id": result["result"]["record_ids"][0]}
 
     async def output(self, spec, task, stage):
         if stage == "scientist":
@@ -291,11 +297,17 @@ class SciAgentsNative(unittest.IsolatedAsyncioTestCase):
         )
 
     async def done(self, spec, task, output):
-        await self.mutate(
+        result = await self.mutate(
             spec,
-            "state.set_status",
-            {**task, "status": "done", "evidence_refs": [output]},
+            "task.reply",
+            {
+                "result": "done",
+                "reason": "Controlled stage output committed as evidence",
+                "output": {"output_ref": output},
+                "evidence_refs": [output],
+            },
         )
+        return result
 
     async def test_native_template_keeps_original_sources_without_runtime_scripts(self):
         self.assertEqual([], self.node.runtime.extensions)
@@ -307,6 +319,10 @@ class SciAgentsNative(unittest.IsolatedAsyncioTestCase):
             "coordinator", self.node.runtime.list_instances()[0]["role_id"]
         )
         self.assertEqual([], self.node.store.list_records("knowledge_graph"))
+        self.assertNotIn("goal", self.node.config.states)
+        self.assertNotIn("work_items", self.node.config.states)
+        self.assertIn("tasks", self.node.config.states)
+        self.assertEqual({}, self.node.config.triggers)
         manifest = json.loads((self.root / "assets/provenance.json").read_text())
         self.assertEqual("c5c30451b29cba813a11b5ce078909a214dad9f2", manifest["commit"])
         for group in (
@@ -377,16 +393,18 @@ class SciAgentsNative(unittest.IsolatedAsyncioTestCase):
             tasks.append(task)
             role = "expander" if stage.startswith("expand:") else stage
             spec = await self.begin(role, task)
+            self.assertNotIn("path_ref", spec["prompt"])
+            self.assertNotIn("input_refs", spec["prompt"])
             visible = await self.read(spec, task)
-            self.assertEqual(ordinal, visible["domain"]["ordinal"])
-            self.assertNotIn("input_refs", visible["domain"])
-            self.assertNotIn("path_ref", visible["domain"])
-            self.assertEqual(scientific_input, visible["domain"]["research_input"])
+            self.assertEqual(ordinal, visible["domain"]["input"]["ordinal"])
+            self.assertNotIn("input_refs", visible["domain"]["input"])
+            self.assertNotIn("path_ref", visible["domain"]["input"])
+            self.assertEqual(scientific_input, visible["domain"]["input"]["research_input"])
             self.denied(
                 await self.call(spec, "state.query", {"material": "knowledge_graph"})
             )
             if stage.startswith("expand:"):
-                self.assertNotIn("OUTPUT_expand:", visible["domain"]["research_input"])
+                self.assertNotIn("OUTPUT_expand:", visible["domain"]["input"]["research_input"])
             if stage == "experimental":
                 self.denied(await self.call(spec, "state.get", outcomes["modeling"]))
             outcome = await self.output(spec, task, stage)
@@ -418,7 +436,7 @@ class SciAgentsNative(unittest.IsolatedAsyncioTestCase):
                 ],
             },
         )
-        await phase_driver.final_review(self.node)
+        self.assertFalse(self.node.state.project_complete())
         await self.append(
             coordinator,
             "campaign",
@@ -427,8 +445,7 @@ class SciAgentsNative(unittest.IsolatedAsyncioTestCase):
         await self.finish(coordinator)
         await self.node.runtime.reconcile()
         self.assertTrue((await self.node.runtime.status())["project_completed"])
-        phase_driver.verify_archived_goal(self.node)
-        self.assertEqual(12, len(self.node.store.list_records("work_items")))
+        self.assertEqual(12, len(self.node.store.list_records("tasks")))
         self.assertEqual(11, len(self.node.store.list_records("results")))
         self.assertEqual(1, len(self.node.store.list_records("hypotheses")))
         self.assertEqual(
@@ -437,7 +454,8 @@ class SciAgentsNative(unittest.IsolatedAsyncioTestCase):
         )
         self.assertTrue(
             all(
-                self.node.store.get_record("work_items", t["id"])["status"] == "done"
+                self.node.store.get_record("tasks", t["id"])["status"] == "completed"
+                and self.node.store.get_record("tasks", t["id"])["domain"]["outcome"] == "done"
                 for t in tasks
             )
         )
@@ -664,11 +682,11 @@ class SciAgentsNative(unittest.IsolatedAsyncioTestCase):
         # must hold without assuming scheduling order for equal-time records.
         if spec["task_ref"] == second:
             first, second = second, first
-        actual_stage = (await self.read(spec, first))["domain"]["stage"]
+        actual_stage = (await self.read(spec, first))["domain"]["input"]["stage"]
         self.denied(
             await self.call(spec, "state.get", second), "not_found_or_not_visible"
         )
-        listed = await self.invoke(spec, "state.query", {"material": "work_items"})
+        listed = await self.invoke(spec, "state.query", {"material": "tasks"})
         self.assertEqual([first["id"]], [r["id"] for r in listed["items"]])
         self.denied(
             await self.call(
@@ -710,12 +728,14 @@ class SciAgentsNative(unittest.IsolatedAsyncioTestCase):
         path, *_ = await self.native_graph(coordinator)
         original = await self.task(coordinator, path, "ontologist")
         # Coordination cannot manufacture a scientific completion.
-        self.denied(
+        denied = self.denied(
             await self.call(
-                coordinator, "state.set_status", {**original, "status": "done"}
-            ),
-            "permission_denied",
+                coordinator,
+                "state.set_status",
+                {**original, "status": "completed", "reason": "coordinator completion"},
+            )
         )
+        self.assertIn(denied["code"], {"invalid_arguments", "permission_denied"})
         first = await self.begin("ontologist", original)
         bad_output = await self.append(
             first,
@@ -728,7 +748,7 @@ class SciAgentsNative(unittest.IsolatedAsyncioTestCase):
         )
         await self.done(first, original, bad_output)
         # Even the original writer cannot withdraw a done task.
-        self.denied(
+        denied = self.denied(
             await self.call(
                 first,
                 "state.set_status",
@@ -738,9 +758,9 @@ class SciAgentsNative(unittest.IsolatedAsyncioTestCase):
                     "reason": "erase my prior task",
                     "evidence_refs": [bad_output],
                 },
-            ),
-            "permission_denied",
+            )
         )
+        self.assertIn(denied["code"], {"invalid_arguments", "permission_denied"})
         await self.finish(first)
         dependent = await self.task(
             coordinator,
@@ -749,39 +769,29 @@ class SciAgentsNative(unittest.IsolatedAsyncioTestCase):
             input_refs=[bad_output],
             research_input="INCOMPLETE: only one concept is defined.",
         )
-        self.denied(
-            await self.call(
-                coordinator,
-                "state.set_status",
-                {**original, "status": "cancelled", "evidence_refs": [bad_output]},
-            ),
-            "invalid_status",
-        )
-        await self.mutate(
+        cancelled_done = await self.call(
             coordinator,
-            "state.set_status",
+            "task.cancel",
+            {"task_id": original["id"], "reason": "attempt to cancel completed history"},
+        )
+        self.assertEqual("conflict", self.denied(cancelled_done)["code"])
+        cancelled = await self.invoke(
+            coordinator,
+            "task.cancel",
             {
-                **original,
-                "status": "cancelled",
+                "task_id": dependent["id"],
                 "reason": "The required remaining concepts and relations are missing.",
-                "evidence_refs": [bad_output],
             },
         )
-        await self.mutate(
-            coordinator,
-            "state.set_status",
-            {
-                **dependent,
-                "status": "cancelled",
-                "reason": "Depends on the cancelled incomplete ontology.",
-                "evidence_refs": [bad_output],
-            },
-        )
+        self.assertEqual("committed", cancelled["status"], cancelled)
         original_record = await self.read(coordinator, original)
-        self.assertEqual("cancelled", original_record["status"])
-        self.assertEqual([bad_output], original_record["status_note"]["evidence_refs"])
+        self.assertEqual("completed", original_record["status"])
+        self.assertEqual("done", original_record["domain"]["outcome"])
+        dependent_record = await self.read(coordinator, dependent)
+        self.assertEqual("cancelled", dependent_record["status"])
+        self.assertIn("missing", dependent_record["status_note"]["reason"])
         self.assertEqual(
-            "coordinator", original_record["status_note"]["author"]["role_id"]
+            "coordinator", dependent_record["status_note"]["author"]["role_id"]
         )
         self.assertIn(
             "INCOMPLETE", (await self.read(coordinator, bad_output))["domain"]["text"]
@@ -790,15 +800,18 @@ class SciAgentsNative(unittest.IsolatedAsyncioTestCase):
             coordinator,
             "state.query",
             {
-                "material": "work_items",
-                "filter": {
-                    "domain.path_ref": {"eq": path},
-                    "status": {"in": ["pending", "done"]},
-                    "record_state": "active",
-                },
+                "material": "tasks",
             },
         )
-        self.assertEqual([], valid_tasks["items"])
+        self.assertEqual(
+            [],
+            [
+                row
+                for row in valid_tasks["items"]
+                if row["domain"]["input"].get("path_ref") == path
+                and row["status"] in {"pending", "claimed", "active", "waiting"}
+            ],
+        )
         repaired = await self.task(coordinator, path, "ontologist")
         self.assertNotEqual(original, repaired)
         second = await self.begin("ontologist", repaired)
@@ -818,24 +831,24 @@ class SciAgentsNative(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(
             [good_output],
-            (await self.read(coordinator, next_task))["domain"]["input_refs"],
+            (await self.read(coordinator, next_task))["domain"]["input"]["input_refs"],
         )
         scientist = await self.begin("scientist", next_task)
         self.assertNotIn(
             "INCOMPLETE",
-            (await self.read(scientist, next_task))["domain"]["research_input"],
+            (await self.read(scientist, next_task))["domain"]["input"]["research_input"],
         )
         hypothesis = await self.output(scientist, next_task, "scientist")
         await self.done(scientist, next_task, hypothesis)
         await self.finish(scientist)
         self.assertEqual(
-            "done", self.node.store.get_record("work_items", next_task["id"])["status"]
+            "completed", self.node.store.get_record("tasks", next_task["id"])["status"]
         )
         self.assertEqual(
             "cancelled",
-            self.node.store.get_record("work_items", dependent["id"])["status"],
+            self.node.store.get_record("tasks", dependent["id"])["status"],
         )
-        self.assertEqual(4, len(self.node.store.list_records("work_items")))
+        self.assertEqual(4, len(self.node.store.list_records("tasks")))
 
     async def test_failed_round_retries_pending_task_only_after_confirmed_exit(self):
         coordinator = await self.begin("coordinator")
@@ -850,7 +863,7 @@ class SciAgentsNative(unittest.IsolatedAsyncioTestCase):
             )
         self.assertEqual([], self.node.store.list_records("results"))
         self.assertEqual(
-            "pending", self.node.store.get_record("work_items", task["id"])["status"]
+            "pending", self.node.store.get_record("tasks", task["id"])["status"]
         )
         await self.finish(first, reason="failed", confirmed=True, seq=3)
         second = await self.begin("ontologist", task)

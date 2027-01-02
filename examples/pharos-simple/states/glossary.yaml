@@ -16,37 +16,18 @@ domain_fields:
     description: 数学语境；同形符号在不同语境下分别建记录，不覆盖。
   source_refs:
     type: array
-    description: 定义来自的事实、定义候选或真实出处；事实通过后登记定义时引用该事实的精确记录。
+    description: 定义来自的事实、定义记录或真实出处；事实通过后登记定义时引用该事实的精确记录。
     items: record_ref
 initial_status: accepted
-proposal:
-  pending: pending
-  returned:
-  - rejected
-  - needs_revision
-offline_append: true
 status_values:
 - accepted
-- pending
-- rejected
-- needs_revision
+- needs_review
 status_transitions:
 - from:
-  - pending
-  to: accepted
-- from:
-  - pending
-  to: rejected
-- from:
-  - pending
-  to: needs_revision
+  - accepted
+  to: needs_review
 status_requirements:
-  accepted:
+  needs_review:
     reason: true
     evidence_refs: true
-  rejected:
-    reason: true
-    evidence_refs: true
-  needs_revision:
-    reason: true
-    evidence_refs: true
+offline_append: true

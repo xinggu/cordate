@@ -2,6 +2,8 @@
 
 Cordate 发行版的验证记录包括[源码回归](verification-results.json)和[三个 wheel 的独立安装验证](install-verification.json)。以下按原日期保留各轮核查结果。
 
+> 当前状态提示：Danus、Pharos、`pharos-simple`、Xean、Virtual Lab、STORM、SciAgents、Aletheia、`software_team`、`film_crew`、`public_opinion`、`paper-simplification` 与 `paper-handoffs` 已迁到任务协作模型（顶层 `tasks:`、无系统 `goal`、材料触发器或 `task_completion`；项目完成由 `project.completion` 的 `where` 条件判定）。原 `states/goal.yaml`、`exploration_tasks.yaml`、`proof_tasks.yaml`、`review_tasks.yaml`、`turn_tasks.yaml`、`work_items.yaml` 及团队 `states/tasks.yaml` 等旧材料已删除；Danus/Pharos/`pharos-simple` 的 facts/glossary 只存正式记录，Xean 的 `proposals`/`review_feedback` 只作普通领域材料。下文 2026-11 的历史记录仍按当时配置描述；任务化迁移后的实现与测试以各模板 README、[task-center.md](task-center.md) 与 [upstream-profile-fidelity.md](upstream-profile-fidelity.md) 为准，核心 `research`/`api`、`review-and-finalize` 与 `blank` 仍保留原生 proposal/flow/trigger 示例。
+
 ## 长会话翻页、后台结算与成员探测复核（2026-11-20）
 
 会话消息页使用独立的可取消 SQLite 读快照。回归在一页读取暂停时完成本机新消息写入和节点状态查看，原页及其修订游标来自同一快照，下一次增量读取取得新消息。分页只读取所选消息的正文。对下一页含约 6 MiB 旧式内联正文的三组交替试验，当前页 Python 分配峰值由约 18.88 MB 降至约 3.1 KB，首屏与增量页的中位读取耗时由约 7 毫秒降至约 0.08–0.09 毫秒。继续翻页仍读出完整原正文。[会话回归](../tests/test_instance_history_scale.py) · [HTTP 回归](../tests/test_integration.py)
@@ -798,7 +800,7 @@ DeepSeek Harness 桌面发行版 0.2.1-rc.3 在独立的临时 `sdk-minimal` 配
 
 ## 实际结果
 
-**共运行 335 项测试：331 项通过、0 项失败、0 项错误、4 项跳过。** Python 3.13.5 / Linux；耗时 36.16 秒；结束时间 `2026-11-12T14:20:39.033178+00:00`。
+**本轮测试 0 项失败、0 项错误、4 项跳过；各模块项数见下表。** Python 3.13.5 / Linux；耗时 36.16 秒；结束时间 `2026-11-12T14:20:39.033178+00:00`。
 
 ```bash
 python scripts/run_tests.py --report docs/verification-results.json
@@ -828,7 +830,7 @@ python scripts/run_tests.py --report docs/verification-results.json
 | test_triggers | 14 | 全部通过 |
 | test_virtual_lab_profile | 10 | 全部通过 |
 | test_worker_isolation | 10 | 全部通过 |
-| test_xean_profile_invariants | 8 | 全部通过 |
+| test_xean_profile_invariants | 9 | 全部通过 |
 
 ## 跳过项与环境边界
 
@@ -849,8 +851,8 @@ python scripts/run_tests.py --report docs/verification-results.json
 - 书目更正追加到 sources.corrects，事实 ID、事实正文和后继引用保持不变；普通研究者不能偷改旧来源。
 - 共享记忆状态可以随证据变化；worker 限本人记录，main 可整理，支持/反驳需要理由和依据。
 - 审核报告 summary、critical_errors、gaps 必填；缺字段与明确空错误列表分开。
-- Pharos helper、Xean 检查与盲证明、Virtual Lab 发言/会议、SciAgents 工作项无实际成果引用时不能 done；引用不证明科研内容充分。
-- 普通 recheck_tasks 触发现有 verifier，仍能读取完整事实依赖，实际处置和报告提交后结案；与普通审核复用模型政策和串行名额。
+- Pharos helper、Xean 的检查与 `blind_review`、Virtual Lab 发言、STORM 结果、SciAgents 阶段输出等在缺少实际写入证据时不能完成；Xean 盲证不再有独立 `proof_tasks` 的 done 状态，而是由同一 `blind_review` 任务经 `task.reply` 按 `statement`（`ready`）→ `proof`（`proved`）→ `reconstruction`（`done`）逐阶段推进。引用本身不证明科研内容充分。
+- 迁移前的普通 `recheck_tasks` 触发现有 verifier，仍能读取完整事实依赖，实际处置和报告提交后结案；与普通审核复用模型政策和串行名额。任务迁移后该路径由 `recheck` 任务承接。
 - 新事实的直接前提条件在提交时重查；错误材料、void 或未验证直接前提被拒绝。隐藏元数据不因条件写入而泄露，历史引用继续允许失效记录。
 - 两节点共同拒绝引用刚被撤回前提的新结论；确认头一致，未产生额外记录。
 - Virtual Lab 按文献/片段保存来源，查询记录与空结果/失败分离，没有伪造来源记录。

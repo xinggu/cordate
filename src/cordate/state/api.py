@@ -27,7 +27,15 @@ from .permissions import (
 )
 from .control import initial_control, apply_control, validate_model_admission
 from .membership import membership_transition
-from . import token_seats, boards, discussion, goal_completion, messages, workflow
+from . import (
+    token_seats,
+    boards,
+    discussion,
+    goal_completion,
+    messages,
+    tasks as task_semantics,
+    workflow,
+)
 from .store import COMPLETION_CHANGE_LIMIT
 from .control_rows import COLLECTIONS, ControlItems, control_changes, has_unfinished_execution
 from .triggers import (
@@ -79,6 +87,7 @@ TOOL_ARGUMENTS = {
             "evidence_refs",
             "expected_status",
             "expected_revision",
+            "output",
         ),
     },
     "state.replace": {
@@ -97,8 +106,43 @@ TOOL_ARGUMENTS = {
         "required": ("material",),
         "allowed": ("material", "selection", "format", "fields"),
     },
+    "state.task_create": {
+        "required": ("material", "kind"),
+        "allowed": ("material", "kind", "input", "target", "priority"),
+    },
+    "state.task_reply": {
+        "required": ("material", "id", "result"),
+        "allowed": (
+            "material",
+            "id",
+            "result",
+            "output",
+            "reason",
+            "evidence_refs",
+            "expected_revision",
+        ),
+    },
+    "state.task_set_priority": {
+        "required": ("material", "id", "priority"),
+        "allowed": (
+            "material",
+            "id",
+            "priority",
+            "reason",
+            "expected_revision",
+        ),
+    },
+    "state.task_resume": {
+        "required": ("material", "id"),
+        "allowed": ("material", "id", "reason", "expected_revision"),
+    },
+    "state.task_cancel": {
+        "required": ("material", "id", "reason"),
+        "allowed": ("material", "id", "reason", "expected_revision"),
+    },
 }
 WRITE_TOOLS = {"update", "board", "append", "set_status", "replace", "invalidate", "propose", discussion.ACTION}
+TASK_ACTIONS = frozenset(task_semantics.TASK_ACTIONS)
 
 
 class LocalCommitter:
@@ -430,6 +474,13 @@ class StateService:
                 result["outcomes"] = outcomes
                 if rule["result"] == "review":
                     result["proposal_review"] = True
+            workflow_spec = workflow.spec(self.config)
+            if workflow_spec and workflow_spec.get("material") == ref["material"]:
+                domain = record.get("domain") if isinstance(record.get("domain"), dict) else {}
+                kind = domain.get("kind")
+                contract = workflow.contract_summary(self.config, kind)
+                if contract:
+                    result["contract"] = contract
             if not include_record:
                 result["record_omitted"] = (
                     "The current flow step excludes source content."
@@ -705,6 +756,40 @@ class StateService:
             fail("invalid_arguments", "id must be a string")
         if "expected_revision" in args and (type(args["expected_revision"]) is not int or args["expected_revision"] < 1):
             fail("invalid_arguments", "expected_revision must identify a submitted version")
+        if "output" in args and not isinstance(args["output"], dict):
+            fail("invalid_arguments", "output must be an object")
+        if tool == "state.task_create":
+            if not isinstance(args["kind"], str) or not args["kind"].strip():
+                fail("invalid_arguments", "kind must be nonempty text")
+            if "input" in args and not isinstance(args["input"], dict):
+                fail("invalid_arguments", "input must be an object")
+            if "target" in args and not isinstance(args["target"], str):
+                fail("invalid_arguments", "target must be text")
+            if "priority" in args and args["priority"] not in {
+                "P0",
+                "P1",
+                "P2",
+                "P3",
+            }:
+                fail("invalid_arguments", "priority must be P0, P1, P2 or P3")
+        if tool == "state.task_reply":
+            if not isinstance(args["result"], str) or not args["result"].strip():
+                fail("invalid_arguments", "result must be a stage outcome string")
+            if "reason" in args and not isinstance(args["reason"], str):
+                fail("invalid_arguments", "reason must be text")
+            refs = args.get("evidence_refs")
+            if refs is not None and not isinstance(refs, list):
+                fail("invalid_arguments", "evidence_refs must be an array")
+        if tool == "state.task_set_priority":
+            if args["priority"] not in {"P0", "P1", "P2", "P3"}:
+                fail("invalid_arguments", "priority must be P0, P1, P2 or P3")
+            if "reason" in args and not isinstance(args["reason"], str):
+                fail("invalid_arguments", "reason must be text")
+        if tool in {"state.task_resume", "state.task_cancel"}:
+            if "reason" in args and not isinstance(args["reason"], str):
+                fail("invalid_arguments", "reason must be text")
+        if tool == "state.task_cancel" and not args["reason"].strip():
+            fail("invalid_arguments", "task.cancel requires a nonempty reason")
 
     async def call(self, tool, args, principal, operation_id=None, *, on_registered=None, task_result=False):
         if self._closing:
@@ -713,7 +798,13 @@ class StateService:
             tool = "state." + tool
         if task_result and tool != "state.set_status":
             fail("invalid_arguments", "A task result must submit a material status")
-        if tool == "state.propose" and not any(s.get("proposal") for s in self.config.states.values()):
+        if (
+            tool == "state.propose"
+            and not any(s.get("proposal") for s in self.config.states.values())
+            and not task_semantics.is_task_material(
+                self.config, args.get("material")
+            )
+        ):
             fail("unknown_tool", "No proposal workflow is configured")
         self._validate_args(tool, args)
         action = tool.split(".")[1]
@@ -721,8 +812,14 @@ class StateService:
             policy = self.node_policy(principal.node_id)
             if policy is not None and principal.kind == "instance" and principal.role_id not in policy["roles"]:
                 fail("permission_denied", "节点 token 未授予这个执行角色")
-            category = ("propose" if action == "propose" else "write"
-                        if action in WRITE_TOOLS and action != discussion.ACTION else "read")
+            category = (
+                "propose"
+                if action == "propose"
+                else "write"
+                if (action in WRITE_TOOLS and action != discussion.ACTION)
+                or action in TASK_ACTIONS
+                else "read"
+            )
             if policy is not None and not policy["materials"].get(args["material"], {}).get(category):
                 fail("permission_denied", "节点 token 未授予这项材料权限")
         schema = self.config.states.get(args.get("material"), {})
@@ -751,7 +848,7 @@ class StateService:
                     if canonical in args and json_value_key(args[alias]) != json_value_key(args[canonical]):
                         fail("invalid_arguments", "Conflicting query aliases")
                     args[canonical] = args.pop(alias)
-        if action in WRITE_TOOLS:
+        if action in WRITE_TOOLS or action in TASK_ACTIONS:
             operation_id = operation_id or new_id("op")
             identity = principal.to_dict()
             intent_hash = digest({"tool":"task.record_result" if task_result else tool, "args":args, "principal":identity})
@@ -786,7 +883,16 @@ class StateService:
                     command["record_id"] = "project_goal"
                 if schema.get("kind") == "message_board" or boards.task_board(schema, self.config.states):
                     command["board_protocol"] = 1
-                if action in ("replace", "update") and "expected_revision" in args:
+                if action in TASK_ACTIONS and action != "task_create":
+                    if "expected_revision" in args:
+                        command["expected_revision"] = command["args"].pop(
+                            "expected_revision"
+                        )
+                    else:
+                        command["expected_revision"] = self.store.record_revision(
+                            material, args["id"], owner
+                        )
+                elif action in ("replace", "update") and "expected_revision" in args:
                     # The ordered command already has a revision precondition.
                     # Encode the reader's version there for existing journal readers.
                     command["expected_revision"] = command["args"].pop("expected_revision")
@@ -1007,6 +1113,11 @@ class StateService:
             self.require_phase(principal.role_id, ex if principal.execution_id else None)
         action = command["action"]
         args = command["args"]
+        if action in TASK_ACTIONS:
+            self._validate_args("state." + action, args)
+            return task_semantics.evaluate_task_action(
+                self, command, acl, principal, itemized=itemized
+            )
         if action in {"task_result", "set_status"} and principal.execution_id and ex.get("trigger"):
             event = self._control()["trigger_events"].get(ex["trigger"]["event_id"], {})
             if event.get("source") == {"material":args.get("material"), "id":args.get("id")}:
@@ -1044,6 +1155,11 @@ class StateService:
         material = args["material"]
         schema = acl.definition(material)
         owner = acl.owner(material)
+        if task_semantics.is_task_material(self.config, material):
+            fail(
+                "invalid_arguments",
+                "任务材料只能通过 task 工具或任务状态命令修改",
+            )
         if command.get("owner") != owner:
             fail("invalid_owner", "State operation does not match the material partition")
         board = schema["kind"]=="message_board"
@@ -1203,6 +1319,35 @@ class StateService:
             if resolved_handoff:
                 acl.read(material, old)
             workflow.validate_outcome(self.config, material, old, args["status"])
+            output = None
+            if "output" in args:
+                if workflow.ticket_material(self.config) != material:
+                    fail("invalid_arguments", "只有 workflow 工单可以提交结构化输出")
+                bound = (
+                    self._control()["executions"].get(principal.execution_id)
+                    if principal.execution_id
+                    else None
+                )
+                if not bound or bound.get("task_ref") != {
+                    "material": material,
+                    "id": old["id"],
+                }:
+                    fail("invalid_arguments", "只有绑定到该工单的执行可以提交结构化输出")
+                if args["status"] in workflow.RESERVED_STATUSES:
+                    fail("invalid_arguments", "保留状态不能提交结构化输出")
+            if (
+                workflow.ticket_material(self.config) == material
+                and args["status"] not in workflow.RESERVED_STATUSES
+            ):
+                output = workflow.validate_output(
+                    self,
+                    material,
+                    old,
+                    args.get("output"),
+                    acl,
+                    owner,
+                    supplied="output" in args,
+                )
             self._status(schema, old, args, acl, material)
             record = copy.deepcopy(old)
             if old.get("record_state") == "proposal":
@@ -1246,6 +1391,9 @@ class StateService:
                 self._reference(ref, acl, owner)
             if note:
                 record["status_note"] = {**note, "author": self._author(principal)}
+            if output is not None:
+                record.setdefault("domain", {})
+                record["domain"]["output"] = copy.deepcopy(output)
             records.append((material, owner, record))
             result["record_ids"] = [record["id"]]
         elif action == "invalidate":
@@ -1383,7 +1531,19 @@ class StateService:
         )
         if record_type not in allowed_types:
             fail("invalid_record", "Record type does not match material kind")
-        self._domain(schema, entry.get("domain", {}), acl, owner)
+        domain = entry.get("domain", {})
+        self._domain(schema, domain, acl, owner)
+        prepared_domain = workflow.prepare_subject_input(self, material, domain)
+        if prepared_domain is not domain:
+            entry = {**entry, "domain": prepared_domain}
+            domain = prepared_domain
+        pins = workflow.validate_entry(self, material, entry, acl, owner)
+        derived_domain = workflow.finalize_subject_input(
+            self, material, domain, acl, owner
+        )
+        if derived_domain is not domain:
+            entry = {**entry, "domain": derived_domain}
+            domain = derived_domain
         if "status" in entry:
             if entry["status"] != schema.get("initial_status"):
                 allowed = schema.get("creation_statuses", [])
@@ -1398,6 +1558,11 @@ class StateService:
             # A new assignment with no explicit topic grants no posting rights, even if its evidence cites posts.
             record["_board_assignment"] = True
         record.setdefault("domain", {})
+        if workflow.ticket_material(self.config) == material:
+            if pins:
+                record["domain"]["pins"] = copy.deepcopy(pins)
+            else:
+                record["domain"].pop("pins", None)
         if record_type == "edge":
             relation = record.get("relation")
             if (
@@ -1647,6 +1812,21 @@ class StateService:
 
 
     def _material_actions(self, material, schema, acl):
+        if task_semantics.is_task_material(self.config, material):
+            # Task lifecycle and framework-owned fields are written only through
+            # task tools/commands; state.* exposes read-only inspection here.
+            actions = []
+            for action in ("get", "query", "export"):
+                try:
+                    s = acl.specs("read", material)
+                    if action == "export" and not all(
+                        x.get("allow_export", False) for x in s
+                    ):
+                        continue
+                    actions.append(action)
+                except ResearchError:
+                    pass
+            return actions, None
         actions = []
         for action in (
             "get",

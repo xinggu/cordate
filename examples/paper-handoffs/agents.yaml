@@ -1,29 +1,107 @@
 name: 数学论文简化 · 工单与交接卡
+project:
+  completion:
+    material: tasks
+    where:
+      domain.kind: review_manuscript
+      domain.outcome: accepted
+      status: completed
+      record_state: active
+    writer_roles:
+    - reviewer
 executors:
-  codex: {kind: codex, options: {protocol: app_server}}
+  codex:
+    kind: codex
+    options:
+      protocol: app_server
 deployment:
   instance_groups:
-    editing: {character: simplifier, max_concurrent: 1}
-    reviewing: {character: reviewer, max_concurrent: 1}
-workflow:
-  tasks:
+    coordination:
+      character: coordinator
+      count: 1
+    editing:
+      character: simplifier
+      max_concurrent: 1
+    reviewing:
+      character: reviewer
+      max_concurrent: 1
+tasks:
+  material: tasks
+  types:
     simplify_manuscript:
+      title: 简化论文稿件
+      description: 按节简化稿件；原地保存工作稿，全部完成后创建独立审核任务并交回改完范围与审核重点。
+      guide: 优先做影响结论的实质简化；不要为了缩短而删掉必要假设、量词和边界情形。只有 Flow 第三步可以修改稿件；工作稿一律原地更新，记录编号不变。
       assignee: simplifier
-      subject: manuscript
-      outcomes: [submitted, blocked]
-      on_result:
-        submitted: review_manuscript
-        blocked: wait
+      dispatch: dedicated
+      preemptible: false
+      initial_priority: P2
+      create_roles:
+      - coordinator
+      - reviewer
+      input:
+        manuscript:
+          type: record_ref
+          required: true
+          pin: true
+          reference_where:
+            material: manuscript
+            record_state: active
+          description: 本次要处理的论文稿件；任务创建时钉住版本，避免在过期稿件上继续提交。
+        review_focus:
+          type: string
+          required: false
+          description: 上一轮独立审核给出的返修重点；首次处理时可省略。
+      result:
+        completion_note:
+          type: string
+          required: true
+          description: 本次改完的范围、已核对的关键步骤与引文、需要审核员重点核对的地方；blocked 时写明待决事项。
+      outcomes:
+        submitted:
+          complete: submitted
+          require_reason: true
+          require_evidence: true
+        blocked:
+          complete: blocked
+          require_reason: true
     review_manuscript:
+      title: 独立审核论文稿件
+      description: 以独立审核员身份核对指定清稿的数学论证与引文，并提交可追溯的审核结论。
+      guide: 独立核对数学论证与引文；简化员的交接说明只作送审背景，不作为正确性依据。审核结论不得写入或改写稿件。
       assignee: reviewer
-      subject: manuscript
-      outcomes: [accepted, revise, author_input]
-      on_result:
-        accepted: finish
-        revise: simplify_manuscript
-        author_input: wait
-  watchers:
-    new_manuscript:
-      material: manuscript
-      where: {status: draft}
-      open: simplify_manuscript
+      dispatch: dedicated
+      preemptible: false
+      initial_priority: P1
+      create_roles:
+      - coordinator
+      - simplifier
+      input:
+        manuscript:
+          type: record_ref
+          required: true
+          pin: true
+          reference_where:
+            material: manuscript
+            record_state: active
+          description: 本次送审的清稿；创建审核任务时钉住精确版本，稿件稍后变化则旧审核不能结案。
+        editor_note:
+          type: string
+          required: true
+          description: 简化员随本次送审提交的交接说明（改完范围与待核重点）。
+      result:
+        finding:
+          type: string
+          required: true
+          description: 本轮审核发现；accepted 时概括核算与核实范围，revise 时逐项写明问题与修复标准，author_input 时写明最小待决问题。
+      outcomes:
+        accepted:
+          complete: accepted
+          require_reason: true
+          require_evidence: true
+        revise:
+          complete: revise
+          require_reason: true
+        author_input:
+          complete: author_input
+          require_reason: true

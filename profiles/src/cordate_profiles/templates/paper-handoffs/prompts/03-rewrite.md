@@ -4,6 +4,8 @@
 
 通读改写后的小节及其前后的段落。用实际逻辑关系连接句子，读者能自然跟上时直接进入下一句。删除模板化的过渡和复述。把本节嵌回完整稿件，其他小节逐字保留，必要的编号、引用及记号联动可一并更正。更新参考文献表。在本步结尾提交。
 
-本轮处理的小节是 remaining 的首项；稿件尚无 remaining 时，先按角色职责建立有序小节表并取首项。对工单指向的 论文稿件 只提交一次更新：读取稿件时用 state.get 并填写工单 domain.subject 给出的记录编号。工具返回 _revision 时，把读到的当前版本号作为 expected_revision 传给 state.update；发生冲突时重新读取。工作稿一律用 state.update 原地更新 text、remaining 和 notes，记录编号不变；只更新你提交的字段，domain.brief 保持原值。
+本轮处理的小节是 `remaining` 的首项；尚无 `remaining` 时先按角色职责建立有序小节表再取首项。稿件引用来自绑定 `simplify_manuscript` 任务的 `domain.input.manuscript`；用 `state.get` 读取稿件，若工具返回版本号可将其作为 `expected_revision` 传给 `state.update`，未返回时直接更新，冲突时重新读取。工作稿一律原地更新 `text`、`remaining`、`notes`，保持 `domain.brief` 原值和记录编号不变。
 
-从 remaining 中移除本轮已处理的小节并保留其他待办，用 state.update 保存工作稿，在 fields 中写入 text、remaining 和 notes。remaining 仍非空时不提交结论，Flow 会继续下一轮处理下一小节。remaining 为空时通读全文，核对前后依赖、正文与摘要、编号及全部引文；若发现需要实质修改的已处理小节，将其列回 remaining 并保存工作稿，本轮不提交结论。全部核对通过后，先用 state.update 把 text 更新为从标题到参考文献的整篇清稿；再调用 task.reply 提交 result: submitted，reason 写明本次工单改完的范围、已核对的关键步骤与引文，以及需要审核员重点核对的地方。正文中不夹带修改日志、上一轮意见或对审查员的指令。若现有条件无法补全数学缺口、关键文献无从核实或需要作者选择，用 state.update 保存完整工作稿，在 notes 中写出位置和待决定事项，本轮不提交 submitted，改用 task.reply 提交 result: blocked，并在 reason 中说明卡在哪里、需要作者或操作员提供什么。
+从 `remaining` 中移除本轮已处理的小节并保留其他待办。仍有待办时用 `state.update` 保存工作稿，不调用 `task.reply`，由 Flow 在下一轮继续。`remaining` 为空时通读全文，核对前后依赖、正文与摘要、编号及全部引文；若发现已处理小节需要实质修改，把它列回 `remaining` 并保存工作稿，本轮不提交。全部核对通过后，用 `state.update` 把 `text` 更新为整篇清稿；先用 `task.delegate` 创建 `review_manuscript` 任务（`input.manuscript` 为当前稿件引用，`input.editor_note` 为交接说明），再调用 `task.reply`：`result="submitted"`，`output` 给出必填 `completion_note`，`reason` 写明改完范围、核对步骤与审核重点，并在 `evidence_refs` 引用当前稿件。
+
+若现有条件无法补全数学缺口、关键文献无从核实或需要作者决定，用 `state.update` 保存完整工作稿并在 `notes` 写明待决事项；调用 `task.reply`：`result="blocked"`，`output` 给出写明待决事项的 `completion_note`，`reason` 说明阻碍和需要作者或操作员提供的内容，不创建审核任务。

@@ -1,22 +1,22 @@
 # v0.21 科研状态完整性修补
 
-本文保留此前修补背景；提案权限、Danus/Pharos 词表回流与审核操作已由 [上游行为核对与迁移](upstream-profile-fidelity.md) 更新。下文描述的普通 proposals 包装列表、可选种子与 read/write 限制不是这两个模板的现行接口。
+本文保留 v0.21 科研状态完整性修补的历史背景。**当前 Danus、Pharos、`pharos-simple`、Xean、Virtual Lab、STORM、SciAgents、Aletheia、`software_team`、`film_crew`、`public_opinion`、`paper-simplification` 与 `paper-handoffs` 均已迁到任务协作模型**：`tasks` 是唯一协作对象，项目完成由 `project.completion` 的 `where` 条件判定。Danus、Pharos、`pharos-simple` 的 `facts` 只存已验证事实（无 proposal）、`glossary` 只存 accepted 定义，报告保存在任务阶段结果中，已删除 `assignments`、`goal`、`helper_tasks`、`helper_results`、`recheck_tasks`、`recheck_reports`、`review_feedback`、`local_memory`（`pharos-simple` 另将 `conjecture_tasks` 合并进 `tasks`）。Xean 删除 `goal`/`exploration_tasks`/`proof_tasks`/`review_tasks`，保留普通 `proposals`/`review_feedback` 领域材料；Virtual Lab 删除 `goal`/`turn_tasks`；STORM 与 SciAgents 删除 `goal`/`work_items`；Aletheia 删除 `goal`/`work`；团队与论文模板删除旧 `goal`/`states/tasks.yaml`/`workflow` 与触发器。下文关于旧 proposal、review_feedback、helper_tasks、recheck_tasks 的现行描述只适用于**尚未迁移的核心 `research`/`api` 等模板或自定义旧配置**；各任务模板的实现见各模板 README 与 [上游行为核对与迁移](upstream-profile-fidelity.md)。
 
-依据用户上传的 v0.20.0 与 2026-11-12 审计，补齐遗漏的科研材料生命周期。主体仍是七个模块、原生 graph/list/message_board、read/write 两种权限和八个 state 工具；六个科研案例不加载项目控制器。原始归档及许可证不改写。
+依据用户上传的 v0.20.0 与 2026-11-12 审计，补齐遗漏的科研材料生命周期。主体仍是七个模块、原生 graph/list/message_board、read/write/propose 权限和 state 工具；v0.21 记录时的六个科研案例不加载项目控制器，当前模板清单见 [参考配置指南](reference-profiles.md)。原始归档及许可证不改写。
 
 ## 审计发现与实际改动
 
 | 审计项 | 当前实现 | 保证与限制 |
 | --- | --- | --- |
-| A01 公共词表仅存在于静态资产 | Danus/Pharos 新增共享 glossary；候选列表允许 glossary 目标；verifier 读写，研究者读；事实保存 glossary_refs | 精确记录引用保留定义版本。定义审查不能自动证明对象存在或唯一。局部变量仍在 facts.definitions 中 |
+| A01 公共词表仅存在于静态资产 | Danus、Pharos、`pharos-simple` 的 glossary 只存 accepted 定义，事实 `definitions` 通过后由 verifier 回流，独立定义走 `review_definition` 任务；未迁移的自定义旧配置仍可用共享 glossary + proposal | 精确记录引用保留定义版本。定义审查不能自动证明对象存在或唯一。局部变量仍在 facts.definitions 中 |
 | A02 记忆缺少判断状态 | global_memory 配置 unverified/supported/challenged/refuted/withdrawn，理由及必要证据；worker 只改本人记录，main 可整理 | 判断可以演变，正文不变；supported 不等于正式 verified 事实 |
 | A03 书目修正导致数学事实换 ID | 独立 sources；facts.source_refs；追加 sources.corrects 勘误 | 纯书目更正不修改事实及后继。旧引用不自动转向新内容；实质科学内容变化需复查 |
-| A04 无产物也能结束任务 | Pharos helper、Xean 检查/盲证、Virtual Lab 发言/会议、SciAgents 工作项均配置 done.evidence_refs | 程序检查非空、存在及权限；匹配本任务和科学支持性仍由角色核验。STORM 原有要求保留 |
-| A04 审核报告可以省略 | review_feedback 将 summary/critical_errors/gaps 扁平化为必填字段 | summary 非空，后两项是字符串数组，空数组与缺失分开。数学正确性仍是审核职责 |
-| A05 失效影响交接过于隐含 | 新增普通 recheck_tasks/recheck_reports；每项复查分配一个 verifier 名额；main/worker 发现变化后发布任务 | 没有后台自动科学级联。原事实失效与后继实际标记之间可能有窗口，消费者须检查完整依赖 |
+| A04 无产物也能结束任务 | 已迁移任务模板通过 `tasks` 的结果合同和 outcome 证据要求约束：Danus/Pharos 的 helper/research/审核、Xean 的检查与 `blind_review` 三阶段、Virtual Lab 的 `turn` 引用、STORM 的 `summary` + `done` 证据、SciAgents 的 `output_ref`、Aletheia 的 `candidate_ref`/`review_ref`、团队模板的 `delivery`/证据、论文模板的阶段结果；`done`/`accepted` 均不能缺产物 | 程序检查结果字段、`require_evidence`/`evidence_must_be_written`、非空证据及权限；匹配本任务和科学支持性仍由角色核验 |
+| A04 审核报告可以省略 | 任务模板的 `review_*` 结果合同要求 summary/critical_errors/gaps；旧模板 review_feedback 同样扁平化必填字段 | summary 非空，后两项是字符串数组，空数组与缺失分开。数学正确性仍是审核职责 |
+| A05 失效影响交接过于隐含 | Danus、Pharos、`pharos-simple` 统一用 `recheck` 任务，由 verifier 用通用 state 工具处置并在任务结果记录；当前参考模板中已无 `recheck_tasks`/`recheck_reports` 材料 | 没有后台自动科学级联。原事实失效与后继实际标记之间可能有窗口，消费者须检查完整依赖 |
 | A05 新事实能引用已失效直接前提 | 一个可选通用字段 reference_where；facts.predecessors 要求 active/verified，glossary_refs 要求 active | 在实际状态提交时检查直接引用，所有确认节点重查；不验证证明或传递闭包 |
 | A06 证据粒度及定位 | VL 文献逐篇/片段保存，查询另进 retrievals；STORM/SciAgents 增加可选定位、版本、采集时间和片段类别 | 不强迫补未知字段，不把摘要/搜索片段当全文，也不把记录创建时间冒充采集时间 |
-| A07 Pharos 只有计算方法指令没有实际工具 | 配置自带 polynomial_probe.py 和工具文档；worker 记录 computations | 只覆盖精确有理数多项式展开、点值和有限网格，不是完整 CAS/任意代码或上游资源管理。Danus 仍为纯文本数学 |
+| A07 Pharos 只有计算方法指令没有实际工具 | 配置自带 polynomial_probe.py 和工具文档；worker（`pharos-simple` 另含数值/反驳/从属/独立研究岗位）记录 computations | 只覆盖精确有理数多项式展开、点值和有限网格，不是完整 CAS/任意代码或上游资源管理。Danus 仍为纯文本数学；helper/verifier 不执行计算 |
 
 ## 数学材料怎样关联
 
@@ -24,22 +24,21 @@
 - `glossary`：symbol、definition，以及必要时的 namespace/source_refs。相同符号不同语境是不同条目，不能覆盖。
 - `sources`：最少 citation；需要时再加 url/locator/version/excerpt/excerpt_kind/retrieved_at。
 - `sources.corrects`：指向被补正的原出处。用 `state.query` 查询该反向关系，原事实仍引用其原来的版本。
-- `proposals`：普通候选列表，不引入提案权。新定义先以 target_material=glossary 审核，取得真实记录 ID 后，事实候选再引用它。
-- `recheck_tasks`：source_ref、reason 和已知 affected_refs。没有要求模型提供不可见的内部数据库版本。
-- `recheck_reports`：报告与具体任务、变化来源、检查范围和实际处置关联。
+- `proposals`（未迁移核心模板或 Xean 的普通领域材料）：Xean 的 `proposals` 只是普通候选列表，不启用 proposal 审批；核心旧模板可以声明材料内提案。Danus、Pharos、`pharos-simple` 不使用 proposal：候选位于 `review_fact` 任务输入，定义位于 `review_definition` 任务或事实 `definitions`。
+- `recheck_tasks` / `recheck_reports` 已从当前参考模板移除；Danus、Pharos、`pharos-simple` 统一使用 `recheck` 任务，报告保存在任务阶段结果中，verifier 用通用 `state.set_status`/`state.invalidate`/`state.replace` 实际处置。
 
-词表不是所有变量的登记册。共同复用的定义才写 glossary，短期局部记号写当前证明即可。Danus 的 GLOSSARY.json 保留为可选初始输入；运行权威数据是共享 glossary，而不是不断覆盖该 JSON。
+词表不是所有变量的登记册。共同复用的定义才写 glossary，短期局部记号写当前证明即可。Danus 的 GLOSSARY.json 保留为可选初始输入；main 对其中的缺失定义创建 `review_definition` 任务，通过后由 verifier 写 glossary，运行权威数据是共享 glossary，而不是不断覆盖该 JSON。
 
-审核通过时先保存包含全部检查字段的报告，再执行对应普通状态变更；实际 committed 后才结案。一次反馈已写入并不意味着目标变更成功，更不能把 pending/unknown 当成可以重新生成同一结果的许可。
+对未迁移核心模板的材料提案流程，审核通过时先保存包含全部检查字段的报告，再执行对应普通状态变更；实际 committed 后才结案。所有已迁移任务模板的正式结果和阶段结果由角色先用通用 `state.*` 写入并确认 committed，再用 `task.reply` 提交阶段结果与 `evidence_refs`；Danus、Pharos、`pharos-simple` 的 verifier 负责写 facts/glossary，不通过只回复 needs_revision/rejected 报告，不写正式材料。一次报告或任务提交并不意味着未写入的修改已经成功。
 
 ## 失效复查的明确路径
 
-1. main/worker 每轮查看失效事实、needs_review 结论及定义/出处的重要修订；查询已有 recheck_tasks，避免无依据的重复工作。
-2. 将本次变化及已知影响追加成 pending 任务。来源可以是作废事实、被替换定义或实质内容修订。
-3. 已有触发器给 verifier 产生一个名额。它与普通候选审核使用同一角色的模型政策，各项任务独立承接。
+1. main/worker 每轮查看失效事实、needs_review 结论及定义/出处的重要修订；任务模板查询已有 `tasks`，避免无依据的重复工作。
+2. 将本次变化及已知影响创建成复查任务。来源可以是作废事实、被替换定义或实质内容修订。Danus、Pharos、`pharos-simple` 创建 `recheck` 任务（含 `source_ref`、`reason`、可选 `action`/`candidate`/`requested_status` 与 `affected_refs`）。
+3. verifier 由复查任务独立承接（任务模板通过 dedicated 任务派发），与普通候选审核使用同一角色的模型政策。
 4. verifier 读取绑定任务，但可以查询 facts 全集；同时沿 predecessors、glossary_refs、source_refs 与辅助图边查找，并分页追踪传递后继。
 5. 对实际受影响结论执行 needs_review 或作废。新证明仍走新的普通候选，不把“复查结束”解释成“重新证明”。
-6. 处置 committed 后保存报告，附实际结果引用，将复查任务标记 accepted。这里 accepted 表示这项复查请求处理完毕，后继可以仍是 needs_review。
+6. 处置 committed 后以 `task.reply` 保存 `outcome/report/affected_refs/result_refs` 并附实际结果引用。`done`/accepted 表示这项复查请求处理完毕，后继可以仍是 needs_review。
 
 发现工作是配置中的 main/worker 科研职责，不是一个未声明的后台算法。若它们漏查，框架不会宣称已完成全部失效传播。普通用户需要严格、自动递归闭包保证时，须另行明确通用需求，不能靠虚构的测试宣称已经具备。
 
@@ -66,13 +65,13 @@ predecessors:
 
 ## 科研计算的实际边界
 
-Pharos 的配置工具 `custom.polynomial_probe` 使用 Python 标准库 Fraction 计算，不执行用户代码，不调用模型或外部服务，不直接读写研究状态。
+Pharos 与 `pharos-simple` 的配置工具 `custom.polynomial_probe` 使用 Python 标准库 Fraction 计算，不执行用户代码，不调用模型或外部服务，不直接读写研究状态。
 
 - `expand`：给出有理数系数多项式的有限乘积，输出精确系数。
 - `evaluate`：输出给定有理点的精确值。
 - `grid_check`：在明确整数网格上检查与零的关系；stop 不包含，返回检查点数及首个反例。
 
-例如 x(x-1) 在一段整数网格上均非负，但 x=1/2 给出 -1/4。工具输出不能把有限整数检验推广成对所有实数的证明。worker 用 computations 保存问题、方法、真实输入、结果与局限。verifier 默认不暴露此工具，仍要求自包含书面论证；没有移植 systemd、资源隔离、网页或论文排版系统。
+例如 x(x-1) 在一段整数网格上均非负，但 x=1/2 给出 -1/4。工具输出不能把有限整数检验推广成对所有实数的证明。worker（及 `pharos-simple` 获准的数值/猜想岗位）用 computations 保存问题、方法、真实输入、结果与局限。verifier 与 helper 不暴露此工具，仍要求自包含书面论证；没有移植 systemd、资源隔离、网页或论文排版系统。
 
 ## 迁移与使用
 
@@ -91,11 +90,11 @@ python scripts/bootstrap.py
 1. 将真实书目或证据拆为 sources；将旧 facts.external_refs 映射为真实来源记录。保留旧 ID 到新 ID 的映射，不让模型猜造引用。
 2. 将项目公共定义审核后建立 glossary；局部定义保留在原证明中。
 3. 对当前仍可用的前提，按依赖顺序审核导入事实并重写引用；旧失效证明可以先作为历史研究记录保存，而不是强行写成新的 verified 事实。
-4. 旧 verification_report 的 summary/critical_errors/gaps 转为当前必填字段；缺少报告时不能凭空补“检查通过”。
+4. 旧 verification_report 的 summary/critical_errors/gaps 转为当前必填字段；任务模板的审核报告保存在 `review_*` 任务结果；缺少报告时不能凭空补“检查通过”。
 5. VL 旧 sources.articles 拆为逐篇来源，并建立 retrievals 查询记录；旧发言的引用由操作者明确转换。
 6. 不自动重新派发旧任务、不清空预算、不继承旧模型授权。实际研究是否恢复，由操作者决定。
 
-本包未提供自动数据迁移器，避免在不能确认数学关系和旧数据完整性的情况下静默转换。新建项目和安装模板已同步；启用材料内提案的配置另有 propose 权限及 state.propose 工具。
+本包未提供自动数据迁移器，避免在不能确认数学关系和旧数据完整性的情况下静默转换。新建项目和安装模板已同步；未迁移的核心 `research`/`api` 等模板仍可启用材料内提案（propose 权限及 `state.propose` 工具），全部已迁移任务模板不开放 `propose`，改为任务输入/结果合同、`task.reply` 提交，并由具备写权限的角色通过通用 `state.*` 写入正式材料。
 
 ## 验证依据
 

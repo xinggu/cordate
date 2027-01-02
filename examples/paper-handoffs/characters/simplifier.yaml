@@ -1,10 +1,29 @@
 name: 简化员
+prompt: prompts/simplifier.md
 execution:
   flow: simplify_section
 project_concurrency_limit: 1
-tools: [state.get, state.update, task.reply, searxng_search, read_arxiv]
+tools:
+- state.describe
+- state.get
+- state.update
+- task.delegate
+- task.reply
+- searxng_search
+- read_arxiv
 permissions:
   read:
-    manuscript: {records: subject}
+    tasks:
+      records: bound_record
+    manuscript:
+      records: all
   write:
-    manuscript: {records: subject, actions: [update]}
+    tasks:
+      records: bound_record
+      actions:
+      - append
+      - set_status
+    manuscript:
+      records: all
+      actions:
+      - update

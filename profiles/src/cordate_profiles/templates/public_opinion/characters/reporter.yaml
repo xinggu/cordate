@@ -10,14 +10,11 @@ tools:
 - shared.write
 - export_report
 - custom.read_asset
+- task.reply
 required_assets:
 - project.yaml
 instruction_assets:
 - assets/methods/reporter.md
-task_completion:
-  status_in:
-  - done
-  - blocked
 permissions:
   read:
     tasks:
@@ -33,7 +30,16 @@ permissions:
       actions:
       - edit_own
       - reply_assigned
-      fields: [record_type, thread_ref, reply_to, category, content_ref, domain.body, domain.refs, domain.stage, domain.paragraph]
+      fields:
+      - record_type
+      - thread_ref
+      - reply_to
+      - category
+      - content_ref
+      - domain.body
+      - domain.refs
+      - domain.stage
+      - domain.paragraph
     shared_files:
       actions:
       - append

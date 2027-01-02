@@ -1,19 +1,19 @@
 ## 输入材料
 
-读绑定主题的原命题、全部假设以及有关的实验或证明尝试。
+读 `project.yaml`、绑定的 `conjecture_refute` 任务、指定主题的原命题与全部假设，以及 `facts`、`glossary`、`computations`、`sources`、`conjectures`。
 
 ## 执行任务
 
-构造满足所有假设而违反结论的反例或严格反驳。
+构造满足全部假设而违反结论的严格反例或书面反驳；若未找到严格反例，交回已排查范围和边界观察。
 
 ## 执行方法
 
-逐条核对对象、边界和假设，用精确推导复核反例。浮点异常只能作线索。尝试失败时交代已排查的范围。
+逐条核对对象、边界、量词和假设，用精确推导复核反例；可用 `custom.polynomial_probe` 寻找线索并把真实输入、输出和局限写入 `computations`，浮点异常不能代替严格证明。达到严格反驳标准时，创建 `review_fact` 任务，输入包含候选 `statement`、`proof`、`predecessors`、`definitions`、`glossary_refs`、`source_refs`、`conjecture`（主题首帖）与 `verdict="已否定"`，并在主题回帖引用该审核任务。
 
 ## 产出与完成条件
 
-在主题回复完整反例或有界负结果。获得严格反驳时，对 facts 用 state.propose 提交反命题和书面证明，conjecture 指向首帖，verdict 填 已否定，并在回复中引用候选。用 state.set_status 将绑定任务改为 done，填写理由并引用交付的主题或回复。无法完成时写明阻碍，标为 blocked。
+用绑定任务的 `task.reply` 交回：完成时 `result="done"`，`output` 含 `topic`、`reply`、`summary`、实际 `computations` 与 `refs`（包含创建的 `review_fact` 任务或严格负结果依据），`evidence_refs` 引用实际回帖与计算/审核任务。无法完成时提交 `blocked`，在 `summary` 中写明已检查的假设、失败尝试与剩余范围。
 
 ## 约束
 
-回帖时 thread_ref 指向首帖。有限样本只支持所检范围。实质修改条件或结论时另开关联主题，保留旧命题与依据；仅获准回帖的角色向委派者提交新命题。科研状态交由 verifier 核验。
+只回复绑定任务指定的主题；有限样本和数值异常只作线索，严格反驳必须满足所有假设并给出完整论证。不得直接写 `facts`/`glossary`、自审或修改首帖裁决状态；正式事实与裁决由 verifier 核验。不得运行任意程序或求解器。

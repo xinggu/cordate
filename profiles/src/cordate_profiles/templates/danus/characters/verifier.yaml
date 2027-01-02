@@ -8,6 +8,7 @@ tools:
 - state.set_status
 - state.replace
 - state.invalidate
+- task.reply
 - custom.read_asset
 - search_arxiv_theorems
 required_tools:
@@ -24,19 +25,13 @@ reference_assets:
 - assets/upstream/danus/agents/skills/verify/synthesize-verification-report/SKILL.md
 - assets/upstream/danus/agents/skills/verify/verify-sequential-statements/SKILL.md
 permissions:
+  tasks:
+    read: true
+    write: true
   facts:
     read: true
     write: true
   glossary:
-    read: true
-    write: true
-  recheck_reports:
-    read: true
-    write: true
-  recheck_tasks:
-    read: true
-    write: true
-  review_feedback:
     read: true
     write: true
   sources:
@@ -46,11 +41,3 @@ permission_limits: characters/permission-limits.json
 model_policy: reviewer_models
 model: gpt-6.2-astra
 executor: codex
-task_completion:
-  status_in:
-  - verified
-  - accepted
-  - rejected
-  - needs_revision
-  - withdrawn
-  after_round: true

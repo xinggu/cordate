@@ -1,5 +1,7 @@
 # Pharos 审核者 · Pi 续接会话
 
+> 历史实录：本文是 Pharos 迁移到任务协作模型之前采集的续接请求（仍使用 proposal/review_feedback）。当前 Pharos 使用任务审核与 `task.reply`，接口见 [Pharos README](../examples/pharos/README.md) 与 [native-state 协议](../examples/pharos/assets/adapter/native-state.md)。保留原文用于核对会话续接与提示词传输边界。
+
 ## developer
 
 ## 材料目录

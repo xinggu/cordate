@@ -14,7 +14,7 @@
     return;
   }
   // Fragments are not part of an HTTP request. Preserve existing project bookmarks.
-  const projectRoute=/^#(?:overview|tasks|config|work|inputs|review|graph|memory|board|states|documents|permissions)(?:\/|$)/;
+  const projectRoute=/^#(?:overview|collaboration|tasks|config|work|inputs|review|graph|memory|board|states|documents|permissions)(?:\/|$)/;
   function openBookmark(){
     if(/^#create-agent(?:\/library)?$/.test(location.hash)){location.replace(location.hash.endsWith('/library')?'/library/':'/library/#create');return true;}
     if(onNode && projectRoute.test(location.hash)){location.replace('/project/'+location.hash);return true;}
@@ -96,6 +96,18 @@
           const open=element('button',nodes[0].name||id);open.type='button';open.className='home-project-title';
           open.onclick=()=>window.reopenResearchProject(nodes[0].local_key);heading.append(open);
         }else heading.textContent=nodes[0].name||id;
+        const primary=nodes[0], badges=element('div');badges.className='project-meta-badges';
+        if(primary.scheme_name){
+          const schemeText=globalThis.CordateI18n?.templateName?.({id:primary.scheme_name,name:primary.scheme_name})??primary.scheme_name;
+          const b=element('span',schemeText);b.className='home-meta-pill';badges.append(b);
+        }
+        if(primary.has_workflow){
+          const b=element('span',cordateText("工作流"));b.className='home-meta-pill is-accent';badges.append(b);
+        }
+        if(typeof primary.networked==='boolean'){
+          const b=element('span',primary.networked?cordateText("联网协作"):cordateText("本地项目"));b.className='home-meta-pill';badges.append(b);
+        }
+        if(badges.childElementCount)summary.append(badges);
         card.append(summary,links);list.append(card);
       }
       status.textContent=cordateText("本机项目 · ")+groups.size;

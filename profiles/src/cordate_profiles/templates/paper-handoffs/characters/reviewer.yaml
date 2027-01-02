@@ -1,6 +1,27 @@
 name: 独立审核员
+prompt: prompts/reviewer.md
 project_concurrency_limit: 1
-tools: [state.get, task.reply, searxng_search, read_arxiv]
+tools:
+- state.describe
+- state.get
+- task.delegate
+- task.reply
+- searxng_search
+- read_arxiv
 permissions:
   read:
-    manuscript: {records: subject, fields: [id, record_state, status, domain.text]}
+    tasks:
+      records: bound_record
+    manuscript:
+      records: all
+      fields:
+      - id
+      - record_state
+      - status
+      - domain.text
+  write:
+    tasks:
+      records: bound_record
+      actions:
+      - append
+      - set_status

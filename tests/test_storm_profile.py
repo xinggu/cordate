@@ -21,7 +21,6 @@ from unittest.mock import patch
 import httpx
 import yaml
 
-import phase_driver
 from cordate.app import Node
 from cordate.errors import ResearchError
 
@@ -123,7 +122,6 @@ class StormNativeNode(unittest.IsolatedAsyncioTestCase):
         self.temp.cleanup()
 
     async def begin(self, role, task=None):
-        await phase_driver.enter(self.node, role=role)
         await self.node.runtime.reconcile()
         instances = [
             i
@@ -206,21 +204,32 @@ class StormNativeNode(unittest.IsolatedAsyncioTestCase):
             json.dumps(item["record"]["domain"], ensure_ascii=False)
             for item in selected
         )
-        return await self.append(
+        placement = await self.mutate(
             coordinator,
-            "work_items",
+            "task.delegate",
             {
-                "input_text": input_text,
-                "evidence_text": "\n\n".join(json.dumps(self.node.store.get_record(r["material"], r["id"])["domain"], ensure_ascii=False) for r in sources),
-                "role": role,
-                "topic": "Controlled evidence synthesis",
-                "perspective": perspective,
-                "turn": turn,
-                "instruction": instruction,
-                "input_refs": list(inputs),
-                "source_refs": list(sources),
+                "rule": role,
+                "fields": {
+                    "input": {
+                        "input_text": input_text,
+                        "evidence_text": "\n\n".join(
+                            json.dumps(
+                                self.node.store.get_record(r["material"], r["id"])["domain"],
+                                ensure_ascii=False,
+                            )
+                            for r in sources
+                        ),
+                        "topic": "Controlled evidence synthesis",
+                        "perspective": perspective,
+                        "turn": turn,
+                        "instruction": instruction,
+                        "input_refs": list(inputs),
+                        "source_refs": list(sources),
+                    }
+                },
             },
         )
+        return {"material": "tasks", "id": placement["result"]["record_ids"][0]}
 
     async def result(
         self, spec, task, output="Controlled scientific result", sources=(), **extra
@@ -246,18 +255,27 @@ class StormNativeNode(unittest.IsolatedAsyncioTestCase):
         task = await self.task(coordinator, role, inputs, sources, perspective, turn)
         spec = await self.begin(role, task)
         record = (await self.tool(spec, "state.get", task))["record"]
-        self.assertEqual(role, record["domain"]["role"])
-        self.assertNotIn("input_refs", record["domain"])
+        self.assertEqual(role, record["domain"]["kind"])
+        self.assertNotIn("input_refs", record["domain"].get("input", {}))
         if inputs:
-            self.assertTrue(record["domain"]["input_text"])
+            self.assertTrue(record["domain"]["input"]["input_text"])
         result = await self.result(spec, task, output, sources, **extra)
-        await self.mutate(
-            spec,
-            "state.set_status",
-            {**task, "status": "done", "evidence_refs": [result]},
-        )
+        await self.complete(spec, task, result, summary=output)
         await self.finish(spec)
         return result
+
+    async def complete(self, spec, task, result, *, summary="Controlled scientific result"):
+        self.assertTrue(summary)
+        return await self.mutate(
+            spec,
+            "task.reply",
+            {
+                "result": "done",
+                "reason": "Scientific result committed",
+                "output": {"summary": summary, "result_refs": [result]},
+                "evidence_refs": [result],
+            },
+        )
 
     async def source(self, coordinator, name="alpha"):
         return await self.append(
@@ -283,6 +301,33 @@ class StormNativeNode(unittest.IsolatedAsyncioTestCase):
     ):
         self.assertEqual([], self.node.runtime.extensions)
         self.assertNotIn("policy", self.node.config.characters)
+        self.assertNotIn("goal", self.node.config.states)
+        self.assertNotIn("work_items", self.node.config.states)
+        self.assertEqual({}, self.node.config.triggers)
+        self.assertEqual(
+            {"tasks", "sources", "results", "retrievals", "feedback", "articles",
+             "campaign", "user_messages"},
+            set(self.node.config.states),
+        )
+        self.assertEqual(
+            [
+                "related_topics", "perspectives", "interviewer", "interviewer_plain",
+                "query_writer", "expert", "outline_drafter", "outline_refiner",
+                "section_writer", "lead_writer", "polisher",
+            ],
+            list(self.node.config.tasks["types"]),
+        )
+        for role, definition in self.node.config.tasks["types"].items():
+            self.assertEqual(role, definition["assignee"])
+            self.assertEqual("dedicated", definition["dispatch"])
+            self.assertEqual(["coordinator"], definition["create_roles"])
+            self.assertIs(False, definition["preemptible"])
+            self.assertIs(True, definition["stages"]["default"]["outcomes"]["done"]["require_evidence"])
+            self.assertIs(
+                True,
+                definition["stages"]["default"]["outcomes"]["done"]["evidence_must_be_written"],
+            )
+            self.assertIs(True, definition["stages"]["default"]["outcomes"]["blocked"]["require_reason"])
         self.assertEqual(
             {"search.py"}, {p.name for p in (self.root / "tools/scripts").glob("*.py")}
         )
@@ -439,7 +484,6 @@ class StormNativeNode(unittest.IsolatedAsyncioTestCase):
                 "limitations": "Controlled inputs are not a real scientific finding.",
             },
         )
-        await phase_driver.final_review(self.node)
         await self.mutate(
             coordinator,
             "state.set_status",
@@ -447,7 +491,6 @@ class StormNativeNode(unittest.IsolatedAsyncioTestCase):
         )
         await self.finish(coordinator)
         self.assertTrue((await self.node.runtime.status())["project_completed"])
-        phase_driver.verify_archived_goal(self.node)
         self.assertEqual(
             [alpha, beta], (await self.read(article))["domain"]["reference_refs"]
         )
@@ -455,6 +498,66 @@ class StormNativeNode(unittest.IsolatedAsyncioTestCase):
             r["author"]["role_id"] for r in self.node.store.list_records("results")
         }
         self.assertEqual(set(self.node.config.characters) - {"coordinator", "interviewer_plain"}, writers)
+        tasks = self.node.store.list_records("tasks")
+        self.assertEqual(16, len(tasks))
+        self.assertTrue(all(task["status"] == "completed" for task in tasks), tasks)
+
+    async def test_task_input_contract_and_coordinator_management(self):
+        coordinator = await self.begin("coordinator")
+        missing = await self.raw(
+            coordinator,
+            "task.delegate",
+            {"rule": "expert", "fields": {"input": {"topic": "Only a topic"}}},
+        )
+        self.assertEqual("invalid_record", self.code(missing))
+        unknown = await self.raw(
+            coordinator,
+            "task.delegate",
+            {
+                "rule": "expert",
+                "fields": {
+                    "input": {
+                        "instruction": "Read only the bound task",
+                        "topic": "Controlled topic",
+                        "perspective": "general",
+                        "turn": 0,
+                        "input_text": "",
+                        "evidence_text": "",
+                        "input_refs": [],
+                        "source_refs": [],
+                        "unexpected": True,
+                    }
+                },
+            },
+        )
+        self.assertEqual("invalid_record", self.code(unknown))
+        task = await self.task(coordinator, "expert")
+        await self.mutate(
+            coordinator,
+            "task.set_priority",
+            {"task_id": task["id"], "priority": "P0", "reason": "Urgent evidence check"},
+        )
+        self.assertEqual(
+            "P0", self.node.store.get_record("tasks", task["id"])["domain"]["priority"]
+        )
+        await self.mutate(
+            coordinator,
+            "task.cancel",
+            {"task_id": task["id"], "reason": "Evidence already obtained"},
+        )
+        record = self.node.store.get_record("tasks", task["id"])
+        self.assertEqual("cancelled", record["status"])
+        self.assertEqual("Evidence already obtained", record["status_note"]["reason"])
+        await self.node.runtime.reconcile()
+        self.assertEqual(
+            [],
+            [
+                i
+                for i in self.node.runtime.list_instances()
+                if i["role_id"] == "expert" and i["status"] != "closed"
+            ],
+        )
+        await self.finish(coordinator)
 
     async def test_task_binding_blocks_other_task_and_coordinator_cannot_forge_result(
         self,
@@ -466,12 +569,6 @@ class StormNativeNode(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             "not_found_or_not_visible",
             self.code(await self.raw(expert, "state.get", two)),
-        )
-        self.assertEqual(
-            "not_found_or_not_visible",
-            self.code(
-                await self.raw(expert, "state.set_status", {**two, "status": "done"})
-            ),
         )
         self.assertEqual(
             "invalid_reference",
@@ -512,38 +609,48 @@ class StormNativeNode(unittest.IsolatedAsyncioTestCase):
             ),
         )
         self.assertEqual([], self.node.store.list_records("results"))
-        self.assertEqual(
-            "invalid_status",
-            self.code(
-                await self.raw(expert, "state.set_status", {**one, "status": "done"})
-            ),
+        missing_output = await self.raw(expert, "task.reply", {"result": "done"})
+        self.assertEqual("invalid_record", self.code(missing_output))
+        no_evidence = await self.raw(
+            expert,
+            "task.reply",
+            {"result": "done", "output": {"summary": "No evidence yet"}},
         )
+        self.assertEqual("invalid_arguments", self.code(no_evidence))
         first_result = await self.result(
             expert, one, "FIRST_PERSPECTIVE_PRIVATE_HISTORY"
         )
-        self.assertEqual(
-            "invalid_reference",
-            self.code(
-                await self.raw(
-                    expert,
-                    "state.set_status",
-                    {
-                        **one,
-                        "status": "done",
-                        "evidence_refs": [
-                            {"material": "results", "id": "missing-result"}
-                        ],
-                    },
-                )
-            ),
-        )
-        self.assertEqual("pending", (await self.read(one))["status"])
-        await self.mutate(
+        not_written = await self.raw(
             expert,
-            "state.set_status",
-            {**one, "status": "done", "evidence_refs": [first_result]},
+            "task.reply",
+            {
+                "result": "done",
+                "output": {"summary": "Uses a record this execution did not write"},
+                "evidence_refs": [one],
+            },
         )
+        self.assertEqual("invalid_reference", self.code(not_written))
+        missing = await self.raw(
+            expert,
+            "task.reply",
+            {
+                "result": "done",
+                "output": {"summary": "Missing evidence"},
+                "evidence_refs": [{"material": "results", "id": "missing-result"}],
+            },
+        )
+        self.assertEqual("invalid_reference", self.code(missing))
+        self.assertEqual("pending", (await self.read(one))["status"])
+        await self.complete(expert, one, first_result, summary="First perspective completed")
         await self.finish(expert)
+        completed_one = await self.read(one)
+        self.assertEqual("completed", completed_one["status"])
+        stage = completed_one["domain"]["stage_results"][-1]
+        self.assertEqual("done", stage["outcome"])
+        self.assertEqual([first_result], stage["evidence_refs"])
+        self.assertEqual("First perspective completed", stage["result"]["summary"])
+        self.assertEqual([first_result], stage["result"]["result_refs"])
+
         other = await self.begin("expert", two)
         self.assertEqual(
             "not_found_or_not_visible",
@@ -551,7 +658,32 @@ class StormNativeNode(unittest.IsolatedAsyncioTestCase):
         )
         own_input = (await self.tool(other, "state.get", two))["record"]
         self.assertNotIn("FIRST_PERSPECTIVE_PRIVATE_HISTORY", json.dumps(own_input))
-        self.assertNotIn("input_refs", own_input["domain"])
+        self.assertNotIn("input_refs", own_input["domain"]["input"])
+        no_summary = await self.raw(
+            other, "task.reply", {"result": "blocked", "reason": "Missing evidence"}
+        )
+        self.assertEqual("invalid_record", self.code(no_summary))
+        no_reason = await self.raw(
+            other,
+            "task.reply",
+            {"result": "blocked", "output": {"summary": "Missing evidence"}},
+        )
+        self.assertEqual("invalid_arguments", self.code(no_reason))
+        await self.mutate(
+            other,
+            "task.reply",
+            {
+                "result": "blocked",
+                "reason": "Actual evidence unavailable",
+                "output": {"summary": "Blocked pending actual evidence"},
+            },
+        )
+        await self.finish(other)
+        completed = await self.read(two)
+        self.assertEqual("completed", completed["status"])
+        self.assertEqual("blocked", completed["domain"]["outcome"])
+        self.assertEqual("blocked", completed["domain"]["stage_results"][-1]["outcome"])
+        await self.finish(coordinator)
 
     async def test_native_reference_checks_missing_and_unreadable_evidence(self):
         coordinator = await self.begin("coordinator")
@@ -578,7 +710,7 @@ class StormNativeNode(unittest.IsolatedAsyncioTestCase):
             permission_layers=principal.permission_layers
             + (
                 {
-                    "read": {"work_items": {"records": "bound_record"}, "results": {}},
+                    "read": {"tasks": {"records": "bound_record"}, "results": {}},
                     "write": {"results": {"actions": ["append"]}},
                 },
             ),
@@ -601,6 +733,9 @@ class StormNativeNode(unittest.IsolatedAsyncioTestCase):
         record = await self.result(writer, task, "Supported claim.[1]", [source])
         projected = await self.node.state.call("state.get", record, restricted)
         self.assertEqual([], projected["record"]["domain"]["source_refs"])
+        await self.complete(writer, task, record, summary="Supported claim")
+        await self.finish(writer)
+        await self.finish(coordinator)
 
     async def test_controlled_no_evidence_branch_keeps_project_incomplete(self):
         coordinator = await self.begin("coordinator")
@@ -826,7 +961,7 @@ class StormNativeNode(unittest.IsolatedAsyncioTestCase):
                         await self.raw(coordinator, "searxng_search", {"query": mode})
                     ),
                 )
-        for material in ("sources", "retrievals", "results", "work_items"):
+        for material in ("sources", "retrievals", "results", "tasks"):
             self.assertEqual([], self.node.store.list_records(material), material)
         source = await self.append(
             coordinator, "sources", {**result["results"][0], "origin": "searxng"}

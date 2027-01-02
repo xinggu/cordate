@@ -2,6 +2,8 @@
 
 触发器根据一条具体共享记录产生处理工作。它属于现有运行器的实例激活机制，执行仍使用单轮、goal 或 flow；启用材料内提案时还提供 state.propose。
 
+> **与顶层 `tasks` 的边界：** 本章的 trigger 规则只用于未迁移的核心模板（如 `research`/`api`、`review-and-finalize`）与旧式 `workflow` 工单；`agents.yaml` 顶层 `tasks` 契约不编译任何触发器或 watcher，任务通过 `task.delegate` / 受权任务命令显式创建，再由运行器按 `dedicated` / `assigned` / `claimed` 派发，材料变化不直接触发智能体。Danus、Pharos、`pharos-simple`、Xean、Virtual Lab、STORM、SciAgents、Aletheia、三套团队模板与两个论文模板均已迁移到 `tasks:`，不使用本章的 `triggers`、`task_completion`、`goal` 或 `workflow`。现有 trigger 行为保持不变。详见[配置入门](configuration.md)与[任务中心](task-center.md)。
+
 同一实例组的承接容量不足时，运行器按符合条件的来源记录创建时间由早到晚分配空位。创建时间相同的记录按事件 ID 排序。任务仍须通过权限和全网名额检查，已经开始的轮次继续运行。
 
 ## 1. 一条规则只配置三件事
@@ -28,7 +30,7 @@ triggers:
 
 不再重复配置 `source` 包装、`on`、`input.fields`、`source_access` 或角色激活标志。来源标识、记录版本和触发发生标识由框架生成；输入字段复用有效读取权限。规则只引用角色，本地执行选择由部署默认值和实例组提供，遵循角色及步骤的实际约束。
 
-需要按「工单 + 交接卡 + 值守规则」组织交接时，可以在 `agents.yaml` 顶层写可选的 `workflow`：它在加载时编译成本章的原生 `triggers`、承办角色对工单材料的读写授权，以及 `finish` 结论对应的 `project.completion`，触发名额、权限和结项判断仍按本章与状态接口的现有规则执行。只写原生 `triggers` 的配置行为不变。语法与 v1 边界见[工作流：工单与交接卡](workflow.md)。
+需要按「工单 + 交接卡 + 值守规则」组织交接时，可以在 `agents.yaml` 顶层写可选的 `workflow`：它支持 `title` / `description` 与自定义 `input` / `output` 任务契约、输入引用 `pin` 和带 `map` 的 `on_result` 自动交接，`task.reply` 可按输出契约原子提交结构化结果并映射进下一张工单的输入。加载时它被编译成本章的原生 `triggers`、承办角色对工单材料的读写授权，以及 `finish` 结论对应的 `project.completion`，触发名额、权限和结项判断仍按本章与状态接口的现有规则执行。只写原生 `triggers` 的配置行为不变。语法与 v1 边界见[工作流：工单与交接卡](workflow.md)。
 
 ## 2. 何时算一次触发
 
@@ -77,7 +79,7 @@ deployment:
 
 ## 4. 只交付绑定记录
 
-实例的任务输入携带来源引用、触发版本和该来源记录的获准内容，不附整张列表或其它匹配记录。投影使用角色、实例组、实例和 flow 步骤的有效读取权限，不能借内部扫描使用管理员权限替模型读取。
+实例的任务输入携带来源引用、触发版本和该来源记录的获准内容，不附整张列表或其它匹配记录。投影使用角色、实例组、实例和 flow 步骤的有效读取权限，不能借内部扫描使用管理员权限替模型读取。模型可见的触发消息只展示规则、来源引用、允许结论、获准记录投影、触发/读取版本和实例编号；内部 `event_id`、名额序号和 claim key 不拼入这段文本，仍保留在控制层供运行器、工具和操作员投影使用。工单记录中的派工字段是否可见由材料读权限决定；workflow 自动授予承办角色的读字段不含 `domain.dispatch_mode` 与 `domain.max_claims`。对 workflow 工单，触发消息还会附带脱敏的任务契约段落：当前类型的 `title`、`description`、`output` 字段摘要和配置者填写的 `guide`；不包含 `assignee`、`on_result`、`map`、派发、认领或席位信息。
 
 首次承接先检查来源读取能力，避免无读取资格的本地组占住名额。flow 后续步骤若通过权限或 `selected_material_only` 明确排除该来源，只保留触发身份和来源引用，不强行附加正文；例如两阶段研究的思考步骤继续只接触前一步选出的信息。触发绑定不会扩大该步骤的选材范围。
 
@@ -101,11 +103,11 @@ permissions:
 
 角色可以使用 `task.delegate`（交办任务）和 `task.reply`（提交任务结论）。沿用默认工具时，框架按可交办的规则和可回复的任务为角色提供这两个工具。使用自选工具清单时，可显式选择所需工具。
 
-- `task.delegate` 接受配置中的规则名和业务字段。例如 `{"rule":"review_paper","fields":{"text":"整稿正文"},"replace_id":"当前稿件记录编号"}` 会替换送审稿，并在同一次状态确认中登记审核任务。规则内已固定的匹配字段从规则取得；新增、替换或重提仍遵守原有写入和提案权限。承办实例可以在提交确认后才创建。
+- `task.delegate` 接受配置中的规则名和业务字段。例如 `{"rule":"review_submission","fields":{"text":"整稿正文"},"replace_id":"当前稿件记录编号"}` 会替换送审稿，并在同一次状态确认中登记审核任务。规则内已固定的匹配字段从规则取得；新增、替换或重提仍遵守原有写入和提案权限。承办实例可以在提交确认后才创建。
 - `task.reply` 提交当前执行绑定的正式结论。例如 `{"result":"accepted","reason":"关键推导与引文已核对"}`。框架核对材料版本、角色权限、理由和证据要求。使用原有单人模式时，它更新绑定材料状态。启用 Flow `wait_for.join` 时，它记录每个承办名额的独立结论，阈值以确认后的结论为准，承办实例在当前轮确认退出后收尾。共同的科研状态可由具备权限的汇总角色更新。需要完整独立产物时，每位承办者可先写自己的成果记录，在结论附上引用。
 - `task.discuss` 读取或追加本次任务的讨论消息。交接的 `discussion` 配置决定讨论和点名唤醒是否启用。讨论使用同一任务的参与权限，正式推进仍取决于 Flow 选定的结论条件。[任务讨论与点名唤醒](runtime.md#任务讨论与点名唤醒)
 
-工具复用本章的触发配置和状态事务。项目可以令审核员按需启动，也可以使用既有执行者。案例见[数学论文简化](../examples/paper-simplification/README.md)；同一流程用工单与交接卡写成的版本见[数学论文简化 · 工单与交接卡](../examples/paper-handoffs/README.md)。
+工具复用本章的触发配置和状态事务。未迁移的核心配置可以令审核员按需启动，也可以使用既有执行者；两个论文模板与其它已迁移模板已改用顶层 `tasks:` 的 `task.delegate`/`task.reply`，不再包含本章的触发器或 `workflow`。旧式工单契约语法见[工作流：工单与交接卡](workflow.md)。
 
 任务材料记录还可以声明可选的资格字段 `required_capabilities`、`allowed_roles`、`allowed_models`、`allowed_executors`、`dispatch_mode` 与认领上限 `max_claims`。候补实例组必须同时满足触发规则的角色名额与这些资格限制；不代表审核结果，也不授予额外材料、工具或模型权限。`max_claims` 是同一任务跨全部匹配触发事件、角色和席位统计的**同时有效**认领上限（不是累计次数）：省略表示除开放席位外没有额外上限，`0` 表示不可被动认领，负数、布尔值或非整数按 `invalid_task_requirements` fail closed。操作员可在工作台「任务中心」只读查看统一任务视图、资格候选、`dispatch.claim_state` 申领状态和执行状态，或通过操作员侧 MCP 工具在确认后主动派发任务；详见[任务中心与资格派发](task-center.md)。
 

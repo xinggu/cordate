@@ -630,6 +630,7 @@ class CodexAppAdapter(CLIAdapter):
             )
         env = dict(os.environ)
         env.update(self.config.get("env", {}))
+        env.update({str(k): str(v) for k, v in (spec.get("env") or {}).items()})
         auth_home = Path(env.get("CODEX_HOME", Path.home() / ".codex")).expanduser()
         workdir = Path(context.work_directory).resolve()
         workdir.mkdir(parents=True, exist_ok=True, mode=0o700)

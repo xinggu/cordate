@@ -1,7 +1,7 @@
 """Durable, fail-closed execution scheduling for standalone and host drivers."""
 
 from __future__ import annotations
-from cordate import progress
+from cordate import progress, shared_workspace
 from cordate.state.control_rows import execution_rows, role_slot_count
 from cordate.spaces import location, load_spaces
 
@@ -19,20 +19,27 @@ from cordate.errors import ResearchError
 from cordate.config import validate_permissions
 from cordate.loop_schedule import initial_loop_run, loop_due, next_loop_run
 from cordate.models import Principal
-from cordate.state import discussion
+from cordate.state import discussion, tasks as task_semantics
 from cordate.state.control import validate_model_admission
 from cordate.state.triggers import rule_enabled, slot_key, slot_label, task_result_matches
 from cordate.task_requirements import (
     claim_tools_selected,
     event_group_eligibility,
     group_claimable,
+    group_eligibility,
     has_restrictions,
     requirements_from_record,
 )
 from cordate.util import digest, get_path, new_id, utc_now
 from . import feedback
 from .history import ConversationHistory
-from .session_prompt import execution_input, instruction_layout, session_sections, trigger_input_text
+from .session_prompt import (
+    execution_input,
+    instruction_layout,
+    session_sections,
+    task_input_text,
+    trigger_input_text,
+)
 
 _ACTIVE = {
     "admitting",
@@ -43,6 +50,8 @@ _ACTIVE = {
     "unknown",
     "settling",
 }
+
+_TASK_PRIORITY = {"P0": 0, "P1": 1, "P2": 2, "P3": 3}
 
 
 async def _await(value):
@@ -178,6 +187,9 @@ class Runtime:
         trigger=None,
         permissions=None,
         claim_candidate=False,
+        binding_kind=None,
+        ephemeral=None,
+        close_on=None,
     ):
         if group_id not in self.config.groups:
             raise ResearchError("invalid_group", "Unknown instance group")
@@ -191,7 +203,7 @@ class Runtime:
                 self.config.characters[role_id]["permissions"],
             )
         instance_id = new_id("instance")
-        if slot is not None:
+        if slot is not None or binding_kind == "task" or ephemeral:
             from cordate.tools.workspace import ensure_directory
             ensure_directory(self.store.path.parent, instance_id)
         record = {
@@ -219,6 +231,12 @@ class Runtime:
         }
         if claim_candidate:
             record["claim_candidate"] = True
+        if binding_kind is not None:
+            record["binding_kind"] = binding_kind
+        if ephemeral is not None:
+            record["ephemeral"] = bool(ephemeral)
+        if close_on is not None:
+            record["close_on"] = close_on
         due = initial_loop_run(self._loop_config(group_id), time.time())
         if due is not None:
             record["next_run_at"] = due
@@ -288,6 +306,11 @@ class Runtime:
         return None
 
     async def _task_done(self, instance):
+        # New task bindings are settled explicitly against the task record by
+        # _settle_task_binding. Legacy role.task_completion and trigger result
+        # checks must never close a resident or dedicated task instance.
+        if instance.get("binding_kind") == "task":
+            return False
         result = self._has_task_result(instance)
         if result is not None:
             return result
@@ -311,6 +334,616 @@ class Runtime:
         return any(
             task_result_matches(r, completion)
             for r in records
+        )
+
+    # ------------------------------------------------------------------
+    # Task-material binding and dispatch (the new task system)
+
+    def _task_material(self):
+        return task_semantics.task_material(self.config)
+
+    @staticmethod
+    def _task_domain(record):
+        domain = record.get("domain") if isinstance(record, dict) else None
+        return domain if isinstance(domain, dict) else {}
+
+    @staticmethod
+    def _task_key_for_record(material, record):
+        return task_semantics.task_key_for_record(material, record)
+
+    @staticmethod
+    def _task_priority_rank(record):
+        value = Runtime._task_domain(record).get("priority")
+        if isinstance(value, int) and not isinstance(value, bool):
+            return max(0, min(3, value))
+        if isinstance(value, str):
+            if value in _TASK_PRIORITY:
+                return _TASK_PRIORITY[value]
+            if len(value) == 2 and value[0] == "P" and value[1] in "0123":
+                return int(value[1])
+        return 3
+
+    @staticmethod
+    def _task_is_terminal(record):
+        return bool(
+            not isinstance(record, dict)
+            or record.get("record_state") != "active"
+            or task_semantics.is_terminal_status(record)
+        )
+
+    def _is_ephemeral_task_instance(self, instance):
+        if instance.get("ephemeral"):
+            return True
+        group = self.config.groups.get(instance.get("group_id")) or {}
+        return "count" not in group
+
+    @staticmethod
+    def _task_assigned_target_matches(instance, domain):
+        target = domain.get("target")
+        if target in (None, "", "*"):
+            return True
+        if not isinstance(target, str):
+            return False
+        return target == instance.get("role_id") or target == instance.get("instance_id")
+
+    def _task_instance_fits(self, instance, record):
+        if self._task_is_terminal(record):
+            return False
+        domain = self._task_domain(record)
+        if domain.get("assignee") != instance.get("role_id"):
+            return False
+        dispatch = domain.get("dispatch")
+        group = self.config.groups.get(instance.get("group_id")) or {}
+        resident = "count" in group
+        if dispatch == "dedicated":
+            return not resident
+        if dispatch == "assigned":
+            return resident and self._task_assigned_target_matches(instance, domain)
+        if dispatch == "claimed":
+            return group_claimable(self.config, instance.get("group_id"))
+        return False
+
+    @staticmethod
+    def _task_preemptible(record):
+        return Runtime._task_domain(record).get("preemptible") is True
+
+    async def _task_record_for_instance(self, instance):
+        ref = instance.get("task_ref")
+        if not isinstance(ref, dict):
+            return None
+        material, record_id = ref.get("material"), ref.get("id")
+        if not isinstance(material, str) or not isinstance(record_id, str):
+            return None
+        rows = await self._find(material, {"id": record_id}, 1)
+        return copy.deepcopy(rows[0]) if rows else None
+
+    async def _pending_task_records(self):
+        material = self._task_material()
+        if not material or not self.state.ready:
+            return material, []
+        rows = await self._find(
+            material,
+            {"record_state": "active", "status": "pending"},
+            1000,
+        )
+        pending = [
+            copy.deepcopy(row)
+            for row in rows
+            if isinstance(row, dict)
+            and row.get("record_state") == "active"
+            and row.get("status") == "pending"
+        ]
+        pending.sort(
+            key=lambda row: (
+                self._task_priority_rank(row),
+                str(row.get("created_at") or ""),
+                str(row.get("id") or ""),
+            )
+        )
+        return material, pending
+
+    def _task_prompt_info(self, instance, record):
+        ref = instance.get("task_ref") if isinstance(instance.get("task_ref"), dict) else {}
+        domain = self._task_domain(record)
+        type_def = task_semantics.task_type(
+            self.config, domain.get("kind")
+        ) or {}
+        stage_def = task_semantics.stage_definition(
+            type_def, domain.get("stage")
+        ) or {}
+
+        def pick(key):
+            for source in (stage_def, type_def):
+                if isinstance(source, dict):
+                    value = source.get(key)
+                    if value not in (None, ""):
+                        return value
+            return None
+
+        outcomes = pick("outcomes")
+        if isinstance(outcomes, dict):
+            allowed = [str(name) for name in outcomes]
+        elif isinstance(outcomes, list):
+            allowed = [str(name) for name in outcomes if isinstance(name, str)]
+        else:
+            allowed = []
+        result_fields = pick("result")
+        return {
+            "material": ref.get("material"),
+            "record_id": ref.get("id"),
+            "kind": domain.get("kind"),
+            "stage": domain.get("stage"),
+            "stage_attempt": domain.get("stage_attempt"),
+            "priority": domain.get("priority"),
+            "assignee": domain.get("assignee"),
+            "dispatch": domain.get("dispatch"),
+            "title": pick("title"),
+            "guide": pick("guide"),
+            "outcomes": allowed,
+            "result_fields": (
+                copy.deepcopy(result_fields)
+                if isinstance(result_fields, (dict, list))
+                else {}
+            ),
+        }
+
+    def _task_claim_release_operation(self, instance, task_key):
+        return "release_task_claim_" + digest(
+            [instance["instance_id"], task_key]
+        )
+
+    def _task_claim_release_command(self, instance, task_key):
+        return {
+            "kind": "release_task_claim",
+            "instance_id": instance["instance_id"],
+            "task_key": task_key,
+            "node_id": instance.get("node_id") or self.config.node_id,
+            "role_id": instance.get("role_id"),
+        }
+
+    async def _release_task_claim(self, instance, task_key):
+        if not isinstance(task_key, str) or not task_key:
+            return True
+        operation_id = self._task_claim_release_operation(instance, task_key)
+        command = self._task_claim_release_command(instance, task_key)
+        try:
+            receipt = await self.state.submit_control_change(
+                command, operation_id=operation_id
+            )
+        except ResearchError as exc:
+            receipt = {
+                "status": "unknown",
+                "operation_id": operation_id,
+                "error": exc.to_dict(),
+            }
+        if receipt.get("status") == "committed":
+            pending = instance.get("pending_task_claim_releases")
+            if isinstance(pending, list):
+                remaining = [
+                    item
+                    for item in pending
+                    if not (
+                        isinstance(item, dict)
+                        and item.get("task_key") == task_key
+                    )
+                ]
+                if remaining:
+                    instance["pending_task_claim_releases"] = remaining
+                else:
+                    instance.pop("pending_task_claim_releases", None)
+            return True
+        pending = instance.get("pending_task_claim_releases")
+        if not isinstance(pending, list):
+            pending = []
+            instance["pending_task_claim_releases"] = pending
+        if not any(
+            isinstance(item, dict) and item.get("task_key") == task_key
+            for item in pending
+        ):
+            pending.append(
+                {"task_key": task_key, "operation_id": operation_id}
+            )
+        return False
+
+    async def _retry_task_claim_releases(self, instances):
+        for instance in instances:
+            pending = instance.get("pending_task_claim_releases")
+            if not isinstance(pending, list) or not pending:
+                continue
+            remaining = []
+            for item in pending:
+                if not isinstance(item, dict):
+                    continue
+                task_key = item.get("task_key")
+                operation_id = item.get("operation_id")
+                if not isinstance(task_key, str) or not isinstance(operation_id, str):
+                    continue
+                command = self._task_claim_release_command(instance, task_key)
+                try:
+                    receipt = await self.state.submit_control_change(
+                        command, operation_id=operation_id
+                    )
+                except ResearchError:
+                    receipt = {"status": "unknown"}
+                if receipt.get("status") != "committed":
+                    remaining.append(item)
+            if remaining:
+                instance["pending_task_claim_releases"] = remaining
+            else:
+                instance.pop("pending_task_claim_releases", None)
+            self.store.put_local("instances", instance["instance_id"], instance)
+
+    @staticmethod
+    def _clear_task_binding(instance):
+        for key in (
+            "task_key",
+            "task_ref",
+            "current_task",
+            "binding_kind",
+            "ephemeral",
+            "close_on",
+        ):
+            instance.pop(key, None)
+
+    def _resume_resident_loop(self, instance):
+        instance.pop("next_run_at", None)
+        group_id = instance.get("group_id")
+        if group_id in self.config.groups:
+            due = initial_loop_run(
+                self._loop_config(group_id), time.time()
+            )
+            if due is not None:
+                instance["next_run_at"] = due
+
+    def _instance_can_take_task(self, instance, record):
+        if self._task_is_terminal(record) or record.get("status") != "pending":
+            return False
+        domain = self._task_domain(record)
+        if domain.get("assignee") != instance.get("role_id"):
+            return False
+        dispatch = domain.get("dispatch")
+        group_id = instance.get("group_id")
+        group = self.config.groups.get(group_id) or {}
+        resident = "count" in group
+        if dispatch == "assigned":
+            if not resident or not self._task_assigned_target_matches(
+                instance, domain
+            ):
+                return False
+        elif dispatch == "claimed":
+            if not group_claimable(self.config, group_id):
+                return False
+        else:
+            return False
+        role_id = instance.get("role_id")
+        if not self.state.role_allowed(role_id):
+            return False
+        if not self.state.phase_allows(role_id):
+            return False
+        role = self.config.characters.get(role_id) or {}
+        if (
+            role.get("placement") == "master_only"
+            and self.config.node_id
+            != self.config.project.get("master_node_id")
+        ):
+            return False
+        try:
+            requirements = requirements_from_record(record)
+            resolved = self.config.resolve(
+                group_id,
+                instance_permissions=instance.get("permissions"),
+            )
+            self.require_runtime_binding(resolved)
+            if dispatch == "claimed" and not claim_tools_selected(resolved):
+                return False
+            return group_eligibility(
+                self.config, group_id, requirements, resolved=resolved
+            )["matched"]
+        except ResearchError:
+            return False
+
+    async def _has_higher_priority_task(
+        self, instance, current_record, pending_records=None
+    ):
+        if not self._task_preemptible(current_record):
+            return False
+        material = self._task_material()
+        if not material:
+            return False
+        if pending_records is None:
+            _, pending_records = await self._pending_task_records()
+        current_id = current_record.get("id")
+        current_rank = self._task_priority_rank(current_record)
+        claims = self.state._control().get("claims", {})
+        for record in pending_records:
+            if not isinstance(record, dict) or record.get("id") == current_id:
+                continue
+            if self._task_priority_rank(record) >= current_rank:
+                continue
+            key = self._task_key_for_record(material, record)
+            if key is None or key in claims:
+                continue
+            if self._instance_can_take_task(instance, record):
+                return True
+        return False
+
+    def _dedicated_group_for_task(self, assignee, record, instances):
+        if not isinstance(assignee, str) or assignee not in self.config.characters:
+            return None
+        if not self.state.role_allowed(assignee):
+            return None
+        if not self.state.phase_allows(assignee):
+            return None
+        role = self.config.characters[assignee]
+        if (
+            role.get("placement") == "master_only"
+            and self.config.node_id
+            != self.config.project.get("master_node_id")
+        ):
+            return None
+        try:
+            requirements = requirements_from_record(record)
+        except ResearchError:
+            return None
+        for group_id, group in self.config.groups.items():
+            if "max_concurrent" not in group:
+                continue
+            if group.get("character") != assignee:
+                continue
+            limit = group.get("max_concurrent")
+            if limit is not None:
+                active = sum(
+                    1
+                    for instance in instances
+                    if instance.get("group_id") == group_id
+                    and instance.get("status") != "closed"
+                )
+                if active >= limit:
+                    continue
+            try:
+                resolved = self.config.resolve(group_id)
+                self.require_runtime_binding(resolved)
+                if not group_eligibility(
+                    self.config, group_id, requirements, resolved=resolved
+                )["matched"]:
+                    continue
+            except ResearchError:
+                continue
+            return group_id
+        return None
+
+    def _unbound_resident_for_task(self, assignee, record, instances):
+        if not isinstance(assignee, str):
+            return None
+        candidates = []
+        for instance in instances:
+            if instance.get("status") not in {"idle", "prepared"}:
+                continue
+            if instance.get("current_execution") or instance.get("close_mode"):
+                continue
+            if instance.get("role_id") != assignee:
+                continue
+            if (
+                instance.get("trigger")
+                or instance.get("task_ref")
+                or instance.get("task_key")
+                or instance.get("current_task")
+                or instance.get("binding_kind")
+            ):
+                continue
+            group = self.config.groups.get(instance.get("group_id")) or {}
+            if "count" not in group:
+                continue
+            if not self._instance_can_take_task(instance, record):
+                continue
+            candidates.append(instance)
+        if not candidates:
+            return None
+        candidates.sort(key=lambda item: str(item.get("instance_id") or ""))
+        return candidates[0]
+
+    async def _refresh_task_bindings(self, instances):
+        await self._retry_task_claim_releases(instances)
+        material = self._task_material()
+        if not material or not self.state.ready:
+            return
+        _, pending = await self._pending_task_records()
+        for instance in instances:
+            if (
+                instance.get("status") == "closed"
+                or instance.get("binding_kind") != "task"
+            ):
+                continue
+            if instance.get("current_execution"):
+                # A running execution is settled at its confirmed round
+                # boundary; never swap task bindings mid-round.
+                continue
+            old_key = instance.get("task_key")
+            record = await self._task_record_for_instance(instance)
+            terminal = record is None or self._task_is_terminal(record)
+            fits = (
+                False
+                if terminal
+                else self._task_instance_fits(instance, record)
+            )
+            if terminal or not fits:
+                await self._release_task_claim(instance, old_key)
+                if self._is_ephemeral_task_instance(instance):
+                    await self._stop_locked(
+                        instance, "immediate", "task_completed"
+                    )
+                else:
+                    self._clear_task_binding(instance)
+                    instance["status"] = "idle"
+                    self._resume_resident_loop(instance)
+                    self.store.put_local(
+                        "instances", instance["instance_id"], instance
+                    )
+                continue
+            new_key = self._task_key_for_record(material, record)
+            if new_key and new_key != old_key:
+                await self._release_task_claim(instance, old_key)
+                instance["task_key"] = new_key
+            ref = {"material": material, "id": record["id"]}
+            instance["task_ref"] = ref
+            instance["current_task"] = dict(ref)
+            if not self._is_ephemeral_task_instance(instance):
+                if await self._has_higher_priority_task(
+                    instance, record, pending
+                ):
+                    await self._release_task_claim(
+                        instance, instance.get("task_key")
+                    )
+                    self._clear_task_binding(instance)
+                    instance["status"] = "idle"
+                    self._resume_resident_loop(instance)
+            self.store.put_local(
+                "instances", instance["instance_id"], instance
+            )
+
+    async def _reconcile_task_dispatch(self):
+        material = self._task_material()
+        if not material or not self.state.ready:
+            return
+        _, pending_records = await self._pending_task_records()
+        if not pending_records:
+            return
+        instances = self.list_instances(include_history=False)
+        claims = self.state._control().get("claims", {})
+        local_keys = {
+            instance.get("task_key")
+            for instance in instances
+            if instance.get("status") != "closed"
+            and instance.get("binding_kind") == "task"
+            and instance.get("task_key")
+        }
+        for record in pending_records:
+            domain = self._task_domain(record)
+            dispatch = domain.get("dispatch")
+            assignee = domain.get("assignee")
+            key = self._task_key_for_record(material, record)
+            if (
+                not key
+                or key in claims
+                or key in local_keys
+            ):
+                continue
+            if dispatch == "dedicated":
+                group_id = self._dedicated_group_for_task(
+                    assignee, record, instances
+                )
+                if group_id is None:
+                    continue
+                ref = {"material": material, "id": record["id"]}
+                created = self._new_instance(
+                    group_id,
+                    task_key=key,
+                    task_ref=ref,
+                    trigger=None,
+                    binding_kind="task",
+                    ephemeral=True,
+                    close_on="task",
+                )
+                instances.append(created)
+                local_keys.add(key)
+            elif dispatch == "assigned":
+                instance = self._unbound_resident_for_task(
+                    assignee, record, instances
+                )
+                if instance is None:
+                    continue
+                ref = {"material": material, "id": record["id"]}
+                instance.update(
+                    task_key=key,
+                    task_ref=ref,
+                    current_task=dict(ref),
+                    binding_kind="task",
+                    ephemeral=False,
+                )
+                instance.pop("next_run_at", None)
+                self.store.put_local(
+                    "instances", instance["instance_id"], instance
+                )
+                local_keys.add(key)
+
+    async def _settle_task_binding(self, instance, *, force_close=False):
+        material = self._task_material()
+        old_key = instance.get("task_key")
+        ephemeral = self._is_ephemeral_task_instance(instance)
+        if force_close:
+            await self._release_task_claim(instance, old_key)
+            if not ephemeral:
+                self._clear_task_binding(instance)
+            return "closed"
+        record = await self._task_record_for_instance(instance)
+        if (
+            record is None
+            or self._task_is_terminal(record)
+            or not self._task_instance_fits(instance, record)
+        ):
+            await self._release_task_claim(instance, old_key)
+            if ephemeral:
+                instance["close_reason"] = "task_completed"
+                return "closed"
+            self._clear_task_binding(instance)
+            self._resume_resident_loop(instance)
+            return "unbound"
+        new_key = self._task_key_for_record(material, record)
+        if new_key and new_key != old_key:
+            await self._release_task_claim(instance, old_key)
+            instance["task_key"] = new_key
+        ref = {"material": material, "id": record["id"]}
+        instance["task_ref"] = ref
+        instance["current_task"] = dict(ref)
+        if not ephemeral:
+            if await self._has_higher_priority_task(instance, record):
+                await self._release_task_claim(
+                    instance, instance.get("task_key")
+                )
+                self._clear_task_binding(instance)
+                self._resume_resident_loop(instance)
+                return "unbound"
+        return "continued"
+
+    async def _bind_task_input(self, execution):
+        info = execution.get("spec", {}).get("task")
+        if not isinstance(info, dict) or execution.get("task_input_bound"):
+            return
+        material = info.get("material")
+        record_id = info.get("record_id")
+        if not isinstance(material, str) or not isinstance(record_id, str):
+            return
+        principal = Principal.from_dict(execution["principal"])
+        projected = None
+        try:
+            got = await self.state.call(
+                "state.get",
+                {"material": material, "id": record_id},
+                principal,
+            )
+            projected = got.get("record", got)
+        except ResearchError as exc:
+            if exc.code not in {
+                "permission_denied",
+                "not_found_or_not_visible",
+                "material_not_selected",
+            }:
+                raise
+        suffix = task_input_text(
+            info,
+            record=projected if isinstance(projected, dict) else None,
+            instance_id=execution.get("instance_id"),
+        )
+        spec = execution["spec"]
+        if "input_messages" in spec:
+            spec["input_messages"].append({"role": "user", "content": suffix})
+        else:
+            spec["prompt"] = "\n\n".join(
+                filter(None, (spec.get("prompt"), suffix))
+            )
+        execution["task_input_bound"] = True
+        self.store.put_local(
+            "executions", execution["execution_id"], execution
         )
 
     def _candidate_can_read(self, binding, principal):
@@ -549,6 +1182,8 @@ class Runtime:
                 return self.list_instances(include_history=include_history)
             # Finite completed slots remain occupied: count is not a restart policy.
             instances = self.list_instances(include_history=False)
+            await self._refresh_task_bindings(instances)
+            instances = self.list_instances(include_history=False)
             snapshot = self.state._control()
             instances_by_group = {}
             known = set()
@@ -716,6 +1351,7 @@ class Runtime:
                         capacity -= len(available)
                         if capacity == 0:
                             break
+            await self._reconcile_task_dispatch()
             return self.list_instances(include_history=include_history)
 
     def require_runtime_binding(self, resolved):
@@ -993,6 +1629,7 @@ class Runtime:
             instance = self._instance(instance_id)
             self.state.require_role(instance["role_id"])
             self.state.require_phase(instance["role_id"])
+            task_bound = instance.get("binding_kind") == "task"
             if instance["status"] == "closed":
                 if instance.get("close_reason") == "trigger_source_unreadable":
                     raise ResearchError("trigger_source_unreadable", "This candidate lost access to its trigger source")
@@ -1037,6 +1674,8 @@ class Runtime:
                         raise ResearchError("stop_requested", "Instance is stopping")
                     await self._ensure_toolset(current)
                     await self._bind_trigger_input(current)
+                    if current.get("spec", {}).get("task"):
+                        await self._bind_task_input(current)
                     return copy.deepcopy(current["spec"])
                 raise ResearchError(
                     "settlement_pending",
@@ -1060,7 +1699,34 @@ class Runtime:
                 raise ResearchError(
                     "project_completed", "Project completion is confirmed"
                 )
-            if not loop_due(instance, time.time()):
+            task_record = None
+            if task_bound:
+                task_record = await self._task_record_for_instance(instance)
+                if (
+                    task_record is None
+                    or self._task_is_terminal(task_record)
+                    or not self._task_instance_fits(instance, task_record)
+                ):
+                    raise ResearchError(
+                        "task_binding_stale",
+                        "绑定任务已结束、转交或不再适用于此实例",
+                    )
+                if task_record.get("status") != "pending":
+                    raise ResearchError(
+                        "task_not_ready", "任务当前阶段尚未就绪"
+                    )
+                expected_task_key = self._task_key_for_record(
+                    instance["task_ref"]["material"], task_record
+                )
+                if (
+                    not expected_task_key
+                    or expected_task_key != instance.get("task_key")
+                ):
+                    raise ResearchError(
+                        "task_binding_stale",
+                        "绑定任务阶段已变化，请等待调度器刷新",
+                    )
+            if not task_bound and not loop_due(instance, time.time()):
                 raise ResearchError(
                     "loop_not_due",
                     "The next loop cycle is scheduled for later",
@@ -1108,6 +1774,10 @@ class Runtime:
                     "本机尚未允许完全放开执行，请在课题的「运行设置 → 模型与实例 → 本机执行权限」中开启。",
                     {"path": "deployment.allow_host_environment"},
                 )
+            shared_folders = shared_workspace.for_resolved(resolved)
+            for folder in shared_folders:
+                await asyncio.to_thread(shared_workspace.ensure_directory, folder)
+            shared_env = shared_workspace.environment(shared_folders)
             wake = None
             discussion_wake = None
             discussion_resume = instance.get("discussion_wait")
@@ -1142,6 +1812,7 @@ class Runtime:
             self.require_runtime_binding(resolved)
             if (
                 "max_concurrent" in self.config.groups[instance["group_id"]]
+                and not task_bound
                 and not instance.get("trigger")
                 and not (
                     group_claimable(self.config, instance["group_id"])
@@ -1168,12 +1839,12 @@ class Runtime:
                     "placement_denied", "Role is restricted to the project master node"
                 )
             loop = get_path(resolved, "execution.loop.max_cycles")
-            if loop is not None and instance["cycles"] >= loop:
+            if not task_bound and loop is not None and instance["cycles"] >= loop:
                 await self._stop_locked(instance, "immediate", "loop_exhausted")
                 raise ResearchError(
                     "loop_exhausted", "Configured loop count is exhausted"
                 )
-            if instance.get(
+            if not task_bound and instance.get(
                 "close_mode"
             ) == "after_current_task" and await self._task_done(instance):
                 await self._stop_locked(instance, "immediate", "task_completed")
@@ -1204,8 +1875,15 @@ class Runtime:
             read_scope = self._read_scope(principal, instance.get("task_ref"))
             if progress_manifest:
                 read_scope=digest([read_scope,progress_manifest.get("read_scope", progress_manifest["id"])])
-            if instance.get("slot") is not None and selected is None:
-                resolved["workspace_scope"] = read_scope
+            if (instance.get("slot") is not None or task_bound) and selected is None:
+                # A resident keeps one private workspace across task bindings
+                # and autonomous cycles. It still follows the instance's
+                # permission/node-policy digest, so revoking access hides it.
+                resolved["workspace_scope"] = (
+                    self._read_scope(principal, None)
+                    if task_bound
+                    else read_scope
+                )
                 resolved["workspace_policy"] = digest(self.state.node_policy(principal.node_id))
             toolset = self.tools.resolve_tools(resolved, principal)
             snapshot = self.state._control()
@@ -1224,13 +1902,17 @@ class Runtime:
                     "All project-wide role slots are occupied",
                     {"error": {"code": "role_busy"}},
                 )
-            claim = snapshot.get("claims", {}).get(instance.get("task_key"))
-            if claim and claim["instance_id"] != instance_id:
-                raise ResearchError(
-                    "admission_rejected",
-                    "The bound task has a live claimant",
-                    {"error": {"code": "task_claimed"}},
-                )
+            if not task_bound:
+                # Legacy candidates preflight before submitting an admission.
+                # New task bindings let the authoritative control.admit decide
+                # the winner and clean up local state on rejection.
+                claim = snapshot.get("claims", {}).get(instance.get("task_key"))
+                if claim and claim["instance_id"] != instance_id:
+                    raise ResearchError(
+                        "admission_rejected",
+                        "The bound task has a live claimant",
+                        {"error": {"code": "task_claimed"}},
+                    )
             budget = snapshot.get("budget", {})
             project_limits = self.config.project.get("limits", {})
             round_limits = resolved.get("limits", {}).get("round", {})
@@ -1334,12 +2016,26 @@ class Runtime:
                     progress_input = "研究课题：\n" + self.config.problem + "\n\n" + progress_input
             messages = await self._next_messages(replace(principal, execution_id=None, selected_materials=None))
             messages.update(addressed)
-            prompt = execution_input(prompt, None if instance.get("trigger") else instance_id,
-                                     bound=None if instance.get("trigger") else instance.get("task_ref"), feedback=wake,
-                                     finish_task=instance.get("current_task"), after_current_task=instance.get("close_mode") == "after_current_task",
+            task_info = (
+                self._task_prompt_info(instance, task_record)
+                if task_bound and task_record is not None
+                else None
+            )
+            prompt = execution_input(prompt,
+                                     None if (instance.get("trigger") or task_bound) else instance_id,
+                                     bound=None if (instance.get("trigger") or task_bound) else instance.get("task_ref"),
+                                     feedback=wake,
+                                     finish_task=None if task_bound else instance.get("current_task"),
+                                     after_current_task=(not task_bound and instance.get("close_mode") == "after_current_task"),
                                      selected=input_data, messages=messages.values(), progress_input=progress_input,
                                      discussion_resume=discussion_resume)
             instructions = render_instructions()
+            if shared_folders:
+                instructions.append({
+                    "title": "共享工作目录",
+                    "source": None,
+                    "text": shared_workspace.prompt_text(shared_folders),
+                })
             if (
                 not discussion_wake
                 and not instance.get("trigger")
@@ -1396,6 +2092,9 @@ class Runtime:
                 **({"discussion_resume": discussion_resume} if discussion_resume else {}),
                 "task_ref": copy.deepcopy(instance.get("task_ref")),
                 "trigger": copy.deepcopy(instance.get("trigger")),
+                **({"task": copy.deepcopy(task_info)} if task_info else {}),
+                **({"shared_folders": copy.deepcopy(shared_folders)} if shared_folders else {}),
+                **({"env": dict(shared_env)} if shared_env else {}),
             }
             # A trusted profile may preserve the provider's system/user split.
             # Framework task bindings and delivered messages remain user input;
@@ -1484,6 +2183,14 @@ class Runtime:
                 "config_version": self.config.version,
             }
             admission["model_admission"] = copy.deepcopy(model_admission)
+            executor_config = copy.deepcopy(
+                self.config.raw.get("executors", {}).get(resolved.get("executor"))
+            )
+            if shared_env:
+                executor_config = dict(executor_config or {})
+                env = dict(executor_config.get("env") or {})
+                env.update(shared_env)
+                executor_config["env"] = env
             record = {
                 "execution_id": eid,
                 "instance_id": instance_id,
@@ -1500,9 +2207,7 @@ class Runtime:
                 "resolved": resolved,
                 "step": copy.deepcopy(step),
                 "feedback_target": None if discussion_wake else feedback.target(self.config, instance, step),
-                "executor_config": copy.deepcopy(
-                    self.config.raw.get("executors", {}).get(resolved.get("executor"))
-                ),
+                "executor_config": executor_config,
                 "report_seq": -1,
                 "report_digest": None,
                 "usage": {"tokens": 0, "execution_seconds": 0.0},
@@ -1537,6 +2242,8 @@ class Runtime:
             record["status"] = "prepared"
             self.store.put_local("executions", eid, record)
             await self._bind_trigger_input(record)
+            if task_info:
+                await self._bind_task_input(record)
             return copy.deepcopy(record["spec"])
 
     def _reject_admission(self, execution, instance):
@@ -1544,9 +2251,24 @@ class Runtime:
         execution["status"] = "rejected"
         self._compact_execution_payload(execution)
         park = instance.get("close_reason") == "phase_changed"
-        close = instance.get("close_mode") == "immediate" and not park
+        task_bound = instance.get("binding_kind") == "task"
+        if task_bound and not park:
+            if self._is_ephemeral_task_instance(instance):
+                # A dedicated candidate that lost the shared race (or failed
+                # admission) must not linger and consume group capacity.
+                close = True
+                instance["close_mode"] = "immediate"
+                instance["close_reason"] = "task_admission_rejected"
+            else:
+                close = instance.get("close_mode") == "immediate"
+                if not close:
+                    self._clear_task_binding(instance)
+        else:
+            close = instance.get("close_mode") == "immediate" and not park
         instance.update(current_execution=None, status="closed" if close else "idle")
         instance.pop("next_run_at", None)
+        if task_bound and not close and not park:
+            self._resume_resident_loop(instance)
         if not close and instance.get("feedback_error"):
             instance["status"] = "feedback_incomplete"
         elif not close and instance.get("discussion_wait"):
@@ -2191,6 +2913,7 @@ class Runtime:
             execution.pop("effects_pending", None)
         instance = self._instance(execution["instance_id"])
         report = execution["finish_report"]
+        task_round = instance.get("binding_kind") == "task"
         task_done = self.state.ready and await self._task_done(instance)
         project_done = self.state.ready and await self._project_completed()
         close = bool(
@@ -2266,6 +2989,18 @@ class Runtime:
             self.store.put_local("executions", execution["execution_id"], execution)
             return
         await self._settle_accounting(execution)
+        task_decision = None
+        if task_round and not park:
+            force_close = bool(
+                instance.get("close_mode") == "immediate" or project_done
+            )
+            task_decision = await self._settle_task_binding(
+                instance, force_close=force_close
+            )
+            if task_decision == "closed":
+                close = True
+                if not instance.get("close_reason"):
+                    instance["close_reason"] = "task_completed"
         if (not close and instance.get("trigger")
                 and any(rule.get("discussion") for rule in self.config.triggers.values())):
             if question := discussion.wait_request(self, execution):
@@ -2440,12 +3175,14 @@ class Runtime:
                 instance.pop("feedback_wait", None)
                 instance.pop("feedback_error", None)
                 instance.pop("discussion_wait", None)
-                instance["cycles"] += 1
-                cycle_completed = True
+                if not task_round:
+                    instance["cycles"] += 1
+                    cycle_completed = True
         else:
             if not waiting_reply and (not park or advances_output):
-                instance["cycles"] += 1
-                cycle_completed = True
+                if not task_round:
+                    instance["cycles"] += 1
+                    cycle_completed = True
             policy = (
                 execution["resolved"].get("limits", {}).get("round", {}).get("on_limit")
             )
@@ -2485,7 +3222,15 @@ class Runtime:
                 if project_done
                 else "task_completed" if task_done else "stopped"
             )
-        if not close and instance.get("status") == "idle" and cycle_completed:
+        if task_round:
+            if (
+                instance.get("status") != "idle"
+                or task_decision != "unbound"
+            ):
+                instance.pop("next_run_at", None)
+            # When a resident task finishes and unbinds, _resume_resident_loop
+            # leaves an immediate or daily-scheduled autonomous cycle intact.
+        elif not close and instance.get("status") == "idle" and cycle_completed:
             loop = execution["resolved"].get("execution", {}).get("loop", {})
             max_cycles = loop.get("max_cycles")
             if max_cycles is not None and instance["cycles"] >= max_cycles:

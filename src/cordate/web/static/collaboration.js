@@ -96,7 +96,7 @@
     if (/dev|code|eng|prog|impl|test|debug|script|开发|代码|工程|程序|实现/.test(text)) {
       return {icon: 'role-code', tone: 'sand'};
     }
-    if (/writ|edit|draft|report|doc|summar|撰|写|编辑|报告|文稿/.test(text)) {
+    if (/writ|edit|draft|report|doc|summar|simplif|撰|写|编辑|报告|文稿|简化/.test(text)) {
       return {icon: 'role-write', tone: 'moss'};
     }
     const tones = ['accent', 'teal', 'moss', 'sand'];
@@ -168,10 +168,171 @@
     return parts.join(' · ');
   }
 
+  function workflowCardBadgeTone(card) {
+    if ((card.needs_attention_count || 0) > 0) return 'collab-badge-attention';
+    if ((card.active_count || 0) > 0) return 'collab-badge-running';
+    if ((card.open_count || 0) > 0) return 'collab-badge-present';
+    return 'collab-badge-zero';
+  }
+
+  function workflowRouteTarget(target) {
+    if (typeof target === 'string') return target;
+    if (target && typeof target === 'object' && typeof target.task === 'string') return target.task;
+    return '';
+  }
+
+  function workflowRouteEntries(card) {
+    if (!card || typeof card !== 'object') return [];
+    const entries = [];
+    if (Array.isArray(card.routes) && card.routes.length) {
+      for (const route of card.routes) {
+        if (!route || typeof route !== 'object') continue;
+        const outcome = route.outcome != null ? String(route.outcome) : '';
+        const target = workflowRouteTarget(route.target);
+        if (!outcome || !target) continue;
+        const map = route.map && typeof route.map === 'object' && !Array.isArray(route.map)
+          ? route.map
+          : {};
+        entries.push({outcome, target, map});
+      }
+      if (entries.length) return entries;
+    }
+    for (const [outcome, target] of Object.entries(card.on_result || {})) {
+      const resolved = workflowRouteTarget(target);
+      if (!outcome || !resolved) continue;
+      const map = target && typeof target === 'object' && target.map
+        && typeof target.map === 'object' && !Array.isArray(target.map)
+        ? target.map
+        : {};
+      entries.push({outcome, target: resolved, map});
+    }
+    return entries;
+  }
+
+  function workflowMappingText(map) {
+    if (!map || typeof map !== 'object' || Array.isArray(map)) return '';
+    return Object.entries(map)
+      .filter(([field, source]) => typeof field === 'string' && field && typeof source === 'string' && source)
+      .map(([field, source]) => field + ' ← ' + source)
+      .join(' · ');
+  }
+
+  function workflowTransitionBetween(prevCard, nextCard) {
+    const prevToNext = workflowRouteEntries(prevCard)
+      .filter(route => route.target === nextCard?.kind)
+      .map(route => route.outcome);
+    const nextToPrev = workflowRouteEntries(nextCard)
+      .filter(route => route.target === prevCard?.kind)
+      .map(route => route.outcome);
+    if (prevToNext.length && nextToPrev.length) {
+      return {symbol: '⇄', forward: prevToNext, backward: nextToPrev};
+    }
+    if (prevToNext.length) {
+      return {symbol: '→', forward: prevToNext, backward: []};
+    }
+    if (nextToPrev.length) {
+      return {symbol: '←', forward: [], backward: nextToPrev};
+    }
+    return null;
+  }
+
+  function partitionWorkflowTasks(workflow) {
+    const tasks = Array.isArray(workflow?.tasks) ? workflow.tasks : [];
+    const watchers = Array.isArray(workflow?.watchers) ? workflow.watchers : [];
+    if (!tasks.length) return {chainCards: [], poolCards: []};
+    const taskKinds = new Set(tasks.map(item => item.kind));
+    const connected = new Set();
+    for (const watcher of watchers) {
+      if (watcher?.open && taskKinds.has(watcher.open)) connected.add(watcher.open);
+    }
+    for (const card of tasks) {
+      for (const route of workflowRouteEntries(card)) {
+        const target = route.target;
+        if (target === 'finish' || taskKinds.has(target)) {
+          connected.add(card.kind);
+          if (taskKinds.has(target)) connected.add(target);
+        }
+      }
+    }
+    const chainCards = [];
+    const poolCards = [];
+    for (const card of tasks) {
+      if (connected.has(card.kind)) chainCards.push(card);
+      else poolCards.push(card);
+    }
+    return {chainCards, poolCards};
+  }
+
+  function collectAttentionItems(overview, tasks) {
+    const items = [];
+    for (const role of (overview?.roles || [])) {
+      if ((role.blocked_count || 0) > 0) {
+        items.push({
+          kind: 'blocked_role',
+          severity: 'danger',
+          roleId: role.role_id,
+          label: displayRoleName(role.role_id, role.name) + ' (' + fmtNumber(role.blocked_count) + ')',
+        });
+      }
+    }
+    for (const task of (tasks || [])) {
+      if (!task?.task_id) continue;
+      const wf = task.workflow;
+      const status = task.normalized_status;
+      if (wf?.outcome_route === 'wait') {
+        items.push({
+          kind: 'wait_task',
+          severity: status === 'needs_attention' ? 'danger' : 'warning',
+          task,
+          label: task.title || wf.ticket_kind || task.task_id,
+        });
+      } else if (wf?.subject?.stale) {
+        items.push({
+          kind: 'stale_task',
+          severity: 'warning',
+          task,
+          label: task.title || wf.ticket_kind || task.task_id,
+        });
+      } else if (
+        (status === 'pending' || status === 'needs_attention')
+        && task.eligibility?.status === 'none'
+      ) {
+        items.push({
+          kind: 'unclaimable_task',
+          severity: 'warning',
+          task,
+          label: task.title || task.task_id,
+        });
+      }
+    }
+    return items;
+  }
+
+  function workflowRouteTargetLabel(target) {
+    const resolved = workflowRouteTarget(target);
+    if (resolved === 'finish') return t('结项');
+    if (resolved === 'wait') return t('等待人工');
+    return String(resolved || '');
+  }
+
   function taskBadgeInfo(task) {
     const status = task.normalized_status || 'unknown';
     const active = Number(task.active_executions || 0);
     const seats = Number(task.assignments_count || 0);
+    const wf = task.workflow;
+
+    if (wf && wf.outcome_route === 'wait') {
+      return {
+        text: status === 'needs_attention' ? '!' : t('等人工'),
+        cls: status === 'needs_attention' ? 'collab-badge-attention' : 'collab-badge-present',
+      };
+    }
+    if (wf && wf.outcome_route === 'finish') {
+      return {text: '✓', cls: 'collab-badge-running'};
+    }
+    if (wf && wf.outcome_route === 'handoff') {
+      return {text: '→', cls: 'collab-badge-running'};
+    }
     if (status === 'needs_attention') {
       return {text: active > 0 ? String(active) : '!', cls: 'collab-badge-attention'};
     }
@@ -198,14 +359,20 @@
 
   function taskIconSymbol(task) {
     if (task.normalized_status === 'needs_attention') return 'task-alert';
+    if (task.workflow?.outcome_route === 'wait') return 'pause';
     if (task.kind === 'review') return 'task-review';
+    if (task.workflow?.assignee) {
+      return roleVisual(task.workflow.assignee, task.workflow.assignee_label).icon;
+    }
     return 'task-work';
   }
 
-  function buildTasksQuery(status, kind, cursor) {
+  function buildTasksQuery(status, kind, cursor, options = {}) {
     const params = new URLSearchParams();
     if (status) params.set('status', status);
     if (kind) params.set('kind', kind);
+    if (options.workflowKind) params.set('workflow_kind', options.workflowKind);
+    if (options.latestOnly) params.set('latest_only', 'true');
     if (cursor) params.set('cursor', cursor);
     params.set('limit', String(TASK_PAGE_SIZE));
     return '/api/workbench/tasks?' + params.toString();
@@ -219,6 +386,11 @@
     overviewError: '',
     overviewSeq: 0,
     openRoleId: '',
+    linkedRoleId: '',
+    workflow: null,
+    workflowInitialized: false,
+    taskWorkflowKind: '',
+    taskLatestOnly: false,
     taskStatus: '',
     taskKind: '',
     taskSummary: null,
@@ -243,6 +415,58 @@
     if (cls) node.className = cls;
     if (text !== '' && text != null) node.textContent = String(text);
     return node;
+  }
+
+  function effectiveLinkedRole() {
+    if (state.linkedRoleId) return state.linkedRoleId;
+    if (state.taskWorkflowKind && state.workflow?.tasks) {
+      const selected = state.workflow.tasks.find(item => item.kind === state.taskWorkflowKind);
+      if (selected?.assignee) return selected.assignee;
+    }
+    return '';
+  }
+
+  function applyRoleLinkHighlight() {
+    const {refs} = state;
+    if (!refs) return;
+    const roleId = effectiveLinkedRole();
+    for (const tile of refs.roleGrid.querySelectorAll('.collab-role-tile')) {
+      tile.classList.toggle('is-linked', Boolean(roleId) && tile.dataset.roleId === roleId);
+    }
+    for (const card of refs.workflowStrip.querySelectorAll('.collab-wf-card')) {
+      card.classList.toggle('is-linked', Boolean(roleId) && card.dataset.assignee === roleId);
+    }
+  }
+
+  function renderAttentionBar() {
+    const {refs} = state;
+    if (!refs?.attentionBar) return;
+    const items = collectAttentionItems(state.overview, state.tasks);
+    refs.attentionBar.hidden = !items.length;
+    if (!items.length) return;
+    refs.attentionCount.textContent = fmtNumber(items.length);
+    refs.attentionItems.replaceChildren();
+
+    const tagMap = {
+      blocked_role: {text: t('受阻实例'), cls: 'danger'},
+      wait_task: {text: t('等待人工'), cls: 'amber'},
+      stale_task: {text: t('版本过期'), cls: 'amber'},
+      unclaimable_task: {text: t('无人可领'), cls: 'amber'},
+    };
+    for (const item of items.slice(0, 12)) {
+      const btn = elNode('button', 'collab-attention-pill' + (item.severity === 'danger' ? ' is-danger' : ''));
+      btn.type = 'button';
+      const meta = tagMap[item.kind] || {text: t('需关注'), cls: 'amber'};
+      btn.append(
+        elNode('span', 'tag ' + meta.cls, meta.text),
+        elNode('span', 'collab-attention-pill-text', item.label)
+      );
+      btn.onclick = () => {
+        if (item.roleId) openRoleModal(item.roleId);
+        else if (item.task) void openTaskModal(item.task);
+      };
+      refs.attentionItems.append(btn);
+    }
   }
 
   function renderOverview() {
@@ -318,9 +542,15 @@
       const sub = roleSubtitle(role);
       if (sub) tile.append(elNode('span', 'collab-tile-sub', sub));
       tile.onclick = () => openRoleModal(role.role_id);
+      tile.addEventListener('mouseenter', () => { state.linkedRoleId = role.role_id; applyRoleLinkHighlight(); });
+      tile.addEventListener('mouseleave', () => { state.linkedRoleId = ''; applyRoleLinkHighlight(); });
+      tile.addEventListener('focus', () => { state.linkedRoleId = role.role_id; applyRoleLinkHighlight(); });
+      tile.addEventListener('blur', () => { state.linkedRoleId = ''; applyRoleLinkHighlight(); });
       refs.roleGrid.append(tile);
     }
 
+    applyRoleLinkHighlight();
+    renderAttentionBar();
     if (state.openRoleId && refs.roleDialog.open) {
       renderRoleModalContent(state.openRoleId);
     }
@@ -445,6 +675,21 @@
             elNode('span', 'tag ' + stColor, t(INSTANCE_STATUS_LABELS[st] || st)),
             elNode('span', 'muted', t('轮次 {count}', {count: fmtNumber(inst.cycles || 0)}))
           );
+          if (inst.task_preview?.task_id) {
+            const taskBtn = elNode('button', 'collab-instance-task-btn');
+            taskBtn.type = 'button';
+            taskBtn.append(elNode('span', '', t('正在处理：{title}', {title: inst.task_preview.task_title || inst.task_preview.task_record_id})));
+            taskBtn.onclick = () => {
+              refs.roleDialog.close();
+              void openTaskModal({
+                task_id: inst.task_preview.task_id,
+                title: inst.task_preview.task_title,
+                normalized_status: inst.display_status === 'running' ? 'active' : 'pending',
+                source: {material: inst.task_preview.task_material, record_id: inst.task_preview.task_record_id},
+              });
+            };
+            main.append(taskBtn);
+          }
           if (inst.blocked_reason) {
             main.append(elNode('span', 'muted', String(inst.blocked_reason)));
           }
@@ -494,6 +739,185 @@
     if (scope) scope.value = 'current';
     if (typeof globalThis.navigate === 'function') globalThis.navigate('work');
     else location.hash = 'work';
+  }
+
+  function renderWorkflowControls() {
+    const {refs} = state;
+    if (!refs) return;
+    const wf = state.workflow;
+    const hasWorkflow = Boolean(wf && Array.isArray(wf.tasks) && wf.tasks.length);
+
+    refs.workflowStrip.hidden = !hasWorkflow;
+    refs.workflowToolbar.hidden = !hasWorkflow;
+    refs.taskStatusStrip.hidden = hasWorkflow;
+    refs.taskKindBar.hidden = hasWorkflow;
+
+    if (!hasWorkflow) return;
+
+    // 1. Render Watcher entry badges + Handoff chains (with outcome edge labels) + Open ticket pools.
+    refs.workflowStrip.replaceChildren();
+    const watchers = Array.isArray(wf.watchers) ? wf.watchers : [];
+    const {chainCards, poolCards} = partitionWorkflowTasks(wf);
+    const groupsWrap = elNode('div', 'collab-wf-groups');
+
+    const buildWorkflowCardButton = (card, nonAdjacentJumps = []) => {
+      const assigneeLabel = displayRoleName(card.assignee, card.assignee_label);
+      const visual = roleVisual(card.assignee, assigneeLabel);
+      const selected = state.taskWorkflowKind === card.kind;
+      const btn = elNode('button', 'collab-wf-card');
+      btn.type = 'button';
+      btn.dataset.workflowKind = card.kind;
+      btn.dataset.assignee = card.assignee;
+      btn.setAttribute('aria-pressed', String(selected));
+      btn.setAttribute('aria-label', t('筛选工单类型 {kind}，当前待处理与进行中 {count} 项', {
+        kind: card.kind,
+        count: fmtNumber(card.open_count || 0),
+      }));
+
+      const iconWrap = elNode('span', 'collab-icon-wrap');
+      const frame = elNode('span', 'collab-icon-frame collab-tone-' + (card.needs_attention_count > 0 ? 'amber' : visual.tone));
+      frame.append(createSvgIcon(visual.icon));
+      const badge = elNode('span', 'collab-badge ' + workflowCardBadgeTone(card), fmtNumber(card.open_count || 0));
+      iconWrap.append(frame, badge);
+
+      const copy = elNode('span', 'collab-wf-card-copy');
+      copy.append(elNode('strong', '', card.kind));
+      const sub = elNode('small');
+      sub.append(document.createTextNode(assigneeLabel));
+      if (card.claim === 'passive') {
+        const capText = typeof card.max_claims === 'number'
+          ? t('被动申领') + ' · ' + t('认领上限 {count}', {count: fmtNumber(card.max_claims)})
+          : t('被动申领');
+        sub.append(elNode('span', 'pill', capText));
+      }
+      copy.append(sub);
+      if (nonAdjacentJumps.length) {
+        copy.append(elNode('span', 'collab-wf-jump-note', '↪ ' + nonAdjacentJumps.join(' · ')));
+      }
+
+      btn.append(iconWrap, copy);
+      btn.onclick = () => {
+        state.taskWorkflowKind = state.taskWorkflowKind === card.kind ? '' : card.kind;
+        renderWorkflowControls();
+        applyRoleLinkHighlight();
+        void fetchTasks({append: false});
+      };
+      btn.addEventListener('mouseenter', () => { state.linkedRoleId = card.assignee; applyRoleLinkHighlight(); });
+      btn.addEventListener('mouseleave', () => { state.linkedRoleId = ''; applyRoleLinkHighlight(); });
+      btn.addEventListener('focus', () => { state.linkedRoleId = card.assignee; applyRoleLinkHighlight(); });
+      btn.addEventListener('blur', () => { state.linkedRoleId = ''; applyRoleLinkHighlight(); });
+      return btn;
+    };
+
+    if (chainCards.length) {
+      const lane = elNode('div', 'collab-wf-lane');
+      if (poolCards.length) lane.append(elNode('span', 'collab-wf-lane-label', t('交接链路')));
+      const row = elNode('div', 'collab-wf-lane-row');
+      for (const watcher of watchers) {
+        const box = elNode('div', 'collab-wf-watcher');
+        const iconBox = elNode('span', 'collab-wf-watcher-icon');
+        iconBox.append(createSvgIcon('watcher'));
+        const copy = elNode('span', 'collab-wf-watcher-copy');
+        const whereParts = Object.entries(watcher.where || {}).map(([k, v]) => k + '=' + v);
+        const matLabel = typeof globalThis.matName === 'function'
+          ? globalThis.matName(watcher.material, watcher.material_label)
+          : (watcher.material_label || watcher.material);
+        copy.append(
+          elNode('strong', '', t('值守') + ' · ' + matLabel),
+          elNode('small', '', whereParts.length ? whereParts.join(', ') + ' → ' + watcher.open : t('监听 {material}', {material: matLabel}))
+        );
+        box.append(iconBox, copy);
+        row.append(box);
+        const arrow = elNode('span', 'collab-wf-arrow', '→');
+        arrow.setAttribute('aria-hidden', 'true');
+        row.append(arrow);
+      }
+
+      const indexByKind = new Map(chainCards.map((c, idx) => [c.kind, idx]));
+      let hasFinishCard = false;
+      chainCards.forEach((card, index) => {
+        if (index > 0) {
+          const trans = workflowTransitionBetween(chainCards[index - 1], card);
+          if (trans) {
+            const conn = elNode('span', 'collab-wf-connector');
+            conn.setAttribute('aria-hidden', 'true');
+            if (trans.forward.length) conn.append(elNode('span', 'collab-wf-edge-tag', trans.forward.join('/')));
+            const arrow = elNode('span', 'collab-wf-arrow', trans.symbol);
+            const tips = [];
+            if (trans.forward.length) tips.push(trans.forward.join('/') + ' → ' + card.kind);
+            if (trans.backward.length) tips.push(trans.backward.join('/') + ' → ' + chainCards[index - 1].kind);
+            arrow.title = tips.join(' · ');
+            conn.append(arrow);
+            if (trans.backward.length) conn.append(elNode('span', 'collab-wf-edge-tag', trans.backward.join('/')));
+            row.append(conn);
+          }
+        }
+        const cardRoutes = workflowRouteEntries(card);
+        if (cardRoutes.some(route => route.target === 'finish')) hasFinishCard = true;
+        const jumps = cardRoutes
+          .filter(route => indexByKind.has(route.target) && Math.abs(indexByKind.get(route.target) - index) > 1)
+          .map(route => route.outcome + ' → ' + route.target);
+        row.append(buildWorkflowCardButton(card, jumps));
+      });
+
+      if (hasFinishCard) {
+        const arrow = elNode('span', 'collab-wf-arrow', '→');
+        arrow.setAttribute('aria-hidden', 'true');
+        const fin = elNode('span', 'collab-wf-finish');
+        fin.append(createSvgIcon('check'), document.createTextNode(t('结项')));
+        row.append(arrow, fin);
+      }
+      lane.append(row);
+      groupsWrap.append(lane);
+    }
+
+    if (poolCards.length) {
+      const lane = elNode('div', 'collab-wf-lane');
+      lane.append(elNode('span', 'collab-wf-lane-label', t('开放工单池')));
+      const row = elNode('div', 'collab-wf-lane-row');
+      for (const card of poolCards) row.append(buildWorkflowCardButton(card));
+      lane.append(row);
+      groupsWrap.append(lane);
+    }
+
+    refs.workflowStrip.append(groupsWrap);
+
+    // 2. Render chain view segmented toggle (Latest per chain vs All tickets).
+    refs.chainMode.replaceChildren();
+    for (const [isLatest, label] of [[true, t('按最新一棒')], [false, t('全部工单')]]) {
+      const btn = elNode('button', '', label);
+      btn.type = 'button';
+      btn.setAttribute('aria-pressed', String(state.taskLatestOnly === isLatest));
+      btn.onclick = () => {
+        if (state.taskLatestOnly === isLatest) return;
+        state.taskLatestOnly = isLatest;
+        renderWorkflowControls();
+        void fetchTasks({append: false});
+      };
+      refs.chainMode.append(btn);
+    }
+
+    // 3. Render compact status filter chips with counts.
+    refs.workflowStatusChips.replaceChildren();
+    const byStatus = state.taskSummary?.by_status || {};
+    const total = typeof state.taskSummary?.total === 'number' ? state.taskSummary.total : null;
+    for (const meta of TASK_STATUS_META) {
+      const count = meta.key === '' ? total : (typeof byStatus[meta.key] === 'number' ? byStatus[meta.key] : 0);
+      if (meta.optional && (!count || count === 0) && state.taskStatus !== meta.key) continue;
+      const chipText = count == null ? t(meta.label) : t(meta.label) + ' · ' + fmtNumber(count);
+      const chip = elNode('button', 'chip' + (state.taskStatus === meta.key ? ' selected' : ''), chipText);
+      chip.type = 'button';
+      chip.setAttribute('aria-pressed', String(state.taskStatus === meta.key));
+      chip.onclick = () => {
+        if (state.taskStatus === meta.key) return;
+        state.taskStatus = meta.key;
+        renderWorkflowControls();
+        void fetchTasks({append: false});
+      };
+      refs.workflowStatusChips.append(chip);
+    }
+
+    applyRoleLinkHighlight();
   }
 
   function renderTaskStatusStrip() {
@@ -579,7 +1003,7 @@
     }
 
     if (!state.tasks.length) {
-      const msg = (state.taskStatus || state.taskKind)
+      const msg = (state.taskStatus || state.taskKind || state.taskWorkflowKind)
         ? t('没有符合当前筛选条件的任务。')
         : t('尚未发现任务。');
       refs.taskGrid.append(elNode('div', 'collab-empty-box', msg));
@@ -591,6 +1015,7 @@
       const status = task.normalized_status || 'unknown';
       const tone = TASK_STATUS_TONES[status] || 'muted';
       const title = task.title || t('无标题');
+      const wf = task.workflow;
       const tile = elNode('button', 'collab-task-tile');
       tile.type = 'button';
       tile.dataset.taskId = task.task_id;
@@ -608,17 +1033,32 @@
         dot.setAttribute('aria-hidden', 'true');
         iconWrap.append(dot);
       }
-      if (task.dispatch?.mode === 'passive_claim') {
+
+      if (wf && wf.chain_size > 1) {
+        iconWrap.append(elNode('span', 'collab-task-micro-pill', t('第 {step} 棒', {step: fmtNumber(wf.chain_step || 1)})));
+      } else if (task.dispatch?.mode === 'passive_claim') {
         iconWrap.append(elNode('span', 'collab-task-micro-pill', t('申领')));
+      } else if (wf?.subject?.pinned_revision != null) {
+        iconWrap.append(elNode('span', 'collab-task-micro-pill', 'v' + fmtNumber(wf.subject.pinned_revision)));
       }
 
       const meta = elNode('span', 'collab-task-tile-meta');
       meta.append(elNode('span', 'collab-tile-name', title));
 
-      const statusText = t(TASK_STATUS_LABELS[status] || '状态待确认');
-      const roleNames = (task.roles || []).map(r => displayRoleName(r.id, r.label)).filter(Boolean);
-      const subParts = [statusText];
-      if (roleNames.length) subParts.push(roleNames.slice(0, 2).join('、'));
+      let statusText = t(TASK_STATUS_LABELS[status] || '状态待确认');
+      if (wf?.outcome_route === 'wait') statusText = t('等待人工');
+      else if (wf?.outcome_route === 'finish') statusText = t('已结项');
+      else if (wf?.outcome_route === 'handoff') statusText = t('已流转');
+
+      const subParts = [];
+      if (wf?.ticket_kind) {
+        subParts.push(wf.ticket_kind);
+        subParts.push(statusText);
+      } else {
+        subParts.push(statusText);
+        const roleNames = (task.roles || []).map(r => displayRoleName(r.id, r.label)).filter(Boolean);
+        if (roleNames.length) subParts.push(roleNames.slice(0, 2).join('、'));
+      }
       meta.append(elNode('span', 'collab-task-roles', subParts.join(' · ')));
 
       tile.append(iconWrap, meta);
@@ -640,18 +1080,81 @@
     const status = item.normalized_status || 'unknown';
     const tone = TASK_STATUS_TONES[status] || 'muted';
     const title = item.title || t('无标题');
+    const wf = item.workflow;
 
     refs.taskDialogIcon.className = 'collab-icon-frame collab-tone-' + tone;
     refs.taskDialogIcon.replaceChildren(createSvgIcon(taskIconSymbol(item)));
     refs.taskDialogTitle.textContent = title;
-    refs.taskDialogSub.replaceChildren(
-      elNode('span', 'tag ' + (tone === 'amber' ? 'amber' : tone === 'teal' ? 'teal' : tone === 'accent' ? 'green' : 'neutral'),
-        t(TASK_STATUS_LABELS[status] || '状态待确认')),
-      elNode('span', 'pill', t(KIND_LABELS[item.kind] || item.kind_label || '研究任务'))
-    );
+
+    let statusLabel = t(TASK_STATUS_LABELS[status] || '状态待确认');
+    if (wf?.outcome_route === 'wait') statusLabel = t('等待人工处理');
+    else if (wf?.outcome_route === 'finish') statusLabel = t('已结项');
+    else if (wf?.outcome_route === 'handoff') statusLabel = t('已流转');
+
+    const subTags = [
+      elNode('span', 'tag ' + (tone === 'amber' ? 'amber' : tone === 'teal' ? 'teal' : tone === 'accent' ? 'green' : 'neutral'), statusLabel),
+    ];
+    if (wf?.ticket_kind) {
+      subTags.push(elNode('code', '', wf.ticket_kind));
+      if (wf.chain_size > 1) {
+        subTags.push(elNode('span', 'pill', t('第 {step} 棒', {step: fmtNumber(wf.chain_step)}) + ' / ' + t('共 {count} 棒', {count: fmtNumber(wf.chain_size)})));
+      }
+    } else {
+      subTags.push(elNode('span', 'pill', t(KIND_LABELS[item.kind] || item.kind_label || '研究任务')));
+    }
+    refs.taskDialogSub.replaceChildren(...subTags);
 
     const body = refs.taskDialogBody;
     body.replaceChildren();
+
+    // Waiting for human intervention banner.
+    if (wf?.outcome_route === 'wait') {
+      const banner = elNode('div', 'collab-wait-banner');
+      banner.append(createSvgIcon('task-alert'));
+      const copy = elNode('div');
+      copy.append(elNode('strong', '', t('等待人工处理') + (item.outcome ? ' · ' + item.outcome : '')));
+      const note = state.openTaskDetail?.workflow_chain?.find(s => s.is_current)?.reason || item.summary;
+      if (note) copy.append(elNode('p', '', note));
+      banner.append(copy);
+      body.append(banner);
+    }
+
+    // Subject & version-pin card for workflow tickets.
+    if (wf?.subject) {
+      const sub = wf.subject;
+      const card = elNode('div', 'collab-subject-card' + (sub.stale ? ' is-stale' : ''));
+      const info = elNode('div', 'collab-subject-info');
+      const matLabel = typeof globalThis.matName === 'function'
+        ? globalThis.matName(sub.material, sub.material_label)
+        : (sub.material_label || sub.material);
+      info.append(elNode('strong', '', sub.readable && sub.title ? sub.title : t('标的记录不可读')));
+      const metaLine = elNode('div', 'collab-subject-meta');
+      metaLine.append(elNode('span', '', t('针对材料') + ' · ' + matLabel));
+      if (sub.pinned_revision != null) {
+        metaLine.append(elNode('span', 'pill', t('钉住版本 v{rev}', {rev: fmtNumber(sub.pinned_revision)})));
+      }
+      if (sub.stale) {
+        const staleMsg = sub.record_state !== 'active'
+          ? t('材料已作废')
+          : t('材料已更新至 v{rev}，需重新送交', {rev: fmtNumber(sub.current_revision)});
+        metaLine.append(elNode('span', 'tag amber', staleMsg));
+      } else if (sub.readable && sub.current_revision != null && sub.current_revision !== sub.pinned_revision) {
+        metaLine.append(elNode('span', 'pill', t('当前 v{rev}', {rev: fmtNumber(sub.current_revision)})));
+      }
+      info.append(metaLine);
+      card.append(info);
+      if (sub.readable && sub.show_in_web && typeof globalThis.openRecord === 'function') {
+        const openBtn = elNode('button', 'quiet', t('打开标的记录'));
+        openBtn.type = 'button';
+        openBtn.onclick = () => {
+          refs.taskDialog.close();
+          if (typeof globalThis.act === 'function') globalThis.act(() => globalThis.openRecord(sub.material, sub.record_id));
+          else void globalThis.openRecord(sub.material, sub.record_id);
+        };
+        card.append(openBtn);
+      }
+      body.append(card);
+    }
 
     if (item.summary) {
       body.append(elNode('p', 'collab-task-modal-summary', item.summary));
@@ -666,8 +1169,14 @@
       kv.append(dd);
     };
 
-    const roleNames = (item.roles || []).map(r => displayRoleName(r.id, r.label)).filter(Boolean);
-    if (roleNames.length) addKv(t('参与角色'), roleNames.join('、'));
+    if (wf?.ticket_kind) {
+      addKv(t('工单类型'), elNode('code', '', wf.ticket_kind));
+      addKv(t('承办角色'), displayRoleName(wf.assignee, wf.assignee_label));
+    } else {
+      const roleNames = (item.roles || []).map(r => displayRoleName(r.id, r.label)).filter(Boolean);
+      if (roleNames.length) addKv(t('参与角色'), roleNames.join('、'));
+    }
+
     addKv(t('席位与执行'), t('{seats} 个席位 · {active} 个进行中', {
       seats: fmtNumber(item.assignments_count || 0),
       active: fmtNumber(item.active_executions || 0),
@@ -690,6 +1199,17 @@
       }
       addKv(t('承接资格'), eligParts.join(' · '));
     }
+    const routeEntries = workflowRouteEntries(wf);
+    if (routeEntries.length) {
+      const routeRow = elNode('div', 'collab-route-pills');
+      for (const route of routeEntries) {
+        const cls = route.target === 'finish' ? 'green' : route.target === 'wait' ? 'amber' : 'neutral';
+        const mapText = workflowMappingText(route.map);
+        const text = route.outcome + ' → ' + workflowRouteTargetLabel(route.target) + (mapText ? ' · ' + mapText : '');
+        routeRow.append(elNode('span', 'tag ' + cls, text));
+      }
+      addKv(t('结论去向'), routeRow);
+    }
     if (item.source?.material) {
       const matLabel = typeof globalThis.matName === 'function' ? globalThis.matName(item.source.material) : item.source.material;
       addKv(t('来源材料'), matLabel + ' · ' + (item.source.record_id || ''));
@@ -705,6 +1225,64 @@
       body.append(elNode('p', 'collab-status-note is-error', t('无法读取任务详情：{message}', {message: state.taskDetailError})));
     } else if (state.openTaskDetail) {
       const detail = state.openTaskDetail;
+
+      // Handoff Trail timeline when part of a workflow chain.
+      const chain = Array.isArray(detail.workflow_chain) ? detail.workflow_chain : [];
+      if (chain.length > 1) {
+        const sec = elNode('section', 'collab-task-modal-section');
+        sec.append(elNode('h3', '', t('交接接力链（{count} 棒）', {count: fmtNumber(chain.length)})));
+        const trail = elNode('div', 'collab-trail');
+        for (const step of chain) {
+          const btn = elNode('button', 'collab-trail-item' + (step.is_current ? ' is-current' : ''));
+          btn.type = 'button';
+          btn.append(elNode('span', 'collab-trail-step', String(step.chain_step)));
+          const tBody = elNode('span', 'collab-trail-body');
+          const tHead = elNode('span', 'collab-trail-head');
+          tHead.append(elNode('strong', '', step.ticket_kind));
+          const stepSt = step.normalized_status || 'unknown';
+          const stepTone = TASK_STATUS_TONES[stepSt] || 'muted';
+          let stepBadge = step.outcome || t(TASK_STATUS_LABELS[stepSt] || '状态待确认');
+          if (step.outcome_route === 'handoff' && step.next_kind) {
+            stepBadge += ' → ' + step.next_kind;
+          } else if (step.outcome_route === 'finish') {
+            stepBadge += ' · ' + t('结项');
+          } else if (step.outcome_route === 'wait') {
+            stepBadge += ' · ' + t('等待人工');
+          }
+          tHead.append(elNode('span', 'tag ' + (stepTone === 'amber' ? 'amber' : stepTone === 'teal' ? 'teal' : stepTone === 'accent' ? 'green' : 'neutral'), stepBadge));
+
+          const tMeta = elNode('span', 'collab-trail-meta');
+          tMeta.append(elNode('span', '', displayRoleName(step.assignee, step.assignee_label)));
+          if (step.subject_revision != null) tMeta.append(elNode('span', '', 'v' + fmtNumber(step.subject_revision)));
+          if (step.is_current) tMeta.append(elNode('span', 'pill', t('当前查看')));
+          tBody.append(tHead, tMeta);
+          const noteText = step.reason || step.summary;
+          if (noteText) tBody.append(elNode('p', 'collab-trail-note', noteText));
+
+          btn.append(tBody);
+          if (!step.is_current) {
+            btn.onclick = () => {
+              void openTaskModal({
+                task_id: step.task_id,
+                title: step.ticket_kind,
+                normalized_status: step.normalized_status,
+                workflow: {
+                  ticket_kind: step.ticket_kind,
+                  assignee: step.assignee,
+                  assignee_label: step.assignee_label,
+                  outcome_route: step.outcome_route,
+                  chain_step: step.chain_step,
+                  chain_size: chain.length,
+                },
+              });
+            };
+          }
+          trail.append(btn);
+        }
+        sec.append(trail);
+        body.append(sec);
+      }
+
       const occurrences = Array.isArray(detail.occurrences) ? detail.occurrences : [];
       if (occurrences.length) {
         const sec = elNode('section', 'collab-task-modal-section');
@@ -735,6 +1313,28 @@
     }
 
     // Footer actions
+    const assigneeRoleId = wf?.assignee || (item.roles?.[0]?.id) || '';
+    const hasOverviewRole = Boolean(assigneeRoleId && (state.overview?.roles || []).some(r => r.role_id === assigneeRoleId));
+    if (refs.taskDialogOpenRole) {
+      refs.taskDialogOpenRole.hidden = !hasOverviewRole;
+      if (hasOverviewRole) {
+        refs.taskDialogOpenRole.onclick = () => {
+          refs.taskDialog.close();
+          openRoleModal(assigneeRoleId);
+        };
+      }
+    }
+    if (refs.taskDialogReopen) {
+      const canReopen = Boolean(wf && !globalThis.localView && typeof globalThis.openWorkflowTicketModal === 'function');
+      refs.taskDialogReopen.hidden = !canReopen;
+      if (canReopen) {
+        refs.taskDialogReopen.onclick = () => {
+          refs.taskDialog.close();
+          globalThis.openWorkflowTicketModal(item, state.workflow);
+        };
+      }
+    }
+
     refs.taskDialogOpenCenter.onclick = () => {
       refs.taskDialog.close();
       const target = '#tasks/' + encodeURIComponent(item.task_id);
@@ -828,8 +1428,28 @@
       renderTaskGrid();
     }
     try {
-      const page = await api(buildTasksQuery(state.taskStatus, state.taskKind, cursor));
+      const page = await api(buildTasksQuery(state.taskStatus, state.taskKind, cursor, {
+        workflowKind: state.taskWorkflowKind,
+        latestOnly: state.taskLatestOnly,
+      }));
       if (seq !== state.taskSeq) return;
+
+      const incomingWf = page?.workflow && typeof page.workflow === 'object' ? page.workflow : null;
+      state.workflow = incomingWf;
+      if (incomingWf && !state.workflowInitialized) {
+        state.workflowInitialized = true;
+        if (!state.taskLatestOnly) {
+          // Default workflow projects to "latest per chain" so repeated review cycles stay concise.
+          state.taskLatestOnly = true;
+          renderWorkflowControls();
+          return fetchTasks({append: false, quiet});
+        }
+      } else if (!incomingWf && state.workflowInitialized) {
+        state.workflowInitialized = false;
+        state.taskWorkflowKind = '';
+        state.taskLatestOnly = false;
+      }
+
       const incoming = Array.isArray(page?.items) ? page.items : [];
       if (append) {
         const seen = new Set(state.tasks.map(i => i.task_id));
@@ -849,8 +1469,10 @@
       state.taskLoading = false;
       state.taskLoadingMore = false;
       state.taskError = '';
+      renderWorkflowControls();
       renderTaskStatusStrip();
       renderTaskGrid();
+      renderAttentionBar();
     } catch (error) {
       if (seq !== state.taskSeq) return;
       state.taskLoading = false;
@@ -875,9 +1497,16 @@
     if (typeof document === 'undefined') return false;
     const refs = {
       page: document.getElementById('collaboration-page'),
+      attentionBar: document.getElementById('collab-attention-bar'),
+      attentionCount: document.getElementById('collab-attention-count'),
+      attentionItems: document.getElementById('collab-attention-items'),
       roleKpis: document.getElementById('collab-role-kpis'),
       roleNote: document.getElementById('collab-role-note'),
       roleGrid: document.getElementById('collab-role-grid'),
+      workflowStrip: document.getElementById('collab-workflow-strip'),
+      workflowToolbar: document.getElementById('collab-workflow-toolbar'),
+      chainMode: document.getElementById('collab-chain-mode'),
+      workflowStatusChips: document.getElementById('collab-workflow-status-chips'),
       taskStatusStrip: document.getElementById('collab-task-status-strip'),
       taskKindBar: document.getElementById('collab-task-kind-bar'),
       taskNote: document.getElementById('collab-task-note'),
@@ -900,8 +1529,10 @@
       taskDialogClose: document.getElementById('collab-task-dialog-close'),
       taskDialogDismiss: document.getElementById('collab-task-dialog-dismiss'),
       taskDialogOpenCenter: document.getElementById('collab-task-open-center'),
+      taskDialogOpenRole: document.getElementById('collab-task-open-role'),
       taskDialogOpenSource: document.getElementById('collab-task-open-source'),
       taskDialogOpenChat: document.getElementById('collab-task-open-chat'),
+      taskDialogReopen: document.getElementById('collab-task-reopen'),
     };
     if (!refs.page || !refs.roleGrid || !refs.taskGrid) return false;
     state.refs = refs;
@@ -933,6 +1564,7 @@
       state.openTaskDetail = null;
     });
 
+    renderWorkflowControls();
     renderTaskKindChips();
     renderTaskStatusStrip();
     return true;
@@ -940,6 +1572,7 @@
 
   function load() {
     if (!init()) return Promise.resolve();
+    renderWorkflowControls();
     renderTaskKindChips();
     renderTaskStatusStrip();
     return Promise.all([
@@ -964,10 +1597,18 @@
     load,
     refresh,
     init,
+    roleVisual,
     __test: {
       roleVisual,
       roleBadgeTone,
       roleSubtitle,
+      workflowCardBadgeTone,
+      workflowTransitionBetween,
+      workflowRouteTargetLabel,
+      workflowRouteEntries,
+      workflowMappingText,
+      partitionWorkflowTasks,
+      collectAttentionItems,
       formatExecutor,
       formatModel,
       formatEffort,

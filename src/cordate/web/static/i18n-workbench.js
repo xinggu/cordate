@@ -712,4 +712,6 @@ CordateI18n.register({
   "即将切换至 ": "Switching to ",
   "待启动方案 · ": "Pending scheme · ",
   "执行方案 · ": "Active scheme · ",
+  "工作流": "Workflow",
+  "联网协作": "Networked",
 });

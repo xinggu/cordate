@@ -204,17 +204,43 @@ def specs():
             ("rule", "fields"),
         ),
         "task.reply": (
-            "提交当前承接任务的正式结论。框架用本次绑定的任务把结果交回原等待步骤。",
+            "提交当前承接任务的正式结论或阶段结果。新任务系统用 result 传当前阶段 outcome、output 传阶段结果；旧工单继续按原方式回交。",
             {
                 "result": text("方案允许的任务结论"),
                 "reason": text("判断依据或需要返工的原因"),
                 "evidence_refs": REFS,
+                "output": obj(extra=True, description="结构化输出；仅当工单类型声明了 output 时使用。"),
                 "expected_revision": {
                     "type": "integer", "minimum": 1,
                     "description": "可选。与本次审阅绑定的材料版本。",
                 },
             },
             ("result",),
+        ),
+        "task.set_priority": (
+            "调整未终局任务的优先级（P0 最高）。需要任务材料的 write update 权限。",
+            {
+                "task_id": text("任务记录编号或任务编码 ID"),
+                "priority": text("新优先级", enum=["P0", "P1", "P2", "P3"]),
+                "reason": text("调整原因"),
+            },
+            ("task_id", "priority"),
+        ),
+        "task.resume": (
+            "恢复处于 waiting 或 suspended 的任务为 pending。需要任务材料的 write update 权限。",
+            {
+                "task_id": text("任务记录编号或任务编码 ID"),
+                "reason": text("恢复原因"),
+            },
+            ("task_id",),
+        ),
+        "task.cancel": (
+            "取消未终局任务并记录原因。需要任务材料的 write update 权限。",
+            {
+                "task_id": text("任务记录编号或任务编码 ID"),
+                "reason": text("取消原因"),
+            },
+            ("task_id", "reason"),
         ),
         "task.available": (
             "查询当前可申领的 passive_claim 任务。仅已启用 claimable 的实例组中尚未绑定任务的实例可调用；只读。",

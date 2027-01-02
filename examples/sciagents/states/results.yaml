@@ -15,4 +15,4 @@ domain_fields:
   task_ref:
     type: record_ref
     required: true
-    description: 当前绑定work_items记录；作者不能引用无权读取的其它任务。
+    description: 当前绑定tasks记录；作者不能引用无权读取的其它任务。

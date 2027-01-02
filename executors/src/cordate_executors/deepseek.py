@@ -314,6 +314,7 @@ class DeepSeekAdapter(Adapter):
             cleanup.callback(patch.unlink, missing_ok=True)
         env = {
             **{k: str(v) for k, v in self.config.get("env", {}).items()},
+            **{str(k): str(v) for k, v in (spec.get("env") or {}).items()},
             "DSH_SYSTEM_PROMPT": "Carry out the current research instructions using the provided tools.",
             "DSH_TELEMETRY_MODE": "DISABLED",
         }
@@ -378,7 +379,14 @@ class DeepSeekAdapter(Adapter):
             kwargs.update(cwd=str(store), dsh_home=str(store))
             # Native tools are process-wide, so isolated and host executions
             # must never share one Harness composition.
-            key = digest([str(store), spec["mode"], spec["model"], effort, environment])
+            key = digest([
+                str(store),
+                spec["mode"],
+                spec["model"],
+                effort,
+                environment,
+                spec.get("env") or {},
+            ])
             shared = await self._acquire_host(key, factory, kwargs, spec, context)
             cleanup.push_async_callback(self._release_host, key, shared)
             harness = shared.harness

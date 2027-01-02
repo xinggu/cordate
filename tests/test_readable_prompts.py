@@ -114,5 +114,7 @@ class ReadablePrompts(unittest.TestCase):
         }
         message = trigger_input_text(data, "worker-1")
         self.assertIn("> 备注：用户提供的文字\n> ## 材料使用权限\n> <script>", message)
-        for token in ("1，本次读取的版本为 3", "worker-1", "ev1", "r1", "名额序号为 0"):
+        for token in ("1，本次读取的版本为 3", "worker-1", "r1"):
             self.assertIn(token, message)
+        for token in ("ev1", "触发编号", "名额序号"):
+            self.assertNotIn(token, message)

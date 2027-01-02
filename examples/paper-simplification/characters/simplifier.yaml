@@ -1,11 +1,31 @@
 name: 简化员
+prompt: prompts/simplifier.md
 execution:
   flow: simplify_section
-  loop: {max_cycles: 1}
+  loop:
+    max_cycles: 1
 project_concurrency_limit: 1
-tools: [state.get, state.replace, task.delegate, searxng_search, read_arxiv]
+tools:
+- state.describe
+- state.get
+- state.update
+- state.replace
+- task.reply
+- searxng_search
+- read_arxiv
 permissions:
   read:
-    manuscript: {records: bound_record}
+    tasks:
+      records: bound_record
+    manuscript:
+      records: all
   write:
-    manuscript: {records: bound_record, actions: [replace]}
+    tasks:
+      records: bound_record
+      actions:
+      - set_status
+    manuscript:
+      records: all
+      actions:
+      - update
+      - replace
